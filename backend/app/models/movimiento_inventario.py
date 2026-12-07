@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, Cantidad, IdPk
-from app.models.enums import TipoMovimiento, columna_enum
+from app.db.base import Base, Cantidad, IdPk, columna_enum
+from app.models.enums import TipoMovimiento
 
 if TYPE_CHECKING:
     from app.models.entrada_detalle import EntradaDetalle

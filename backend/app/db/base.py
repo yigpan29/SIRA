@@ -1,9 +1,10 @@
 """Base declarativa, convención de nombres de restricciones y tipos comunes."""
 
+import enum
 from datetime import datetime
 from typing import Annotated
 
-from sqlalchemy import BigInteger, DateTime, Identity, MetaData, Numeric, func
+from sqlalchemy import BigInteger, DateTime, Enum, Identity, MetaData, Numeric, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Nombres deterministas para que Alembic genere migraciones estables.
@@ -23,6 +24,20 @@ Importe = Numeric(14, 2, asdecimal=True)
 FactorConversion = Numeric(14, 6, asdecimal=True)
 
 IdPk = Annotated[int, mapped_column(BigInteger, Identity(always=True), primary_key=True)]
+
+
+def columna_enum(tipo: type[enum.Enum], nombre: str) -> Enum:
+    """VARCHAR con restricción CHECK sobre los valores del enumerado (no ENUM nativo),
+    para que ampliar un dominio sea una migración simple."""
+    return Enum(
+        tipo,
+        name=nombre,
+        native_enum=False,
+        create_constraint=True,
+        length=max(len(m.value) for m in tipo),
+        values_callable=lambda t: [m.value for m in t],
+        validate_strings=True,
+    )
 
 
 class Base(DeclarativeBase):

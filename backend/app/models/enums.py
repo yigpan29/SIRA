@@ -1,9 +1,9 @@
-"""Dominios cerrados del modelo. Se almacenan como VARCHAR + CHECK (no ENUM nativo)
-para que su evolución sea una migración simple."""
+"""Dominios cerrados del negocio, en Python puro (sin SQLAlchemy ni FastAPI).
+
+Los pueden usar modelos, servicios y esquemas. Su representación en PostgreSQL
+(VARCHAR + CHECK) la define `app.db.base.columna_enum`."""
 
 import enum
-
-from sqlalchemy import Enum
 
 
 class OrigenEntrada(str, enum.Enum):
@@ -52,15 +52,3 @@ class EstadoCosto(str, enum.Enum):
     VIGENTE = "VIGENTE"
     REVERTIDO = "REVERTIDO"
 
-
-def columna_enum(tipo: type[enum.Enum], nombre: str) -> Enum:
-    """VARCHAR con restricción CHECK sobre los valores del enumerado."""
-    return Enum(
-        tipo,
-        name=nombre,
-        native_enum=False,
-        create_constraint=True,
-        length=max(len(m.value) for m in tipo),
-        values_callable=lambda t: [m.value for m in t],
-        validate_strings=True,
-    )

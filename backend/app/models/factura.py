@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, IdPk, Importe, MarcasTiempo
-from app.models.enums import EstadoFactura, columna_enum
+from app.db.base import Base, IdPk, Importe, MarcasTiempo, columna_enum
+from app.models.enums import EstadoFactura
 
 if TYPE_CHECKING:
     from app.models.archivo_factura import ArchivoFactura

@@ -17,3 +17,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - Redes internas aisladas (`datos`, `ia`, `web`): el MCP y el frontend no alcanzan PostgreSQL.
 - Pruebas: 49 del backend contra PostgreSQL real (configuración, migraciones, sincronía modelo-migración, restricciones y salud) y 3 del servidor MCP.
 - Documentación: `README.md`, `specs/architecture.md`, `specs/data-model.md`, `specs/api.md`, `specs/acceptance-criteria.md` y `skills/crear-migracion.md`.
+
+### Cambiado — Issue 01: revisión de arquitectura (skill `architecture-patterns`)
+
+- La verificación de salud pasa a `services/salud.py`; el router solo traduce a HTTP y recibe la configuración por `Depends`.
+- El motor de base de datos se crea de forma diferida, sin efectos al importar.
+- `models/enums.py` queda en Python puro; `columna_enum` pasa a `db/base.py`.
+- Nueva prueba `test_arquitectura.py`, que verifica la regla de dependencias entre capas, y pruebas de salud con base de datos caída. En total, 58 pruebas del backend.

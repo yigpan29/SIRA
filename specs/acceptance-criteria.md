@@ -24,7 +24,7 @@ Pruebas automatizadas (última ejecución, 2026-12-07):
 
 | Conjunto | Comando | Resultado |
 |---|---|---|
-| Backend contra PostgreSQL 17 (`sira_test`) | `pytest` | 49 aprobadas, 0 fallidas. Un aviso de deprecación de Starlette sobre `httpx` en `TestClient` |
+| Backend contra PostgreSQL 17 (`sira_test`) | `pytest` | 58 aprobadas, 0 fallidas (incluye 7 de arquitectura). Un aviso de deprecación de Starlette sobre `httpx` en `TestClient` |
 | Servidor MCP | `pytest` | 3 aprobadas, 0 fallidas |
 | Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores ni advertencias |
 

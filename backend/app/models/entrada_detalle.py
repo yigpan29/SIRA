@@ -15,8 +15,17 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, Cantidad, CostoUnitario, FactorConversion, IdPk, Importe, MarcasTiempo
-from app.models.enums import TipoCosto, columna_enum
+from app.db.base import (
+    Base,
+    Cantidad,
+    CostoUnitario,
+    FactorConversion,
+    IdPk,
+    Importe,
+    MarcasTiempo,
+    columna_enum,
+)
+from app.models.enums import TipoCosto
 
 if TYPE_CHECKING:
     from app.models.entrada import Entrada

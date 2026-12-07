@@ -17,7 +17,7 @@ if not URL_PRUEBAS:
 if not make_url(URL_PRUEBAS).database or not make_url(URL_PRUEBAS).database.endswith("_test"):
     pytest.exit("TEST_DATABASE_URL debe apuntar a una base cuyo nombre termine en _test.", returncode=2)
 
-# La aplicación lee su configuración al importarse: se fija antes de cualquier import de app.
+# Configuración de la app para las pruebas; se lee de forma diferida (lru_cache) al primer uso.
 os.environ["DATABASE_URL"] = URL_PRUEBAS
 os.environ["ARCHIVOS_DIR"] = tempfile.mkdtemp(prefix="sira-archivos-")
 

@@ -41,3 +41,40 @@ Registro del desarrollo asistido por IA (PRD §15, AGENTS §9 y §11). Cada entr
 
 - La migración inicial se ajustó antes de integrarse a `main` para incluir los `CHECK` de la revisión, en lugar de añadir una segunda migración en el mismo PR. Por eso la base de desarrollo se recreó con `alembic downgrade base` y `upgrade head`.
 - Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+## 2026-12-07 — Issue 01: revisión de arquitectura con la skill `architecture-patterns`
+
+**Solicitud de la dirección:** revisar la arquitectura de la issue 01 con la skill `architecture-patterns`, corregir problemas de diseño sin sobreingeniería y documentar el resultado.
+
+**Skill usada:** `architecture-patterns` (origen `wshobson/agents`, instalada localmente en `.claude/skills/` y `.agents/skills/` y no versionada según `.gitignore`). Se leyeron `SKILL.md` y `references/advanced-patterns.md`, en particular las secciones sobre inyección de dependencias y ciclos de dependencias. La skill la ejecutó Claude Code (Claude Sonnet 5.5) en la sesión principal, en los roles de arquitectura y desarrollo.
+
+**Método:** mapa de importaciones entre capas (`grep` sobre `backend/app`), comparación con las reglas de la skill (dependencias hacia dentro, controladores delgados, sin efectos al importar, dominio sin frameworks, pruebas sin infraestructura) y contraste con AGENTS §3, §5 y §10, que prevalecen sobre la skill.
+
+### Hallazgos y cambios
+
+| # | Problema (patrón de la skill) | Cambio | Archivos |
+|---|---|---|---|
+| 1 | El router `salud` ejecutaba SQL y accedía al sistema de archivos ("toda la lógica en el controlador") | Se extrajo `services/salud.py::verificar_salud(sesion, archivos_dir)`, sin FastAPI. El router solo traduce a HTTP (200/503) | `app/services/salud.py` (nuevo), `app/api/v1/salud.py` |
+| 2 | La configuración se leía dentro del router con una llamada directa, lo que obligaba a parchear módulos en las pruebas | Inyección con `Depends(obtener_configuracion)`; las pruebas usan `app.dependency_overrides` | `app/api/v1/salud.py`, `tests/test_salud.py` |
+| 3 | `db/session.py` creaba el motor al importarse (efecto secundario al importar; acoplaba cualquier import a la configuración) | Motor y fábrica de sesiones diferidos con `lru_cache` | `app/db/session.py`, `tests/conftest.py` (comentario) |
+| 4 | `models/enums.py` mezclaba enumerados de dominio con una fábrica de tipos SQLAlchemy ("framework en el dominio") | `columna_enum` pasa a `db/base.py`, y `enums.py` queda en Python puro, reutilizable por schemas y servicios | `app/models/enums.py`, `app/db/base.py`, 5 modelos |
+| 5 | Nada impedía que la regla de capas se degradara (la skill sugiere `pydeps`) | `tests/test_arquitectura.py` comprueba con `ast` las importaciones prohibidas por capa, sin dependencias nuevas | `tests/test_arquitectura.py` (nuevo) |
+| 6 | El caso de PostgreSQL caído no tenía prueba (la skill propone dobles en memoria para probar sin infraestructura) | Doble de prueba de sesión que falla: el servicio informa `base_datos: error` y el endpoint devuelve 503 sin exponer detalles | `tests/test_salud.py` |
+
+### Decisiones: qué no se adoptó
+
+- **Entidades de dominio puras con mapeadores y repositorios abstractos (Clean y Hexagonal completas):** se rechazaron por sobreingeniería. Duplicarían 13 entidades, y AGENTS §5 y §10 exigen restricciones y bloqueos en PostgreSQL probados contra la base real, cosa que un repositorio en memoria no reproduce.
+- **Eventos de dominio y outbox:** no aplican (PRD §9: sin tareas programadas; la auditoría va en la misma transacción).
+- **Contenedor de inyección de dependencias:** `Depends` de FastAPI basta.
+- **Frontend y MCP:** sin cambios. La pantalla temporal se reemplaza en la issue 02, y los hosts permitidos del MCP se anotaron como deuda para la issue 10.
+- **Pautas para issues futuras** (documentadas en `specs/architecture.md`): funciones puras para el reorden, la variación de costos y la conversión de unidades (04, 07 y 08); puerto `ExtractorFacturas` con adaptador MCP y doble de prueba, y el esquema PRD §8.1 como capa anticorrupción (05); `entrada` como raíz de agregado y libros mayores que solo crecen (06).
+
+### Resultados (salidas reales)
+
+- Una primera ejecución falló en el `conftest` con `ConnectionTimeout` porque los contenedores estaban detenidos (`Exited (0)`, detenidos fuera de esta sesión). Tras `docker compose up -d --build --wait`, los 4 servicios quedaron `healthy`.
+- Backend: `58 passed, 1 warning` (antes 49). Se añadieron 7 pruebas de arquitectura y 2 de salud con doble de prueba.
+- Comprobación manual de la regla de capas: `services → fastapi` y `models → app.services` se detectan como violaciones, y `schemas → app.models.enums` se permite.
+- MCP: `3 passed`. Frontend: `typecheck`, `lint` y `build` con código de salida 0.
+- `GET /api/v1/salud` a través del frontend → HTTP 200. La fila de persistencia (id 1) sobrevivió también a la detención externa de los contenedores.
+
+**Revisión humana:** pendiente en el PR de la issue 01.

@@ -45,19 +45,54 @@ backend/
 ├── app/
 │   ├── main.py                 # app FastAPI, OpenAPI en /api/docs
 │   ├── core/config.py          # configuración por variables de entorno (pydantic-settings)
-│   ├── db/base.py              # Base declarativa, convención de nombres, tipos decimales
-│   ├── db/session.py           # engine y sesión por petición
-│   ├── models/                 # una entidad por archivo (PRD §9)
+│   ├── db/base.py              # Base declarativa, convención de nombres, tipos decimales, columna_enum
+│   ├── db/session.py           # motor diferido (lru_cache) y sesión por petición
+│   ├── models/                 # una entidad por archivo (PRD §9); enums.py en Python puro
 │   ├── schemas/                # contratos Pydantic
-│   ├── api/v1/                 # routers bajo /api/v1
-│   ├── repositories/, services/  # vacíos hasta la issue 04
+│   ├── services/salud.py       # verificación de dependencias (sin FastAPI)
+│   ├── api/v1/                 # routers bajo /api/v1: solo traducen HTTP ↔ servicio
+│   ├── repositories/           # vacío hasta la issue 04
 │   └── migrations/             # Alembic
 └── tests/                      # pytest contra PostgreSQL real
 ```
 
 - **Dependencias de ejecución:** FastAPI, Uvicorn, Pydantic, pydantic-settings, SQLAlchemy 2.1, psycopg 3, Alembic.
 - **Convención de nombres de restricciones:** `pk_<tabla>`, `fk_<tabla>_<columna>_<tabla_ref>`, `uq_<tabla>_<columnas>`, `ck_<tabla>_<nombre>`, `ix_<tabla>_<columna>`. Así las migraciones son deterministas y los errores de integridad se pueden identificar por nombre.
-- **Configuración:** solo por variables de entorno (`POSTGRES_*` o `DATABASE_URL`, `ARCHIVOS_DIR`), sin leer archivos `.env` desde el backend.
+- **Configuración:** solo por variables de entorno (`POSTGRES_*` o `DATABASE_URL`, `ARCHIVOS_DIR`), sin leer archivos `.env` desde el backend. Se inyecta en los routers con `Depends(obtener_configuracion)`, y las pruebas la sustituyen con `app.dependency_overrides`.
+
+### Capas y regla de dependencias
+
+Revisado con la skill `architecture-patterns` (2026-12-07). Se aplica una **arquitectura en capas pragmática**: la regla de dependencias de Clean Architecture sobre la estructura que fija AGENTS §3, sin capa de dominio separada del ORM.
+
+```text
+api/v1 (HTTP) ──> services (reglas de negocio) ──> repositories (consultas) ──> models (ORM) ──> db
+     │                  │                                                         ▲
+     └──> schemas <─────┘   core (configuración) <── todas                  models/enums.py (Python puro,
+                                                                            compartido por todas las capas)
+```
+
+| Capa | Responsabilidad | No puede importar |
+|---|---|---|
+| `api/v1` | Validar la entrada, llamar al servicio y traducir el resultado a HTTP | — |
+| `services` | Reglas de negocio; recibe la `Session` y la configuración como parámetros | `fastapi`, `starlette`, `app.api` |
+| `repositories` | Consultas reutilizables | `fastapi`, `app.api`, `app.services`, `app.schemas` |
+| `schemas` | Contratos Pydantic de la API | `sqlalchemy`, `app.db`, `app.models` (salvo `models.enums`), `app.services`, `app.api` |
+| `models` | Tablas y restricciones; sin reglas de negocio | `fastapi`, `pydantic`, `app.api`, `app.services`, `app.repositories`, `app.schemas` |
+| `db`, `core` | Infraestructura y configuración | Capas superiores |
+
+`tests/test_arquitectura.py` comprueba estas reglas analizando el código con `ast`. Una importación prohibida hace fallar la suite.
+
+**Patrones de la skill que no se adoptan, y por qué:**
+
+- *Entidades de dominio puras separadas de los modelos ORM, con mapeadores y repositorios abstractos.* Duplicaría las 13 entidades sin beneficio. AGENTS §5 y §10 exigen que las reglas críticas se apoyen en PostgreSQL (restricciones `CHECK`, `SELECT ... FOR UPDATE`, idempotencia) y que se prueben contra PostgreSQL real, cosa que un repositorio en memoria no reproduce.
+- *Eventos de dominio y outbox.* El PRD §9 prohíbe tareas programadas, y la auditoría se escribe en la misma transacción (AGENTS §5).
+- *Contenedor de inyección de dependencias.* `Depends` de FastAPI cubre el cableado.
+
+**Pautas para las próximas issues:**
+
+- **Funciones puras para el cálculo (issues 04, 07 y 08).** El estado de reorden, la variación de costo (N/D si el anterior es nulo o cero) y la conversión de unidades se escriben como funciones puras en `services/`, con pruebas unitarias sin base de datos. La orquestación transaccional (bloqueos, movimientos, auditoría) se prueba contra PostgreSQL.
+- **Puerto y adaptador en la frontera con la IA (issue 05).** `services` define una interfaz (`typing.Protocol`), por ejemplo `ExtractorFacturas.extraer(archivo) -> ExtraccionFactura`. Hay un adaptador MCP en el backend y un doble de prueba en las pruebas (AGENTS §10). El esquema Pydantic del contrato PRD §8.1 actúa como capa anticorrupción: ningún dato de la IA entra al dominio sin validarse.
+- **Agregado `entrada` (issue 06).** `entrada` es la raíz de su agregado (`entrada_detalle`, `factura`, `archivo_factura`). Su confirmación es una única operación del servicio de entradas, que llama a los servicios de inventario y de costos. `movimiento_inventario`, `historial_costo` y `auditoria` son libros mayores que solo crecen.
 
 ## Frontend
 
@@ -66,7 +101,8 @@ frontend/src/
 ├── api/cliente.ts   # fetch con prefijo /api/v1 y errores en español (ErrorApi)
 ├── api/salud.ts     # consulta del endpoint de salud
 ├── types/salud.ts   # refleja el esquema Pydantic EstadoSalud
-├── App.tsx          # pantalla temporal "Estado de los servicios" (se reemplaza en la issue 02)
+├── App.tsx          # pantalla temporal "Estado de los servicios" (se reemplaza en la issue 02;
+│                    #  los módulos del menú irán en features/<modulo>/ según AGENTS §3)
 └── index.css
 ```
 
@@ -75,5 +111,7 @@ Pendiente para la issue 05: nginx limita el cuerpo de las peticiones a 1 MB por 
 TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Bibliotecas de ruteo, consultas y gráficos: pendientes (AGENTS §13.4, issue 02).
 
 ## Servidor MCP
+
+Los nombres de host permitidos (`mcp:8001`, …) están fijos en el código y dependen del nombre del servicio en Compose. Si la issue 10 cambia ese nombre o el despliegue, conviene llevarlos a una variable de entorno.
 
 `mcp-server/app/server.py` crea un `MCPServer` (SDK `mcp` 2.x) llamado `sira-mcp`, con un endpoint `/salud` para el healthcheck. **Aún no registra herramientas.** `procesar_factura` y la integración con OpenAI corresponden a la issue 05.
