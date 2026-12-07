@@ -2,11 +2,14 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
+import { establecerTokenCsrf } from '../api/cliente'
 
 afterEach(() => {
   cleanup()
   // La preferencia del menú (y cualquier otro dato guardado) no pasa de una prueba a otra.
   window.localStorage.clear()
+  // El token CSRF vive en memoria del módulo: tampoco pasa de una prueba a otra.
+  establecerTokenCsrf(null)
 })
 
 // jsdom no implementa showModal/close de <dialog>: se emulan con el atributo `open`.

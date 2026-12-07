@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LoaderCircle, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
+import { ErrorApi } from '../../api/cliente'
+import { useSesion } from '../../features/autenticacion/contextoSesion'
+import { Boton } from '../ui/Boton'
 import { BotonIcono } from '../ui/BotonIcono'
 import { Campana } from '../ui/Campana'
+import { useAvisos } from '../ui/contextoAvisos'
 import { useConsultaMedia } from '../../hooks/useConsultaMedia'
 import { usePreferenciaMenu } from '../../hooks/usePreferenciaMenu'
 import { MenuLateral } from './MenuLateral'
@@ -12,7 +16,7 @@ const ID_MENU = 'menu-principal'
 export const CONSULTA_MOVIL = '(max-width: 959.98px)'
 
 /**
- * Estructura común: menú lateral, barra superior con la campana y hoja de trabajo.
+ * Estructura común: menú lateral, barra superior con la campana y la cuenta, y hoja de trabajo.
  * En escritorio el menú se expande, se contrae a iconos o se oculta, y la preferencia se
  * conserva al recargar. En móvil es un panel superpuesto que se abre con "Abrir menú".
  */
@@ -29,6 +33,26 @@ export function LayoutPrincipal() {
   const tipoNavegacion = useNavigationType()
   const rutaAnterior = useRef(pathname)
   const restaurarFoco = useRef(false)
+  const { estado: estadoSesion, cerrar } = useSesion()
+  const { avisar } = useAvisos()
+  const [cerrandoSesion, setCerrandoSesion] = useState(false)
+  const identificador = estadoSesion.fase === 'autenticada' ? estadoSesion.sesion.identificador : null
+
+  // Al cerrar, la ruta protegida lleva al inicio de sesión. Si falla, la sesión sigue abierta.
+  const alCerrarSesion = async () => {
+    if (cerrandoSesion) return
+    setCerrandoSesion(true)
+    try {
+      await cerrar()
+    } catch (error) {
+      setCerrandoSesion(false)
+      avisar({
+        tono: 'error',
+        mensaje: 'No se pudo cerrar la sesión.',
+        detalle: error instanceof ErrorApi ? error.message : undefined,
+      })
+    }
+  }
 
   // Al cerrar el menú móvil, el foco vuelve al botón que lo abrió. Se hace tras el
   // renderizado: antes, la columna aún está inerte y no admite foco.
@@ -112,7 +136,38 @@ export function LayoutPrincipal() {
           <div className={estilos.herramientas}>
             {/* RF-08: la fuente de alertas llega con la issue 08; hasta entonces, sin datos. */}
             <Campana alertas={null} />
-            {/* El cierre de sesión se incorpora con la autenticación (issue 03). */}
+            {!esMovil && identificador && (
+              <span className={estilos.cuenta}>
+                <span className="solo-lectores">Sesión iniciada como </span>
+                {identificador}
+              </span>
+            )}
+            {esMovil ? (
+              <BotonIcono
+                etiqueta="Cerrar sesión"
+                icono={
+                  cerrandoSesion ? (
+                    <LoaderCircle className={estilos.girando} aria-hidden="true" />
+                  ) : (
+                    <LogOut aria-hidden="true" />
+                  )
+                }
+                ladoTooltip="abajoFin"
+                aria-busy={cerrandoSesion || undefined}
+                aria-disabled={cerrandoSesion || undefined}
+                onClick={alCerrarSesion}
+              />
+            ) : (
+              <Boton
+                variante="sutil"
+                icono={<LogOut aria-hidden="true" />}
+                cargando={cerrandoSesion}
+                className={estilos.cerrarSesion}
+                onClick={alCerrarSesion}
+              >
+                Cerrar sesión
+              </Boton>
+            )}
           </div>
         </header>
 

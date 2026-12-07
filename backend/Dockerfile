@@ -20,5 +20,6 @@ COPY app ./app
 USER sira
 EXPOSE 8000
 
-# Aplica las migraciones pendientes y arranca la API.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Aplica las migraciones pendientes, crea o actualiza la cuenta administrativa desde el
+# entorno (issue 03) y arranca la API.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.sembrar_cuenta && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

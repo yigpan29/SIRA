@@ -59,3 +59,51 @@ Las pruebas que cubren las correcciones de la revisión se comprobaron por mutac
 
 Limitaciones conocidas de las pruebas en jsdom: no reproduce el bloqueo real de `inert` ni el foco nativo de `showModal()`. Ambos se verificaron en el navegador.
 
+
+## Issue 03 — Autenticación y seguridad
+
+Verificado el 2026-12-07 en Windows 11:
+
+- **Docker Compose:** API en `127.0.0.1:8000` y la aplicación servida por nginx en `127.0.0.1:8080`.
+- **Navegador:** el integrado de Claude Code (Chromium), en desarrollo (`localhost:5173`) y en producción (`127.0.0.1:8080`).
+- **PostgreSQL:** consultas con `docker compose exec db psql`.
+
+La contraseña de la cuenta se generó al azar en el `.env` local y no aparece en ninguna evidencia.
+
+| Criterio (issue #3) | Verificación | Resultado |
+|---|---|---|
+| Las credenciales válidas permiten acceder al sistema | **curl (8000 y 8080):** `POST /api/v1/sesion` → `200` con la cookie `sira_sesion` (`HttpOnly`, `SameSite=Strict`, `Path=/api`, `Max-Age=28800`); `GET /sesion` con la cookie → `200`.<br>**Navegador:** el inicio de sesión lleva a la ruta que se había pedido y la cookie no es accesible desde JavaScript.<br>**PostgreSQL:** fila en `sesion` con `hash_token` de 64 caracteres y una duración de `08:00:00`.<br>**Pruebas:** `test_credenciales_validas_inician_sesion_con_cookie_segura` y, en el frontend, el acceso a los 7 módulos | Cumplido |
+| Las credenciales incorrectas son rechazadas | **curl:** `401` con "Usuario o contraseña incorrectos.", el mismo mensaje con usuario inexistente o cuenta inactiva.<br>**Navegador:** el mensaje aparece en el formulario.<br>**Límite de intentos:** tras 5 fallos en 15 minutos responde `429` con `Retry-After`; un acierto reinicia el conteo. Con 8 peticiones simultáneas quedan exactamente 5 fallos y 3 bloqueos.<br>**PostgreSQL:** `intento_inicio_sesion` guarda solo la huella SHA-256 del identificador | Cumplido |
+| Las rutas privadas requieren autenticación | **Backend:** sin sesión, todo endpoint privado responde `401`. Una prueba recorre el esquema OpenAPI y otra comprueba que el router privado exige la dependencia de sesión; quitarla la hace fallar (mutación). Las peticiones con efectos sin `X-CSRF-Token` responden `403`.<br>**Frontend:** sin sesión, los 7 módulos, `/`, una ruta inexistente y `/desarrollo/componentes` llevan a `/iniciar-sesion`. Si `GET /sesion` falla por red o con 5xx, aparece "Reintentar" en vez de mandar al login.<br>**Expiración:** a los 30 minutos de inactividad y a las 8 horas, simulada con un reloj sustituible | Cumplido |
+| El cierre de sesión invalida el acceso | **curl:** `DELETE /sesion` sin token CSRF → `403`, con token → `204`; la misma cookie vuelve a dar `401`.<br>**PostgreSQL:** `revocada_en` queda informada.<br>**Navegador:** aparece "Cerraste sesión." y una ruta privada vuelve a pedir el inicio de sesión.<br>**Pruebas:** un `GET /sesion` obsoleto que llega después de cerrar sesión no reabre el acceso ni restaura el token CSRF. Iniciar sesión de nuevo revoca la sesión anterior del navegador | Cumplido |
+| Las contraseñas no se almacenan en texto plano | **PostgreSQL:** `cuenta_acceso.hash_contrasena` empieza por `$argon2id$v=19$m=65536,t=3,p=4$` (97 caracteres).<br>**Pruebas:** comprueban que la contraseña no aparece en la cuenta ni en los intentos (aunque se escriba en el campo de usuario). El motor oculta los parámetros SQL en los errores y el sembrado no registra la contraseña | Cumplido |
+
+**Tareas de la issue cubiertas:**
+
+- pantalla de inicio de sesión (diseñada con `frontend-design`);
+- cuenta administrativa sembrada desde variables de entorno;
+- inicio y cierre de sesión;
+- hash Argon2id;
+- validación y expiración de sesiones;
+- rutas privadas del frontend y endpoints del backend protegidos;
+- límite de intentos.
+
+**Fuera de alcance**, por la restricción de la issue: gestión de usuarios, registro público, roles y permisos.
+
+**Pruebas automatizadas (última ejecución, 2026-12-07):**
+
+| Conjunto | Comando | Resultado |
+|---|---|---|
+| Backend (pytest contra PostgreSQL `sira_test`) | `pytest -q` | 108 aprobadas, 0 fallidas (1 aviso de Starlette sobre `httpx`) |
+| Frontend (Vitest + Testing Library + jsdom) | `npm test` | 22 archivos y 211 pruebas aprobadas, 0 fallidas. La suite completa se ejecutó 8 veces seguidas tras la última corrección y pasó en todas |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores. JS de 299,61 kB (95,21 kB con gzip) y CSS de 26,85 kB (5,79 kB con gzip) |
+| Docker Compose | `docker compose up -d --build` y la prueba con curl a través de nginx | Backend `healthy`. Sin sesión `401`, credenciales incorrectas `401`, inicio de sesión `200`, consulta `200`, cierre `204` y después `401` |
+
+Las correcciones de la revisión de seguridad se comprobaron por mutación:
+
+- router privado abierto;
+- intento no borrado cuando no hay turno para Argon2id;
+- `401` obsoleto que borraba el token nuevo;
+- verificación de CSRF, revocación, inactividad y límite de intentos.
+
+Al revertir cualquiera de ellas, falla al menos una prueba.

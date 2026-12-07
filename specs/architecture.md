@@ -51,12 +51,12 @@ backend/
 │   ├── schemas/                # contratos Pydantic
 │   ├── services/salud.py       # verificación de dependencias (sin FastAPI)
 │   ├── api/v1/                 # routers bajo /api/v1: solo traducen HTTP ↔ servicio
-│   ├── repositories/           # vacío hasta la issue 04
+│   ├── repositories/           # cuentas, sesiones e intentos (issue 03)
 │   └── migrations/             # Alembic
 └── tests/                      # pytest contra PostgreSQL real
 ```
 
-- **Dependencias de ejecución:** FastAPI, Uvicorn, Pydantic, pydantic-settings, SQLAlchemy 2.1, psycopg 3, Alembic.
+- **Dependencias de ejecución:** FastAPI, Uvicorn, Pydantic, pydantic-settings, SQLAlchemy 2.1, psycopg 3, Alembic y `argon2-cffi` (hash Argon2id, RNF-02; aprobada en la issue 03).
 - **Convención de nombres de restricciones:** `pk_<tabla>`, `fk_<tabla>_<columna>_<tabla_ref>`, `uq_<tabla>_<columnas>`, `ck_<tabla>_<nombre>`, `ix_<tabla>_<columna>`. Así las migraciones son deterministas y los errores de integridad se pueden identificar por nombre.
 - **Configuración:** solo por variables de entorno (`POSTGRES_*` o `DATABASE_URL`, `ARCHIVOS_DIR`), sin leer archivos `.env` desde el backend. Se inyecta en los routers con `Depends(obtener_configuracion)`, y las pruebas la sustituyen con `app.dependency_overrides`.
 
@@ -87,6 +87,44 @@ api/v1 (HTTP) ──> services (reglas de negocio) ──> repositories (consult
 - *Entidades de dominio puras separadas de los modelos ORM, con mapeadores y repositorios abstractos.* Duplicaría las 13 entidades sin beneficio. AGENTS §5 y §10 exigen que las reglas críticas se apoyen en PostgreSQL (restricciones `CHECK`, `SELECT ... FOR UPDATE`, idempotencia) y que se prueben contra PostgreSQL real, cosa que un repositorio en memoria no reproduce.
 - *Eventos de dominio y outbox.* El PRD §9 prohíbe tareas programadas, y la auditoría se escribe en la misma transacción (AGENTS §5).
 - *Contenedor de inyección de dependencias.* `Depends` de FastAPI cubre el cableado.
+
+### Autenticación (issue 03)
+
+Diseñada con la skill `architecture-patterns`, sobre las mismas capas. Las decisiones de la dirección (2026-12-07) son:
+
+- sesión con estado en el servidor (cookie y PostgreSQL);
+- intentos registrados en PostgreSQL;
+- expiración a los 30 minutos de inactividad o a las 8 horas de iniciar la sesión;
+- `argon2-cffi` como dependencia.
+
+```text
+POST/GET/DELETE /api/v1/sesion        router privado (Depends(requerir_sesion))
+            │                                   │
+   api/v1/sesion.py ──────────────> api/dependencias.py: cookie → validar_sesion → CSRF
+            │                                   │
+            └──> services/autenticacion.py <────┘   reglas puras: normalizar_identificador,
+                     │        │                     segundos_de_bloqueo, sesion_vigente
+                     │        └──> core/seguridad.py (Argon2id, tokens, SHA-256; sin BD ni HTTP)
+                     └──> repositories/{cuentas,sesiones,intentos}.py ──> models/{sesion,intento_inicio_sesion}.py
+services/cuenta_administrativa.py <── app/sembrar_cuenta.py (al arrancar el contenedor)
+```
+
+- **Las reglas de tiempo son funciones puras** (bloqueo, vigencia de la sesión), con pruebas unitarias sin base de datos. La orquestación (bloqueo consultivo por clave con `pg_advisory_xact_lock`, registro del intento, creación y revocación) se prueba contra PostgreSQL.
+- **El reloj es una dependencia** (`obtener_ahora`), y las pruebas lo sustituyen para simular la expiración sin esperar.
+- **Inicio de sesión en tres fases** (tras la revisión de seguridad):
+  1. Transacción corta con bloqueo consultivo: comprobar el límite y apuntar el intento como fallido.
+  2. Argon2id sin conexión ni bloqueo retenidos.
+  3. Transacción que marca el acierto, revoca la sesión anterior del navegador y crea la nueva.
+  - Un semáforo limita Argon2id a 4 cálculos simultáneos y espera como máximo 1 s. Sin turno, el servicio lanza `ServicioOcupado` (`503`) en lugar de acumular hilos bloqueados que dejarían sin atender al resto de la API.
+- **Protección por defecto:**
+  - `api/v1/router.py` tiene un router privado con `dependencies=[Depends(requerir_sesion)]`, y todo router nuevo se incluye allí.
+  - Los únicos endpoints públicos son `GET /salud`, `POST /sesion` y la documentación OpenAPI.
+  - `test_todas_las_rutas_salvo_las_publicas_exigen_sesion` recorre el esquema OpenAPI y falla si un endpoint nuevo queda abierto.
+- **Errores en español:** `api/errores.py` traduce los `422` de validación, los `404`/`405` de Starlette y los `500` no controlados a `{"detail": …}`, sin trazas.
+- **Lo que no se adopta:**
+  - Un puerto abstracto para el almacén de sesiones, porque solo existe PostgreSQL y las pruebas usan la base real.
+  - Un middleware de autenticación global, porque la dependencia por router es explícita y deja públicos solo los endpoints declarados.
+  - JWT, porque no permitiría invalidar la sesión al cerrarla (RF-01).
 
 **Pautas para las próximas issues:**
 

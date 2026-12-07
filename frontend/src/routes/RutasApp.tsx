@@ -2,6 +2,9 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { IndicadorCarga } from '../components/ui/IndicadorCarga'
 import { LayoutPrincipal } from '../components/layout/LayoutPrincipal'
+import { RUTA_INICIAR_SESION } from '../features/autenticacion/destinoTrasSesion'
+import { PaginaInicioSesion } from '../features/autenticacion/PaginaInicioSesion'
+import { RutaProtegida } from '../features/autenticacion/RutaProtegida'
 import { PaginaModulo } from '../features/modulos/PaginaModulo'
 import { PaginaNoEncontrada } from '../features/modulos/PaginaNoEncontrada'
 import { MODULOS, RUTA_INICIO } from './modulos'
@@ -10,26 +13,32 @@ import { MODULOS, RUTA_INICIO } from './modulos'
 // catálogo (con sus datos de demostración) queda fuera de la compilación.
 const CatalogoComponentes = import.meta.env.DEV ? lazy(() => import('../features/desarrollo/CatalogoComponentes')) : null
 
-/** Rutas de la aplicación. La protección por sesión se añade en la issue 03. */
+/**
+ * Rutas de la aplicación. Solo el inicio de sesión es público; todo lo demás (layout,
+ * módulos, catálogo de desarrollo y la página no encontrada) exige sesión (issue 03, RF-01).
+ */
 export function RutasApp() {
   return (
     <Routes>
-      <Route element={<LayoutPrincipal />}>
-        <Route index element={<Navigate to={RUTA_INICIO} replace />} />
-        {MODULOS.map((modulo) => (
-          <Route key={modulo.ruta} path={modulo.ruta} element={<PaginaModulo modulo={modulo} />} />
-        ))}
-        {CatalogoComponentes && (
-          <Route
-            path="/desarrollo/componentes"
-            element={
-              <Suspense fallback={<IndicadorCarga />}>
-                <CatalogoComponentes />
-              </Suspense>
-            }
-          />
-        )}
-        <Route path="*" element={<PaginaNoEncontrada />} />
+      <Route path={RUTA_INICIAR_SESION} element={<PaginaInicioSesion />} />
+      <Route element={<RutaProtegida />}>
+        <Route element={<LayoutPrincipal />}>
+          <Route index element={<Navigate to={RUTA_INICIO} replace />} />
+          {MODULOS.map((modulo) => (
+            <Route key={modulo.ruta} path={modulo.ruta} element={<PaginaModulo modulo={modulo} />} />
+          ))}
+          {CatalogoComponentes && (
+            <Route
+              path="/desarrollo/componentes"
+              element={
+                <Suspense fallback={<IndicadorCarga />}>
+                  <CatalogoComponentes />
+                </Suspense>
+              }
+            />
+          )}
+          <Route path="*" element={<PaginaNoEncontrada />} />
+        </Route>
       </Route>
     </Routes>
   )

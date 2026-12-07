@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RutasApp } from '../../routes/RutasApp'
-import { simularSalud } from '../../test/simularSalud'
+import { ProveedorSesion } from '../../features/autenticacion/ProveedorSesion'
+import { cabecerasDe, SESION_VALIDA, simularApi } from '../../test/simularApi'
+import { respuestaJson } from '../../test/simularSalud'
 import { ProveedorAvisos } from '../ui/ProveedorAvisos'
 import { CLAVE_PREFERENCIA_MENU } from '../../hooks/usePreferenciaMenu'
 import { CONSULTA_MOVIL } from './LayoutPrincipal'
@@ -58,7 +60,9 @@ async function renderizarEn(ruta = '/dashboard') {
   const resultado = render(
     <MemoryRouter initialEntries={[ruta]}>
       <ProveedorAvisos>
-        <RutasApp />
+        <ProveedorSesion>
+          <RutasApp />
+        </ProveedorSesion>
       </ProveedorAvisos>
     </MemoryRouter>,
   )
@@ -82,7 +86,7 @@ function columnaPrincipal() {
 
 describe('LayoutPrincipal en escritorio', () => {
   beforeEach(() => {
-    simularSalud()
+    simularApi()
   })
 
   it('no muestra el botón de menú y el menú lateral no está inerte', async () => {
@@ -101,7 +105,7 @@ describe('LayoutPrincipal en escritorio', () => {
 
 describe('LayoutPrincipal en móvil', () => {
   beforeEach(() => {
-    simularSalud()
+    simularApi()
     simularPantallaMovil()
   })
 
@@ -177,7 +181,7 @@ describe('LayoutPrincipal en móvil', () => {
 
 describe('LayoutPrincipal al cambiar el tamaño de pantalla', () => {
   beforeEach(() => {
-    simularSalud()
+    simularApi()
   })
 
   it('abierto en móvil es un panel modal y deja inerte también el enlace de salto', async () => {
@@ -208,6 +212,94 @@ describe('LayoutPrincipal al cambiar el tamaño de pantalla', () => {
   })
 })
 
+describe('Cuenta y cierre de sesión en la barra superior', () => {
+  it('en escritorio muestra el identificador de la cuenta y "Cerrar sesión" con texto visible', async () => {
+    simularApi()
+    await renderizarEn()
+    const barra = screen.getByRole('button', { name: 'Ocultar menú' }).closest('header')
+    if (!barra) throw new Error('No se encontró la barra superior.')
+    expect(within(barra).getByText(SESION_VALIDA.identificador)).toBeInTheDocument()
+    expect(within(barra).getByText('Sesión iniciada como')).toHaveClass('solo-lectores')
+    const cerrar = within(barra).getByRole('button', { name: 'Cerrar sesión' })
+    expect(cerrar).toHaveTextContent('Cerrar sesión')
+  })
+
+  it('en móvil oculta el identificador y usa un botón de icono con la misma etiqueta', async () => {
+    simularApi()
+    simularPantallaMovil()
+    await renderizarEn()
+    expect(screen.queryByText(SESION_VALIDA.identificador)).not.toBeInTheDocument()
+    const cerrar = screen.getByRole('button', { name: 'Cerrar sesión' })
+    expect(cerrar).toHaveAttribute('aria-label', 'Cerrar sesión')
+  })
+
+  it('cerrar sesión envía DELETE con el token CSRF y lleva al inicio de sesión con "Cerraste sesión."', async () => {
+    const fetch = simularApi()
+    const { usuario } = await renderizarEn('/productos')
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeInTheDocument()
+    // La página de inicio de sesión también muestra el estado de los servicios (otra región status).
+    expect(screen.getAllByRole('status').find((region) => region.textContent?.includes('Cerraste sesión.'))).toBeDefined()
+    const borrado = fetch.mock.calls.find(([url, opciones]) => url === '/api/v1/sesion' && opciones?.method === 'DELETE')
+    expect(cabecerasDe(borrado?.[1])['x-csrf-token']).toBe(SESION_VALIDA.token_csrf)
+    // Ningún GET lleva el token.
+    const gets = fetch.mock.calls.filter(([, opciones]) => (opciones?.method ?? 'GET') === 'GET')
+    expect(gets.length).toBeGreaterThan(0)
+    gets.forEach(([, opciones]) => expect(cabecerasDe(opciones)).not.toHaveProperty('x-csrf-token'))
+  })
+
+  it('mientras cierra, el botón queda en carga e ignora nuevos clics', async () => {
+    let responder: (respuesta: Response) => void = () => {}
+    const fetch = simularApi({ 'DELETE /api/v1/sesion': () => new Promise<Response>((resolver) => (responder = resolver)) })
+    const { usuario } = await renderizarEn()
+    const cerrar = screen.getByRole('button', { name: 'Cerrar sesión' })
+    await usuario.click(cerrar)
+    expect(cerrar).toHaveAttribute('aria-busy', 'true')
+    await usuario.click(cerrar)
+    expect(fetch.mock.calls.filter(([, opciones]) => opciones?.method === 'DELETE')).toHaveLength(1)
+
+    await act(async () => responder(new Response(null, { status: 204 })))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeInTheDocument()
+  })
+
+  it('si el cierre falla por red, lo avisa y la sesión sigue abierta', async () => {
+    simularApi({ 'DELETE /api/v1/sesion': () => Promise.reject(new TypeError('Failed to fetch')) })
+    const { usuario } = await renderizarEn('/productos')
+    const cerrar = screen.getByRole('button', { name: 'Cerrar sesión' })
+    await usuario.click(cerrar)
+
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent('No se pudo cerrar la sesión.')
+    expect(aviso).toHaveTextContent('No se pudo conectar con el servidor.')
+    expect(screen.getByRole('heading', { level: 1, name: 'Productos' })).toBeInTheDocument()
+    expect(cerrar).not.toHaveAttribute('aria-busy')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Iniciar sesión' })).not.toBeInTheDocument()
+  })
+
+  it('si el servidor rechaza el cierre (403), muestra su mensaje y no finge que se cerró', async () => {
+    const detalle = 'La solicitud no se pudo verificar. Recarga la página e inténtalo de nuevo.'
+    simularApi({ 'DELETE /api/v1/sesion': () => respuestaJson({ detail: detalle }, 403) })
+    const { usuario } = await renderizarEn()
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(detalle)
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('si la sesión ya había expirado (401 al cerrar), lleva al inicio de sesión como expirada', async () => {
+    simularApi({
+      'DELETE /api/v1/sesion': () =>
+        respuestaJson({ detail: 'Tu sesión no es válida o expiró. Inicia sesión de nuevo.' }, 401),
+    })
+    const { usuario } = await renderizarEn()
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeInTheDocument()
+    // La página de inicio de sesión también muestra el estado de los servicios (otra región status).
+    expect(screen.getAllByRole('status').find((region) => region.textContent?.includes('Tu sesión expiró. Inicia sesión de nuevo.'))).toBeDefined()
+    expect(screen.queryByText('No se pudo cerrar la sesión.')).not.toBeInTheDocument()
+  })
+})
+
 function guardarPreferencia(contraido: boolean, oculto: boolean) {
   window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido, oculto }))
 }
@@ -224,7 +316,7 @@ function marco() {
 
 describe('Menú lateral plegable en escritorio', () => {
   beforeEach(() => {
-    simularSalud()
+    simularApi()
   })
 
   it('empieza expandido, con controles para contraer y ocultar', async () => {

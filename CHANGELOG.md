@@ -4,6 +4,51 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Issue 03: Autenticación y seguridad
+
+- **Cuenta administrativa única** sembrada al arrancar el contenedor (`python -m app.sembrar_cuenta`) desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA`:
+  - la contraseña es obligatoria y tiene al menos 12 caracteres;
+  - si cambia la contraseña, se actualiza el hash y se revocan las sesiones abiertas.
+- **Contraseñas con Argon2id** (`argon2-cffi`, dependencia aprobada por la dirección), con rehash automático si cambian los parámetros.
+- **Sesión con estado en el servidor:**
+  - `POST`, `GET` y `DELETE /api/v1/sesion`;
+  - cookie `sira_sesion` `HttpOnly`, `SameSite=Strict`, `Path=/api` y `Secure` configurable;
+  - tabla `sesion` con el hash SHA-256 del token;
+  - token CSRF en la cabecera `X-CSRF-Token`;
+  - expiración a los 30 minutos de inactividad o a las 8 horas.
+- **Límite de intentos:** 5 fallos en 15 minutos por identificador e IP responden `429` con `Retry-After`. Tabla `intento_inicio_sesion` (solo la huella SHA-256 del identificador) y bloqueo consultivo para las peticiones simultáneas.
+- **Protección de endpoints:** router privado con `Depends(requerir_sesion)`. Solo son públicos `GET /salud`, `POST /sesion` y la documentación OpenAPI.
+- **Errores en español** (`api/errores.py`): `422` con errores por campo, `404`/`405` traducidos y `500` genérico sin trazas.
+- **Migración `b1f1d149bb63`:** tablas `sesion` e `intento_inicio_sesion`.
+- **Frontend:**
+  - pantalla "Iniciar sesión" diseñada con la skill `frontend-design`: columna de tinta con la pestaña de papel unida a la hoja, mostrar u ocultar la contraseña y estado de los servicios;
+  - `ProveedorSesion` y `RutaProtegida`: todas las rutas privadas y vuelta a la ruta pedida;
+  - "Cerrar sesión" y la cuenta en la barra superior;
+  - avisos de sesión expirada y de sesión cerrada.
+- **Cabeceras de seguridad en nginx:** CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y sin versión del servidor.
+- **Pruebas:**
+  - backend: de 58 a 108 (50 nuevas: reglas, API, cuenta administrativa y seguridad);
+  - frontend: de 117 a 211, incluidas las de criterios de aceptación y las de seguridad escritas por el agente de QA.
+
+### Corregido — Issue 03: hallazgos de la revisión de seguridad y de QA
+
+- **Argon2id** se calcula sin retener conexión ni bloqueo (inicio de sesión en tres fases) y con un máximo de 4 cálculos simultáneos. Sin turno en 1 s, la API responde `503` y no cuenta el intento, en lugar de bloquear los hilos del servidor.
+- **Intentos de inicio de sesión:** guardan la huella SHA-256 del identificador, no el texto.
+- **Datos sensibles fuera de los mensajes:** el motor oculta los parámetros SQL en los errores, y el sembrado solo informa del tipo de error.
+- **Sesiones:**
+  - las respuestas correctas de `/sesion` llevan `Cache-Control: no-store`;
+  - iniciar sesión de nuevo revoca la sesión anterior del navegador;
+  - un JSON mal formado devuelve `campo: "solicitud"`.
+- **Frontend:**
+  - una respuesta obsoleta de `GET /sesion` ya no restaura el token CSRF de una sesión cerrada;
+  - un `401` de una petición lanzada con una sesión anterior ya no cierra la sesión nueva;
+  - la fase de la sesión se sincroniza en la fase de layout, así que un foco inmediato ya no se ignora.
+
+### Cambiado — Issue 03
+
+- `docker-compose.yml` exige `SIRA_ADMIN_CONTRASENA` y añade las variables de sesión e intentos (documentadas en `.env.example` y `README.md`).
+- El `Dockerfile` del backend siembra la cuenta entre las migraciones y uvicorn.
+
 ### Añadido — Issue 02: Interfaz y navegación
 
 - Diseño "albarán de almacén", elaborado con la skill `frontend-design` y aprobado por la dirección: tokens de color, tipografía Bahnschrift (DIN) sin fuentes descargadas y pestaña activa del menú unida a la hoja de trabajo. Documentado en `specs/interfaz.md`.

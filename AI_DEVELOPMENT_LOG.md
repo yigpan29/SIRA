@@ -300,3 +300,87 @@ Sin cambios de funcionalidad, rutas ni datos, y sin dependencias nuevas.
 - `docker compose up -d --build --wait frontend` reconstruye el contenedor, que queda `healthy`.
 
 **Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.
+
+## 2026-12-07 — Issue 03: Autenticación y seguridad
+
+**Rama:** `issue-03-autenticacion-seguridad`, creada desde el commit `c3a2cde` (issue 02). La responsable del proyecto hace los commits; no se hizo ningún commit, push ni PR, y la issue sigue abierta.
+
+**Skills usadas** (instaladas en `.claude/skills/`, no versionadas):
+
+- **`architecture-patterns`:** diseño de la autenticación sobre las capas existentes (`core`, `models`, `repositories`, `services`, `api/v1`):
+  - reglas de tiempo como funciones puras (`normalizar_identificador`, `segundos_de_bloqueo`, `sesion_vigente`) con pruebas unitarias sin base de datos;
+  - el reloj como dependencia sustituible;
+  - protección por defecto con un router privado.
+  - Lo que no se adoptó está en `specs/architecture.md`: puerto abstracto de sesiones, middleware global y JWT.
+- **`frontend-design`:** pantalla "Iniciar sesión", coherente con el diseño aprobado "albarán de almacén, tinta azul calco". El elemento distintivo es la columna de tinta con la pestaña de papel "Iniciar sesión" unida a la hoja, como la pestaña activa del menú. Se revisó con capturas en escritorio y a 375 px. Detalle en `specs/interfaz.md`.
+
+**Decisiones de la dirección (2026-12-07), tomadas antes de implementar:**
+
+| Decisión | Resultado |
+|---|---|
+| Mecanismo de sesión (AGENTS §13.3) | Cookie con sesión en PostgreSQL y token CSRF |
+| Registro de intentos | Tabla en PostgreSQL (5 fallos en 15 min por identificador e IP → `429`) |
+| Expiración | 30 min de inactividad; 8 h como máximo |
+| Dependencia de hash | `argon2-cffi` (Argon2id) |
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Sonnet 5.5), sesión principal | Análisis y arquitectura | Lectura de `PRD_SIRA.md`, de la issue #3 y de las issues 01 y 02. Diseño con `architecture-patterns` | Cuatro decisiones escaladas a la directora (tabla de arriba). `specs/architecture.md`, `specs/api.md`, `specs/data-model.md` | La directora eligió las cuatro opciones recomendadas |
+| 2 | Claude Code, sesión principal | Desarrollo (backend) | Configuración, primitivas criptográficas, modelos, migración, repositorios, servicios, sembrado de la cuenta, endpoints, dependencia de sesión, errores en español, Docker y nginx | Código en `backend/` y 32 pruebas (reglas, API y cuenta administrativa) contra PostgreSQL | Pendiente: revisión del PR |
+| 3 | Subagente de Claude Code (general-purpose), "Frontend session layer for SIRA" | Desarrollo (frontend) | Cliente HTTP con CSRF en memoria, `ProveedorSesion`, `RutaProtegida`, primera versión del formulario, cierre de sesión en la barra superior y pruebas. Solo tocó `frontend/` | `npm test`: 21 archivos y 187 pruebas aprobadas (antes 117); typecheck, lint y build sin errores. En el navegador, sin sesión `/productos` lleva a `/iniciar-sesion` | La sesión principal revisó el código |
+| 4 | Claude Code, sesión principal | Diseño (frontend) | Rediseño de `PaginaInicioSesion` con `frontend-design` y botón para mostrar u ocultar la contraseña | 187 pruebas aprobadas, tras ajustar 3 consultas `getByRole('status')` que fallaban porque el estado de servicios añade un segundo `status` | — |
+| 5 | Subagente de Claude Code (general-purpose), solo lectura | Revisión de seguridad, 1.ª pasada | Revisión del backend: sesión, CSRF, Argon2, límite de intentos, errores, nginx | 0 bloqueantes, 2 importantes (I-1, I-2) y 9 menores (M-1 a M-9), más huecos de cobertura | — |
+| 6 | Claude Code, sesión principal | Desarrollo | Corrección de I-2, M-1, M-2, M-3, M-7, M-8 y M-9 (tabla de abajo) y comprobación por mutación | 90 pruebas de backend aprobadas. La mutación "router privado abierto" sobrevivía y se añadió una prueba que la detecta | — |
+| 7 | Subagente de Claude Code (general-purpose) | Pruebas / QA | Pruebas para los huecos de cobertura, sin tocar código de producción | 40 pruebas nuevas: 17 de backend en `test_autenticacion_seguridad.py` y 23 de frontend en `CriteriosAutenticacion.test.tsx`. Backend: 107 aprobadas. Frontend: 209 aprobadas y 1 `it.fails` que documentaba un defecto real (F-1). Observó que las respuestas de error de `/sesion` no llevan `no-store` | — |
+| 8 | Mismo subagente de seguridad, 2.ª pasada | Revisión de seguridad | Verificación de las correcciones y revisión del frontend | 6 de 7 correcciones verificadas. Residuales: R-1 (importante), R-2 a R-4 y F-1 a F-3 (menores). Sin bloqueantes | — |
+| 9 | Claude Code, sesión principal | Desarrollo y QA | Corrección de R-1, F-1 y F-2, más un defecto intermitente encontrado al repetir la suite, con pruebas y mutación. Documentación de R-2, R-4 y la observación de QA | Backend: 108 aprobadas. Frontend: 211 aprobadas, 8 de 8 ejecuciones completas seguidas en verde | Pendiente: revisión del PR |
+
+### Hallazgos de seguridad y su resolución
+
+| # | Hallazgo | Resolución |
+|---|---|---|
+| I-1 | Tras nginx todas las peticiones comparten la IP del proxy: el límite actúa por identificador y alguien puede bloquear la cuenta | **No aplicado; pendiente de decisión de la dirección.** Los puertos solo se publican en `127.0.0.1`, así que solo puede hacerlo alguien con acceso a la máquina. Una solución requeriría una IP fija para nginx y `--forwarded-allow-ips` |
+| I-2 | Argon2 (64 MiB) se calculaba con la conexión y el bloqueo retenidos: una ráfaga agotaba la memoria o el pool | Inicio de sesión en tres fases y semáforo de 4 cálculos. Pruebas de concurrencia (8 hilos → exactamente 5 fallos) y de bloqueo libre durante Argon2 |
+| R-1 | El semáforo bloqueaba en lugar de rechazar: se podían agotar los 40 hilos de la API | Espera de 1 s como máximo y luego `503` con `Retry-After: 2`; el intento se borra porque no se comprobó la contraseña. Prueba `test_sin_turno_para_argon2_responde_503_y_el_intento_no_cuenta`, que falla si no se borra el intento (mutación) |
+| M-1 | Los parámetros SQL podían aparecer en los errores | `hide_parameters=True`; el sembrado solo registra el tipo de error |
+| M-2 / R-2 | El identificador se guardaba en claro (puede ser una contraseña escrita en el campo equivocado) | Se guarda su SHA-256. **Residual R-2:** sin sal, un identificador de diccionario se recupera. Para resolverlo haría falta un HMAC con una clave nueva del servidor (otra variable de entorno). **Pendiente de decisión**; hoy se acepta por la retención de 1 día |
+| M-3 | nginx no enviaba cabeceras de seguridad y revelaba su versión | CSP estricta, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` y `server_tokens off`. **R-4:** la CSP bloquea Swagger UI por el puerto 8080; la documentación se usa por el 8000 (documentado en `README.md` y `specs/api.md`) |
+| M-4 | OpenAPI público y revisión de migración en `/salud` | **No aplicado; pendiente de decisión.** Aceptable con los puertos en `127.0.0.1` |
+| M-5 | `SESION_COOKIE_SEGURA` es `false` por defecto en Compose | **No aplicado; pendiente de decisión.** Hace falta para el acceso por `http://127.0.0.1`; debe ser `true` detrás de HTTPS |
+| M-6 | La contraseña de la cuenta queda en el entorno del proceso de la API | **No aplicado; pendiente de decisión.** Su impacto requiere acceso local |
+| M-7 | Iniciar sesión de nuevo dejaba viva la sesión anterior del navegador | Se revoca, solo si el nuevo inicio tiene éxito. Prueba de QA |
+| M-8 | Las respuestas con el token CSRF podían guardarse en caché | `Cache-Control: no-store` en las respuestas correctas de `/sesion`. Los errores no lo llevan (observación de QA), pero no contienen el token |
+| M-9 | Un JSON mal formado devolvía un campo vacío | `campo: "solicitud"` |
+| R-3 | La migración `b1f1d149bb63` se editó después de aplicarla en local | Se deshizo y se volvió a aplicar en `sira` y `sira_test`. Ninguna otra base la tiene: **no hay que aplicar la versión antigua en otro sitio** |
+| F-1 | `consultarSesion` guardaba el token CSRF aunque la respuesta fuera obsoleta. Lo detectaron QA y la revisión por separado | El token solo se guarda en `ProveedorSesion` si la respuesta es de la generación actual. La prueba `it.fails` de QA pasó a `it` y está en verde |
+| F-2 | Un `401` de una petición lanzada antes de iniciar sesión borraba el token nuevo y mostraba "sesión expirada" | El cliente solo trata un `401` como sesión no válida si el token no cambió desde que salió la petición. Prueba nueva en `cliente.test.ts`, que falla al revertir la corrección (mutación) |
+| F-3 | Al cerrar sesión, las demás pestañas lo notan al recuperar el foco o al hacer otra petición (el servidor ya responde `401`) | No aplicado: es opcional y añadiría `BroadcastChannel` sin requisito que lo pida |
+
+### Problemas encontrados durante el trabajo
+
+- **FastAPI 0.165** expone los routers incluidos como `_IncludedRouter`, así que la prueba que recorría `app.routes` no encontraba rutas. Ahora recorre `app.openapi()["paths"]`.
+- **Migración editada tras aplicarla:** el `downgrade` de `sira_test` falló. Se borraron las dos tablas y se restauró `alembic_version` a `c22c215cf9d6` en `sira` y `sira_test`; después se volvió a aplicar.
+- **Defecto intermitente** (2 fallos en unas 15 ejecuciones completas de la suite): `ProveedorSesion` sincronizaba la fase en un `useEffect` pasivo. Con carga, un `focus` justo después de mostrar la sesión veía la fase anterior y no revalidaba. Ahora se sincroniza en `useLayoutEffect`. Además, la ayuda de QA repite el foco hasta que el `GET` retenido está en curso. Resultado: 8 de 8 ejecuciones completas en verde.
+
+### Resultados (salidas reales)
+
+- **Backend** (`pytest -q` contra `sira_test`): `108 passed, 1 warning in 16.68s`.
+- **Frontend:**
+  - `npm test`: `Test Files 22 passed (22)` · `Tests 211 passed (211)`;
+  - `tsc -b` y `oxlint` sin errores;
+  - `npm run build`: JS de 299,61 kB (95,21 kB con gzip) y CSS de 26,85 kB (5,79 kB con gzip).
+- **Docker Compose** (`up -d --build`): backend `healthy`. curl a través de nginx (8080): sin sesión `401`, credenciales incorrectas `401`, inicio de sesión `200`, consulta `200`, cierre `204` y después `401`.
+- **PostgreSQL:**
+  - `cuenta_acceso.hash_contrasena` es `$argon2id$v=19$m=65536,t=3,p=4$…` (97 caracteres);
+  - `sesion`: `hash_token` de 64 caracteres, duración `08:00:00` y `revocada_en` informado tras cerrar sesión;
+  - `intento_inicio_sesion`: solo la huella y la IP de nginx.
+- **Navegador** (desarrollo y producción):
+  - redirección al inicio de sesión y vuelta a la ruta pedida;
+  - validación de campos vacíos y mensaje de `401`;
+  - cookie invisible para JavaScript;
+  - "Cerraste sesión." y ruta privada bloqueada después;
+  - sin violaciones de CSP; a 375 px, sin desbordamiento.
+
+### Revisión humana
+
+Pendiente. La responsable del proyecto revisa los cambios y hace los commits. Quedan para la dirección I-1, M-4, M-5, M-6 y R-2.

@@ -1,0 +1,12 @@
+/* Mientras se verifica la sesión o si no se pudo verificar: centrado sobre el cemento. */
+.centro {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--e-4);
+  background: var(--cemento);
+}
+
+.aviso {
+  width: min(100%, 32rem);
+}

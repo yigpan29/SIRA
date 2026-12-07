@@ -129,8 +129,62 @@ Una sola fuente de verdad, `src/routes/modulos.ts`, alimenta el menú lateral, l
 Mientras un módulo no esté implementado, su página muestra el encabezado del módulo y un estado vacío que explica qué podrá hacerse allí. **No se muestran datos de ejemplo** (AGENTS §1.3).
 
 - **Campana:** el componente acepta la lista real de alertas. Hasta la issue 08 (`GET /alertas`, RF-08) no hay fuente de datos, así que no muestra contador y su panel lo explica. No se inventan alertas.
-- **Cerrar sesión:** el encabezado reserva su lugar. El botón se añade con la autenticación (issue 03).
 - **Estado de servicios:** el pie del menú consulta `GET /api/v1/salud` (issue 01) y muestra si la conexión es correcta.
+
+## Inicio de sesión y rutas protegidas (issue 03)
+
+Diseñada con la skill `frontend-design` dentro de la dirección "tinta azul calco".
+
+**La idea descartada:** una tarjeta centrada sobre fondo gris, o una pantalla dividida con foto o degradado y un eslogan. Es la plantilla de inicio de sesión de cualquier producto.
+
+**La decisión:** la pantalla es el marco de la aplicación con una sola pestaña:
+
+- La columna izquierda es la misma tinta del menú lateral, con la marca SIRA y su cinta amarilla, una frase llana sobre lo que hace el sistema y el estado real de los servicios (el mismo componente del menú).
+- La pestaña de papel "Iniciar sesión" se une a la hoja, como el módulo activo del menú. Pestaña y título comparten altura (`--altura-pestana`), así que se leen como una sola pieza.
+- Sin texto de marketing, ilustraciones ni animaciones.
+
+```text
+┌──────────────┬───────────────────────────────┐
+│▌SIRA         │                               │
+│ Registra…    │                               │
+│┌─────────────┘  Iniciar sesión               │
+││🔒 Iniciar sesión Usa la cuenta administrativa│
+│└─────────────┐  [Usuario            ]        │
+│              │  [Contraseña      👁 ]        │
+│              │  [  Iniciar sesión   ]        │
+│● Servicios   │                               │
+└──────────────┴───────────────────────────────┘
+Móvil (< 768 px): banda de tinta con la marca y el estado arriba; la hoja debajo, sin pestaña.
+```
+
+**Comportamiento:**
+
+| Caso | Lo que ve la persona |
+|---|---|
+| Campos vacíos | "Ingresa tu usuario." / "Ingresa tu contraseña." junto al campo (`aria-invalid`), y el foco en el primer campo inválido |
+| Credenciales incorrectas (401) | Alerta de error "Usuario o contraseña incorrectos.", igual si el usuario no existe |
+| Bloqueo (429) | El mensaje del servidor: "Demasiados intentos fallidos. Espera N minutos e inténtalo de nuevo." |
+| Sin conexión | "No se pudo conectar con el servidor." |
+| Sesión expirada | Aviso informativo "Tu sesión expiró. Inicia sesión de nuevo." y, tras iniciar sesión, vuelta a la página donde estaba |
+| Cerró sesión | "Cerraste sesión." |
+
+- **Contraseña visible:** el botón "Mostrar contraseña" / "Ocultar contraseña" (`BotonIcono`) está dentro del campo.
+- **Autocompletado:** `autocomplete="username"` y `"current-password"`, para los gestores de contraseñas.
+
+**Rutas protegidas:**
+
+- `/iniciar-sesion` es la única ruta pública. `RutaProtegida` envuelve el layout, los módulos, la página 404 y el catálogo.
+- Mientras verifica la sesión, muestra "Verificando sesión…". Si no hay sesión, redirige al inicio de sesión recordando el destino; solo se aceptan rutas internas, así que no hay redirección abierta.
+- Si la verificación falla por red o 5xx, ofrece "Reintentar" en lugar de expulsar a la persona.
+- `ProveedorSesion` vuelve a validar la sesión al recuperar el foco de la ventana. Cualquier `401` de un endpoint privado la marca como expirada.
+
+**Barra superior:** muestra "Sesión iniciada como admin", que se oculta en móvil, y "Cerrar sesión" (botón con texto en escritorio, `BotonIcono` en móvil). Si el cierre falla, avisa y no finge que se cerró.
+
+**Seguridad del frontend:**
+
+- La cookie de sesión es `HttpOnly`: el código no la lee.
+- El token CSRF vive solo en memoria (ni `localStorage` ni la URL) y se recupera con `GET /sesion` al recargar.
+- nginx envía CSP `default-src 'self'` y `frame-ancestors 'none'`, además de `nosniff` y `Referrer-Policy`.
 
 ## Componentes reutilizables (`src/components/ui/`)
 

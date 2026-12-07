@@ -17,6 +17,8 @@ def obtener_motor() -> Engine:
     return create_engine(
         obtener_configuracion().url_base_datos,
         pool_pre_ping=True,
+        # Las trazas de error no incluyen los valores (hashes, tokens) de las sentencias (RNF-05, RNF-12).
+        hide_parameters=True,
         # Evita que /salud quede colgado si PostgreSQL no responde.
         connect_args={"connect_timeout": 3},
     )
@@ -25,6 +27,11 @@ def obtener_motor() -> Engine:
 @lru_cache
 def _fabrica_sesiones() -> sessionmaker[Session]:
     return sessionmaker(bind=obtener_motor(), autoflush=False, expire_on_commit=False)
+
+
+def abrir_sesion() -> Session:
+    """Sesión fuera de una petición HTTP (p. ej. el sembrado de la cuenta al arrancar)."""
+    return _fabrica_sesiones()()
 
 
 def obtener_sesion() -> Iterator[Session]:

@@ -1,0 +1,221 @@
+/*
+ * Inicio de sesión: el marco de la aplicación con una sola pestaña. La columna de tinta es la
+ * del menú lateral y la pestaña "Iniciar sesión" se une a la hoja de papel, como el módulo activo.
+ * La pestaña y el título comparten altura (--altura-pestana) para leerse como una sola pieza.
+ */
+.pagina {
+  --altura-pestana: clamp(7rem, 24vh, 13rem);
+  display: grid;
+  grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--cemento);
+}
+
+.cargando {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: var(--cemento);
+}
+
+/* ---------- Columna de tinta ---------- */
+.columna {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--e-5) 0 var(--e-3) var(--e-5);
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  /* Igual que en el menú: los tokens neutros pasan a su versión sobre tinta. */
+  --grafito: var(--tinta-texto);
+  --grafito-suave: var(--tinta-texto-suave);
+  --cemento-oscuro: var(--tinta-elevada);
+  --linea: var(--tinta-linea);
+  --verde-conforme: #5cc98a;
+  --rojo-sello: #ff8a75;
+}
+
+.columna :focus-visible {
+  box-shadow: 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.nombre {
+  padding-left: var(--e-2);
+  border-left: 3px solid var(--amarillo-senal);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.lema {
+  max-width: 6rem;
+  color: var(--tinta-texto-suave);
+  font-size: var(--texto-2xs);
+  line-height: 1.2;
+}
+
+.resumen {
+  max-width: 19rem;
+  margin-top: var(--e-4);
+  padding-right: var(--e-5);
+  color: var(--tinta-texto-suave);
+  font-size: var(--texto-s);
+  line-height: 1.5;
+}
+
+/* La pestaña: papel unido a la hoja, con esquinas cóncavas como la del menú. */
+.pestana {
+  position: absolute;
+  top: var(--altura-pestana);
+  right: 0;
+  left: var(--e-3);
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 2.75rem;
+  padding: 0 var(--e-3);
+  border-radius: var(--radio-hoja) 0 0 var(--radio-hoja);
+  background: var(--papel);
+  color: var(--azul-calco-hundido);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 600;
+}
+
+.pestana > svg {
+  color: var(--azul-calco);
+}
+
+.pestana::before,
+.pestana::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: var(--radio-hoja);
+  height: var(--radio-hoja);
+}
+
+.pestana::before {
+  top: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 0, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.pestana::after {
+  bottom: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 100%, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.pie {
+  margin-top: auto;
+  padding: var(--e-3) var(--e-3) 0 0;
+  border-top: 1px solid var(--tinta-linea);
+}
+
+/* ---------- Hoja de papel ---------- */
+.hoja {
+  margin: var(--e-3) var(--e-3) var(--e-3) 0;
+  padding: 0 clamp(var(--e-5), 6vw, var(--e-7)) var(--e-6);
+  border-radius: 0 var(--radio-hoja) var(--radio-hoja) 0;
+  background: var(--papel);
+}
+
+.contenido {
+  display: grid;
+  gap: var(--e-4);
+  max-width: 24rem;
+  /* El título queda a la altura de la pestaña (descontado el margen superior de la hoja). */
+  padding-top: calc(var(--altura-pestana) - var(--e-3));
+}
+
+.titulo {
+  font-size: var(--texto-2xl);
+  font-weight: 700;
+  line-height: 2.75rem;
+}
+
+.descripcion {
+  margin-top: calc(var(--e-3) * -1);
+  color: var(--grafito-suave);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--e-4);
+}
+
+/* Contraseña con botón para mostrarla, dentro del propio campo. */
+.campoClave {
+  position: relative;
+}
+
+.campoClave input {
+  padding-right: 2.75rem;
+}
+
+.verClave {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 0 var(--radio-control) var(--radio-control) 0;
+}
+
+.enviar {
+  width: 100%;
+  margin-top: var(--e-1);
+}
+
+/* ---------- Pantallas pequeñas: banda de tinta arriba y la hoja debajo, sin pestaña ---------- */
+@media (max-width: 767.98px) {
+  .pagina {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .columna {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--e-2) var(--e-4);
+    padding: var(--e-4);
+  }
+
+  .resumen,
+  .pestana {
+    display: none;
+  }
+
+  .pie {
+    margin-top: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .hoja {
+    margin: 0 var(--e-2) var(--e-2);
+    padding: var(--e-5) var(--e-4) var(--e-6);
+    border-radius: var(--radio-hoja);
+  }
+
+  .contenido {
+    max-width: none;
+    padding-top: 0;
+  }
+
+  .titulo {
+    font-size: var(--texto-xl);
+    line-height: 1.2;
+  }
+
+  .descripcion {
+    margin-top: calc(var(--e-2) * -1);
+  }
+}

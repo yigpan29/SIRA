@@ -36,6 +36,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-sira}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
       ARCHIVOS_DIR: /var/lib/sira/archivos
+      # Cuenta administrativa preconfigurada (issue 03). Se crea o actualiza al arrancar.
+      SIRA_ADMIN_IDENTIFICADOR: ${SIRA_ADMIN_IDENTIFICADOR:-admin}
+      SIRA_ADMIN_CONTRASENA: ${SIRA_ADMIN_CONTRASENA:?Defina SIRA_ADMIN_CONTRASENA en .env}
+      # Sesiones (RF-01, RNF-02). Cookie Secure solo detrás de HTTPS.
+      SESION_COOKIE_SEGURA: ${SESION_COOKIE_SEGURA:-false}
+      SESION_INACTIVIDAD_MINUTOS: ${SESION_INACTIVIDAD_MINUTOS:-30}
+      SESION_DURACION_MAXIMA_HORAS: ${SESION_DURACION_MAXIMA_HORAS:-8}
+      INTENTOS_MAXIMOS: ${INTENTOS_MAXIMOS:-5}
+      INTENTOS_VENTANA_MINUTOS: ${INTENTOS_VENTANA_MINUTOS:-15}
     volumes:
       # Volumen privado de documentos originales (RNF-01, RNF-04).
       - archivos:/var/lib/sira/archivos

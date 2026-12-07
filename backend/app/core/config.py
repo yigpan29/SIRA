@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, make_url
 
@@ -24,6 +24,21 @@ class Configuracion(BaseSettings):
 
     # Directorio privado (volumen persistente) para los archivos de factura (RNF-01, RNF-04).
     archivos_dir: Path = Field(default=Path("/var/lib/sira/archivos"), alias="ARCHIVOS_DIR")
+
+    # Sesiones (RF-01, RNF-02; decisión de la dirección 2026-12-07).
+    sesion_inactividad_minutos: int = Field(default=30, ge=1, alias="SESION_INACTIVIDAD_MINUTOS")
+    sesion_duracion_maxima_horas: int = Field(default=8, ge=1, alias="SESION_DURACION_MAXIMA_HORAS")
+    # Detrás de HTTPS debe ser true; en http://127.0.0.1 los navegadores no guardarían la cookie.
+    sesion_cookie_segura: bool = Field(default=True, alias="SESION_COOKIE_SEGURA")
+
+    # Límite de intentos fallidos de inicio de sesión (RNF-02).
+    intentos_maximos: int = Field(default=5, ge=1, alias="INTENTOS_MAXIMOS")
+    intentos_ventana_minutos: int = Field(default=15, ge=1, alias="INTENTOS_VENTANA_MINUTOS")
+
+    # Cuenta administrativa preconfigurada (PRD §3). Solo la usa el sembrado al arrancar
+    # (`python -m app.sembrar_cuenta`); la API nunca la lee ni la devuelve.
+    admin_identificador: str | None = Field(default=None, alias="SIRA_ADMIN_IDENTIFICADOR")
+    admin_contrasena: SecretStr | None = Field(default=None, alias="SIRA_ADMIN_CONTRASENA")
 
     @property
     def url_base_datos(self) -> URL:
