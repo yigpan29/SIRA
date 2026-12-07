@@ -1,0 +1,68 @@
+.campo {
+  display: grid;
+  gap: var(--e-1);
+  align-content: start;
+}
+
+.etiqueta {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+}
+
+.opcional {
+  font-weight: 400;
+  color: var(--grafito-suave);
+}
+
+/* El anillo de foco lo aplica base.css (:focus-visible); aquí no se redefine. */
+.control {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0 var(--e-3);
+  border: 1px solid var(--grafito-suave);
+  border-radius: var(--radio-control);
+  background: var(--papel);
+  transition: border-color var(--duracion);
+}
+
+.control:hover:not(:disabled, [aria-invalid='true']) {
+  border-color: var(--grafito);
+}
+
+.control:disabled {
+  background: var(--cemento);
+  color: var(--grafito-suave);
+  cursor: not-allowed;
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--rojo-sello);
+}
+
+.area {
+  height: auto;
+  min-height: 5.5rem;
+  padding: var(--e-2) var(--e-3);
+  resize: vertical;
+}
+
+.ayuda {
+  font-size: var(--texto-s);
+  color: var(--grafito-suave);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-1);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--rojo-sello);
+}
+
+.error svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}

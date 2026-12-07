@@ -1,0 +1,79 @@
+.modal {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--grafito);
+  border-radius: var(--radio-hoja);
+  background: var(--papel);
+  color: var(--grafito);
+  box-shadow: var(--sombra-dura);
+}
+
+.modal[open] {
+  animation: aparecer var(--duracion) ease-out;
+}
+
+.modal::backdrop {
+  background: rgba(34, 39, 43, 0.45);
+}
+
+.superficie {
+  display: grid;
+  gap: var(--e-4);
+  padding: var(--e-5);
+}
+
+.cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-4);
+}
+
+.titulo {
+  font-size: var(--texto-xl);
+  font-weight: 700;
+}
+
+.cerrar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: calc(var(--e-2) * -1) calc(var(--e-2) * -1) 0 0;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito-suave);
+  cursor: pointer;
+}
+
+.cerrar:hover:not(:disabled) {
+  background: var(--cemento);
+  color: var(--grafito);
+}
+
+.descripcion {
+  color: var(--grafito-suave);
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--e-2);
+  padding-top: var(--e-2);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (max-width: 600px) {
+  .pie > * {
+    flex: 1 1 100%;
+  }
+}

@@ -1,0 +1,33 @@
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--e-4);
+  padding-bottom: var(--e-5);
+  margin-bottom: var(--e-5);
+  border-bottom: 1px solid var(--linea);
+}
+
+.textos {
+  display: grid;
+  gap: var(--e-2);
+}
+
+/* El rótulo del módulo: DIN pesada, como la señalética de un pasillo. */
+.titulo {
+  font-size: clamp(var(--texto-2xl), 4vw, var(--texto-3xl));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.descripcion {
+  color: var(--grafito-suave);
+  max-width: 60ch;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}

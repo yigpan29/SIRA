@@ -107,10 +107,10 @@ Servidor MCP (sin base de datos):
 cd mcp-server; python -m venv .venv; .\.venv\Scripts\pip install -r requirements-dev.txt; .\.venv\Scripts\python -m pytest
 ```
 
-Frontend (tipado estricto, lint y compilación):
+Frontend (pruebas de componentes y navegación con Vitest, tipado estricto, lint y compilación):
 
 ```powershell
-cd frontend; npm ci; npm run typecheck; npm run lint; npm run build
+cd frontend; npm ci; npm test; npm run typecheck; npm run lint; npm run build
 ```
 
 Desarrollo del frontend con recarga en caliente (usa el backend publicado en el puerto 8000):
@@ -118,6 +118,8 @@ Desarrollo del frontend con recarga en caliente (usa el backend publicado en el 
 ```powershell
 cd frontend; npm run dev
 ```
+
+Solo en desarrollo, `http://localhost:5173/desarrollo/componentes` muestra el catálogo de componentes reutilizables con datos de demostración. Esa ruta no existe en la compilación de producción. El diseño de la interfaz está documentado en [`specs/interfaz.md`](specs/interfaz.md).
 
 ## Respaldo y restauración
 

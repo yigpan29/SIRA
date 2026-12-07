@@ -1,0 +1,22 @@
+.seccion {
+  display: grid;
+  gap: var(--e-4);
+  padding-bottom: var(--e-6);
+}
+
+.seccion h2 {
+  font-size: var(--texto-l);
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--e-4);
+  max-width: 28rem;
+}

@@ -1,0 +1,61 @@
+/* Tokens de diseño de SIRA — dirección "albarán de almacén" (specs/interfaz.md). */
+:root {
+  /* Color base */
+  --cemento: #e3e6e2;
+  --cemento-oscuro: #d4d8d3;
+  --papel: #fbfbf8;
+  --grafito: #22272b;
+  --grafito-suave: #5b646b;
+  --linea: #c9cec8;
+  --linea-suave: #e4e7e3;
+  --azul-calco: #2b4c9b;
+  --azul-calco-hundido: #1f3a7a;
+  --azul-calco-tenue: #e6ebf6;
+  --amarillo-senal: #f5c400;
+  --amarillo-tenue: #fdf5cc;
+  --rojo-sello: #b83220;
+  --rojo-sello-hundido: #952615;
+  --rojo-tenue: #f8e4e0;
+  --verde-conforme: #2e7240;
+  --verde-tenue: #e2efe5;
+
+  /* Tipografía */
+  --fuente-rotulo: Bahnschrift, 'DIN Alternate', 'DIN 2014', system-ui, sans-serif;
+  --fuente-texto: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --texto-xs: 0.8125rem; /* 13 */
+  --texto-s: 0.875rem; /* 14 */
+  --texto-m: 1rem; /* 16 */
+  --texto-l: 1.25rem; /* 20 */
+  --texto-xl: 1.5625rem; /* 25 */
+  --texto-2xl: 2rem; /* 32 */
+  --texto-3xl: 2.5rem; /* 40 */
+
+  /* Espaciado (base 4 px) */
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+
+  /* Radios con jerarquía: controles industriales, hoja y modales más suaves */
+  --radio-control: 2px;
+  --radio-hoja: 8px;
+
+  /* Foco: contorno grafito + halo de cinta de señalización */
+  --foco: 0 0 0 2px var(--papel), 0 0 0 4px var(--grafito), 0 0 0 7px var(--amarillo-senal);
+
+  /* Sombra dura y corta, sin desenfoque: como una hoja apoyada sobre otra. */
+  --sombra-dura: 4px 4px 0 rgba(34, 39, 43, 0.22);
+
+  --ancho-menu: 15.5rem;
+  --punto-movil: 960px; /* referencia; los @media usan el literal */
+  --duracion: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duracion: 0ms;
+  }
+}

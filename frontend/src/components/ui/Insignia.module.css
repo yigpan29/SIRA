@@ -1,0 +1,52 @@
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  padding: 0.125rem var(--e-2);
+  border: 1px solid;
+  border-radius: var(--radio-control);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  font-stretch: 87.5%;
+  white-space: nowrap;
+}
+
+.icono {
+  display: inline-flex;
+}
+
+.icono svg {
+  width: 14px;
+  height: 14px;
+}
+
+.neutro {
+  background: var(--cemento);
+  border-color: var(--linea);
+  color: var(--grafito);
+}
+
+.info {
+  background: var(--azul-calco-tenue);
+  border-color: var(--azul-calco);
+  color: var(--azul-calco-hundido);
+}
+
+.exito {
+  background: var(--verde-tenue);
+  border-color: var(--verde-conforme);
+  color: var(--verde-conforme);
+}
+
+.advertencia {
+  background: var(--amarillo-tenue);
+  border-color: #b38f00;
+  color: #5c4a00;
+}
+
+.critico {
+  background: var(--rojo-tenue);
+  border-color: var(--rojo-sello);
+  color: var(--rojo-sello-hundido);
+}

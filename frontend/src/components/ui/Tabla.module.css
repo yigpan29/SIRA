@@ -1,0 +1,56 @@
+/* Tabla abierta sobre la hoja: sin tarjeta ni sombra, solo líneas de renglón. */
+.contenedor {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-m);
+}
+
+.titulo {
+  caption-side: top;
+  padding-bottom: var(--e-3);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 600;
+  text-align: left;
+}
+
+.tabla th {
+  padding: var(--e-2) var(--e-3);
+  border-bottom: 2px solid var(--grafito);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-stretch: 87.5%;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.tabla td {
+  padding: var(--e-3);
+  font-family: var(--fuente-rotulo);
+  font-stretch: 87.5%;
+  border-bottom: 1px solid var(--linea-suave);
+  vertical-align: top;
+}
+
+.tabla tbody tr:not(.filaEstado):hover {
+  background: color-mix(in srgb, var(--cemento) 45%, transparent);
+}
+
+.tabla .fin {
+  text-align: right;
+  font-family: var(--fuente-rotulo);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tabla .filaEstado td {
+  padding: var(--e-4) var(--e-3);
+  border-bottom: none;
+}

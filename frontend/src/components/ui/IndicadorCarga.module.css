@@ -1,0 +1,17 @@
+.indicador {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  color: var(--grafito-suave);
+}
+
+.girando {
+  color: var(--azul-calco);
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}

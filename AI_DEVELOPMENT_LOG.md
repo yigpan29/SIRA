@@ -78,3 +78,92 @@ Registro del desarrollo asistido por IA (PRD §15, AGENTS §9 y §11). Cada entr
 - `GET /api/v1/salud` a través del frontend → HTTP 200. La fila de persistencia (id 1) sobrevivió también a la detención externa de los contenedores.
 
 **Revisión humana:** pendiente en el PR de la issue 01.
+
+## 2026-12-07 — Issue 02: Interfaz y navegación
+
+**Rama:** `issue-02-interfaz-navegacion`, creada desde `issue-01-configuracion-inicial` porque el PR de la issue 01 todavía no está fusionado en `main`.
+
+**Skill usada:** `frontend-design` (instalada localmente en `.claude/skills/` y no versionada). La ejecutó Claude Code (Claude Sonnet 5.5) en la sesión principal, siguiendo el proceso de su `SKILL.md`:
+
+1. **Tema y público.** Se fijaron antes de diseñar:
+   - Tema: recepción de mercancía en un negocio de materiales de construcción.
+   - Público: una persona que registra facturas y decide qué reabastecer.
+   - Tarea principal: registrar entradas sin errores y ver de inmediato qué falta.
+2. **Plan de tokens.** Color, tipografía, disposición y principios, con bocetos ASCII.
+3. **Revisión del plan frente a los valores por defecto de la skill.** Se descartaron:
+   - el menú azul marino de "panel SaaS";
+   - las tarjetas con sombra suave;
+   - las etiquetas en mayúsculas;
+   - Inter/Roboto y la monoespaciada para cifras;
+   - el anillo de foco del navegador.
+
+   El detalle está en `specs/interfaz.md`.
+4. **Construcción y autocrítica con capturas.** Se usaron capturas del navegador integrado en escritorio (800 × 600) y móvil (375 × 812).
+
+**Decisiones de la dirección (2026-12-07), tomadas antes de implementar:**
+
+| Decisión | Resultado |
+|---|---|
+| Dirección visual | "Albarán de almacén", la propuesta recomendada entre las tres que se presentaron |
+| Ruteo | React Router |
+| Biblioteca de consultas HTTP | Se decide en la issue 04 |
+| Dependencias | Se aprobaron Vitest + Testing Library y `lucide-react`. No se aprobó empaquetar la fuente Archivo, por lo que se usa Bahnschrift (DIN), incluida en Windows, sin descargas |
+
+**Decisiones de diseño:**
+
+- **Elemento memorable:** la pestaña activa del menú es papel unido a la hoja de trabajo, con esquinas cóncavas.
+- **Paleta de materiales del almacén:**
+  - cemento `#E3E6E2`
+  - papel `#FBFBF8`
+  - grafito `#22272B`
+  - azul calco `#2B4C9B`
+  - amarillo señal `#F5C400`
+  - rojo sello `#B83220`
+- **Anillo de foco:** grafito con halo amarillo de cinta de seguridad.
+- **Estados:** nunca se expresan solo con color; siempre llevan icono y texto.
+- **Sin datos simulados:** los módulos no implementados muestran un estado vacío que explica lo que podrán hacer. La campana acepta la lista real de alertas, pero hasta la issue 08 recibe `null` y no inventa alertas.
+- **Catálogo de componentes:** con datos de demostración, solo en desarrollo (`/desarrollo/componentes`). Vite lo excluye de la compilación de producción.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Sonnet 5.5), sesión principal | Análisis y diseño | Lectura del PRD §11, de la issue #2 y de la implementación de la issue 01. Plan de diseño con la skill `frontend-design` | Tres preguntas escaladas a la directora (dirección visual, ruteo y dependencias). `specs/interfaz.md` | La directora eligió la dirección visual, el ruteo y las dependencias (tabla de arriba) |
+| 2 | Claude Code, sesión principal | Desarrollo | Tokens, estilos base, layout, menú lateral, rutas, páginas de módulo y 404, `Boton`, `Alerta`, `Modal`, `DialogoConfirmacion`, avisos, `Campana`, `EstadoServicios` y catálogo de desarrollo | Código en `frontend/src/` | Pendiente: revisión del PR |
+| 3 | Subagente de Claude Code (general-purpose) | Desarrollo | `Tabla`, `Paginacion`, `BarraFiltros` y `Campo` (`EntradaTexto`, `Selector`, `AreaTexto`), con sus pruebas, a partir de la especificación y de los tokens | 4 componentes y 19 pruebas aprobadas. La sesión principal los revisó y verificó en el navegador | — |
+| 4 | Claude Code, sesión principal | Pruebas / QA | Verificación manual en el navegador integrado: escritorio, móvil, menú, campana, tabla (datos, carga, vacío y error), avisos, diálogo de confirmación y 404 | Se encontraron y corrigieron tres defectos: el foco se perdía al abrir el menú móvil, no volvía tras Esc y el diálogo de confirmación lo ponía en la X en vez de en "Cancelar" | — |
+| 5 | Subagente de Claude Code (general-purpose) | Pruebas / QA | Suites de navegación, menú móvil, campana, modal, confirmación, avisos y estado de servicios, sin modificar código de producción | 7 archivos y 61 pruebas nuevas, 80 en total aprobadas. No encontró defectos. Señaló que un `500` de salud se mostraba como "Sin conexión" | — |
+| 6 | Subagente de Claude Code (general-purpose), solo lectura | Revisión de código | Revisión independiente: alcance, español, accesibilidad, diseño, React, arquitectura y seguridad. Calculó el contraste WCAG de los tokens y comprobó que el catálogo no llega a `dist` | 0 bloqueantes, 3 importantes y 11 menores (detalle abajo) | — |
+| 7 | Claude Code, sesión principal | Desarrollo y QA | Corrección de los hallazgos, pruebas nuevas, comprobación por mutación, nueva verificación en el navegador y en Docker | 91 pruebas aprobadas; ver la tabla de hallazgos | Pendiente: revisión del PR |
+
+### Hallazgos de la revisión de código y su resolución
+
+| Hallazgo | Severidad | Resolución |
+|---|---|---|
+| `Modal` no se sincronizaba si el navegador cerraba el `<dialog>` por su cuenta (Chrome, segundo Esc mientras está bloqueado) | Importante | Corregido: `onClose` vuelve a mostrarlo si está bloqueado y, si no, llama a `alCerrar`; el foco vuelve igualmente al disparador. Dos pruebas nuevas. Verificado en Chromium: dos Esc durante "Desactivar producto" no cierran el diálogo |
+| Sin indicador de foco en Alto contraste de Windows (`outline: none` y solo `box-shadow`) | Importante | Corregido: `outline: 2px solid transparent` |
+| En móvil, la marca de la pestaña activa tapaba el anillo de foco (especificidad) | Importante | Corregido: se combinan ambas sombras en `:focus-visible`. Verificado con captura |
+| Botones que se deshabilitan a sí mismos pierden el foco ("Desactivar producto" al cargar, "Siguiente" en la última página, "Verificar la conexión") | Menor | Corregido: `Boton` usa `aria-disabled` e ignora los clics (`cargando`, nueva prop `noDisponible`), y lo mismo hace `EstadoServicios`. Pruebas de conservación del foco |
+| El menú móvil abierto no se cerraba al pasar a escritorio y se reabría al volver | Menor | Corregido con un ajuste de estado durante el renderizado. Prueba con `matchMedia` cambiante, comprobada por mutación |
+| El enlace "Saltar al contenido" escapaba del panel móvil, y el panel no se declaraba modal | Menor | Corregido: el enlace queda inerte con el menú abierto y el panel lleva `role="dialog"` y `aria-modal` |
+| Halo de foco sobre toda la hoja al navegar, y la redirección inicial movía el foco | Menor | Corregido: sin anillo en `main` y sin mover el foco en navegaciones `REPLACE`. Prueba comprobada por mutación |
+| `useConsultaMedia` volvía a suscribirse en cada renderizado | Menor | Corregido con `useCallback` |
+| Avisos: temporizadores sin limpiar, posible doble anuncio de errores y sin pausa para leer | Menor | Corregido: un temporizador por aviso que se limpia al desmontar, errores fuera de la zona `aria-live` y pausa con el puntero o el foco. Tres pruebas nuevas |
+| El panel móvil usaba `100vh` (el pie quedaba tapado en iOS y Android) | Menor | Corregido: altura por `inset` |
+| La campana no se cerraba al salir con Tab | Menor | Corregido: se cierra en `blur` hacia fuera. Prueba nueva |
+| `AlertaExistencias` estaba definido en `components/ui` | Menor | Movido a `types/alertas.ts` y marcado como provisional hasta el contrato de `GET /alertas` (issue 08) |
+| Desviaciones de `specs/interfaz.md`: borde de la hoja, ancho de lectura, sombra difusa, celdas en DIN condensada, contraste 6:1 | Menor | Sombra cambiada a dura y celdas en SemiCondensed. En la especificación se documentan la hoja sin borde (para que la pestaña se funda con ella), el ancho de lectura limitado a los textos y el contraste real de 5,8:1 |
+| `align-items` declarado dos veces | Menor | Corregido |
+
+QA aportó además un hallazgo propio: un `500` o una respuesta inválida de salud se mostraba como "Sin conexión con el servidor". Se corrigió: ahora aparece "El servidor respondió con un error", con prueba.
+
+### Resultados (salidas reales)
+
+- Frontend: `Test Files 11 passed (11)` · `Tests 91 passed (91)`. `npm run typecheck`, `npm run lint` y `npm run build` terminan con código 0. Paquete de 280,43 kB (89,83 kB con gzip).
+- Contraste WCAG calculado por el revisor: todos los pares de texto cumplen AA. El menor es el grafito suave sobre cemento, con 4,79:1.
+- Docker: `docker compose up -d --build --wait` levanta los 4 servicios `healthy`. Por nginx, `/`, `/dashboard`, `/productos`, `/auditoria` y una ruta inexistente → `200`; `GET /api/v1/salud` → `200`.
+- Compilación de producción en el navegador: la consola no registra errores y `/desarrollo/componentes` muestra "Página no encontrada". Buscar `DEMO-01`, "Catálogo de componentes" o `desarrollo/componentes` en `/usr/share/nginx/html/assets` no devuelve ninguna coincidencia.
+- Backend, MCP y `docker-compose.yml`: sin cambios en esta issue.
+
+### Observaciones
+
+- Durante la verificación en desarrollo, la consola mostró un error de orden de hooks tras una recarga en caliente de `useConsultaMedia`. Es propio del reemplazo de módulos en caliente de Vite: no apareció tras recargar ni en la compilación de producción.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.

@@ -28,4 +28,33 @@ Pruebas automatizadas (última ejecución, 2026-12-07):
 | Servidor MCP | `pytest` | 3 aprobadas, 0 fallidas |
 | Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores ni advertencias |
 
-Las pruebas automatizadas del frontend (componentes) se definen en la issue 02, según AGENTS §10.
+Las pruebas automatizadas del frontend (componentes) se definen en la issue 02, según AGENTS §10 (ver abajo).
+
+## Issue 02 — Interfaz y navegación
+
+Verificado el 2026-12-07 en Windows 11, en el navegador integrado de Claude Code (Chromium): servidor de desarrollo de Vite en `localhost:5173` y compilación de producción servida por nginx en Docker (`127.0.0.1:8080`). Diseño: `specs/interfaz.md`.
+
+| Criterio (issue #2) | Verificación | Resultado |
+|---|---|---|
+| La navegación funciona correctamente | El menú muestra los 7 módulos del PRD §11 en orden. `/` redirige a `/dashboard`, cada ruta muestra su título y cambia el título de la pestaña (`<Módulo> \| SIRA`), y solo el enlace actual lleva `aria-current="page"`. Una ruta desconocida muestra "Página no encontrada" sin módulo activo. En producción, nginx responde `200` en los enlaces profundos (`/productos`, `/auditoria`, rutas inexistentes) y React Router resuelve la página. Al navegar con el teclado, el foco pasa a `main#contenido`, sin anillo sobre la hoja. La redirección inicial no mueve el foco. Pruebas en `RutasApp.test.tsx` y `LayoutPrincipal.test.tsx` | Cumplido |
+| La interfaz mantiene una identidad visual consistente | Los tokens "albarán de almacén" (`styles/tokens.css`) se usan en todos los componentes. La pestaña activa del menú se une a la hoja y los radios siguen una jerarquía (2 px en controles, 8 px en hoja y modales). La sombra es dura, sin desenfoque. Revisado con capturas en escritorio y en móvil (375 × 812) | Cumplido |
+| Todos los textos están en español | La revisión de código independiente comprobó todas las cadenas visibles y los `aria-label` (0 hallazgos). `index.html` tiene `lang="es"`. Las pruebas consultan la interfaz por sus textos en español | Cumplido |
+| Los componentes son reutilizables | 15 archivos de componentes en `src/components/ui/` (18 componentes, contando `EntradaTexto`, `Selector` y `AreaTexto` de `Campo`) y 3 de layout, con props tipadas y sin datos de dominio fijos. Se revisaron uno a uno en el catálogo de desarrollo (`/desarrollo/componentes`), que no llega a producción: no aparece en los recursos publicados por nginx y la ruta muestra "Página no encontrada" | Cumplido |
+| No existen errores de navegación ni visualización | La consola del navegador no registró errores en la compilación de producción. Se verificaron en el navegador los estados de carga, vacío y error de la tabla, los avisos de éxito (desaparece a los 5 s) y de error (permanece), el diálogo de confirmación (foco inicial en "Cancelar", estado de carga, aviso final y foco devuelto al disparador) y el menú móvil (foco, Esc, inerte). Se hizo una prueba específica en Chromium: dos Esc durante "Desactivar producto" no cierran el diálogo | Cumplido |
+
+Tareas de la issue cubiertas: layout general, menú lateral, rutas de módulos, componentes reutilizables (tablas, formularios, filtros y modales), campana de notificaciones, mensajes de confirmación y error, indicadores de carga y adaptación a pantallas de menos de 960 px.
+
+Sin datos simulados (AGENTS §1.3): los módulos no implementados muestran "Este módulo todavía no está disponible" junto con lo que podrán hacer. La campana recibe `alertas={null}` hasta que exista `GET /alertas` (issue 08) y no muestra contador. El estado de servicios consume `GET /api/v1/salud` real.
+
+Pruebas automatizadas (última ejecución, 2026-12-07):
+
+| Conjunto | Comando | Resultado |
+|---|---|---|
+| Frontend (Vitest 5 + Testing Library + jsdom) | `npm test` | 11 archivos, 91 pruebas aprobadas, 0 fallidas |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores. Paquete de 280,43 kB (89,83 kB con gzip) |
+| Docker Compose | `docker compose up -d --build --wait` | Los 4 servicios `healthy`; `GET /api/v1/salud` a través de nginx → `200` |
+
+Las pruebas que cubren las correcciones de la revisión se comprobaron por mutación: al revertir el cierre del menú al pasar a escritorio, o la exclusión de las redirecciones al mover el foco, la prueba correspondiente falla.
+
+Limitaciones conocidas de las pruebas en jsdom: no reproduce el bloqueo real de `inert` ni el foco nativo de `showModal()`. Ambos se verificaron en el navegador.
+

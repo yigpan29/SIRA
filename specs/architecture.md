@@ -98,17 +98,36 @@ api/v1 (HTTP) ──> services (reglas de negocio) ──> repositories (consult
 
 ```text
 frontend/src/
-├── api/cliente.ts   # fetch con prefijo /api/v1 y errores en español (ErrorApi)
-├── api/salud.ts     # consulta del endpoint de salud
-├── types/salud.ts   # refleja el esquema Pydantic EstadoSalud
-├── App.tsx          # pantalla temporal "Estado de los servicios" (se reemplaza en la issue 02;
-│                    #  los módulos del menú irán en features/<modulo>/ según AGENTS §3)
-└── index.css
+├── main.tsx                 # monta App e importa los estilos globales
+├── App.tsx                  # BrowserRouter > ProveedorAvisos > RutasApp
+├── api/                     # cliente fetch (/api/v1, errores en español) y salud
+├── types/                   # tipos alineados con los esquemas Pydantic
+├── routes/
+│   ├── modulos.ts           # fuente única: menú, rutas y títulos de los 7 módulos
+│   └── RutasApp.tsx         # layout, una ruta por módulo, 404 y catálogo solo en desarrollo
+├── components/
+│   ├── layout/              # LayoutPrincipal, MenuLateral, EstadoServicios
+│   └── ui/                  # componentes reutilizables (Boton, Tabla, Modal, Campana, avisos…)
+├── features/
+│   ├── modulos/             # página provisional de módulo y página no encontrada
+│   └── desarrollo/          # catálogo de componentes (excluido de producción)
+├── hooks/                   # useConsultaMedia, useTituloDocumento
+├── styles/                  # tokens.css (diseño "albarán de almacén") y base.css
+└── test/configuracion.ts    # configuración de Vitest (jsdom, polyfill de <dialog>, matchMedia)
 ```
+
+Diseño, rutas y catálogo de componentes: [`specs/interfaz.md`](interfaz.md) (issue 02).
+
+- **Ruteo:** React Router 7 en modo declarativo (decisión de la dirección, 2026-12-07). Cada módulo vive en `features/<modulo>/` cuando su issue lo implementa; mientras tanto, `PaginaModulo` muestra un estado vacío honesto, sin datos de ejemplo.
+- **Estilos:** CSS Modules por componente y variables CSS en `styles/tokens.css`. No se añadió biblioteca de componentes ni de estilos.
+- **Iconos:** `lucide-react` (aprobado por la dirección).
+- **Consultas HTTP:** se decide en la issue 04 (decisión de la dirección). Hasta entonces se usa `api/cliente.ts`.
+- **Catálogo de componentes:** `/desarrollo/componentes` se carga con `lazy` solo si `import.meta.env.DEV`; Vite elimina la rama en producción.
+- **Pruebas:** Vitest + Testing Library + jsdom (`npm test`).
 
 Pendiente para la issue 05: nginx limita el cuerpo de las peticiones a 1 MB por defecto. Para admitir facturas de 20 MB (RNF-04) habrá que configurar `client_max_body_size` al implementar la carga de archivos.
 
-TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Bibliotecas de ruteo, consultas y gráficos: pendientes (AGENTS §13.4, issue 02).
+TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Bibliotecas pendientes (AGENTS §13.4): consultas HTTP (issue 04) y gráficos (issue 08).
 
 ## Servidor MCP
 

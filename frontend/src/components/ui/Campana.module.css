@@ -1,0 +1,114 @@
+.campana {
+  position: relative;
+}
+
+.boton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.boton:hover,
+.boton[aria-expanded='true'] {
+  background: var(--papel);
+  border-color: var(--linea);
+}
+
+/* Sello rojo con el número de alertas vigentes. */
+.contador {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.1rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border: 2px solid var(--cemento);
+  border-radius: 999px;
+  background: var(--rojo-sello);
+  color: var(--papel);
+  font-family: var(--fuente-rotulo);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--e-2));
+  right: 0;
+  z-index: 40;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--e-4);
+  border: 1px solid var(--grafito);
+  border-radius: var(--radio-hoja);
+  background: var(--papel);
+  box-shadow: var(--sombra-dura);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.tituloPanel {
+  font-size: var(--texto-l);
+  font-weight: 700;
+  margin-bottom: var(--e-3);
+}
+
+.mensaje {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li + li {
+  border-top: 1px solid var(--linea-suave);
+}
+
+.alerta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--e-3);
+  padding: var(--e-3) var(--e-2);
+  color: var(--grafito);
+  text-decoration: none;
+  border-radius: var(--radio-control);
+}
+
+a.alerta:hover {
+  background: var(--cemento);
+}
+
+.tituloAlerta {
+  font-weight: 600;
+}
+
+.detalle {
+  grid-column: 1;
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.alerta > :last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}

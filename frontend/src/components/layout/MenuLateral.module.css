@@ -1,0 +1,157 @@
+.menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--cemento);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: 4rem;
+  padding: 0 var(--e-4) 0 var(--e-5);
+}
+
+.nombre {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lema {
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+  line-height: 1.2;
+  max-width: 6.5rem;
+}
+
+.navegacion {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--e-4) 0 var(--e-4) var(--e-3);
+}
+
+.lista {
+  display: grid;
+  gap: var(--e-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enlace {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 2.75rem;
+  padding: 0 var(--e-4);
+  border-radius: var(--radio-hoja) 0 0 var(--radio-hoja);
+  color: var(--grafito);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.enlace:hover:not([aria-current='page']) {
+  background: var(--cemento-oscuro);
+}
+
+.enlace svg {
+  color: var(--grafito-suave);
+  flex-shrink: 0;
+}
+
+/* Pestaña activa: papel unido a la hoja de trabajo, como una carpeta de albaranes. */
+.enlace[aria-current='page'] {
+  background: var(--papel);
+  color: var(--azul-calco-hundido);
+  font-weight: 700;
+}
+
+.enlace[aria-current='page'] svg {
+  color: var(--azul-calco);
+}
+
+/* Esquinas cóncavas que funden la pestaña con la hoja. */
+.enlace[aria-current='page']::before,
+.enlace[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: var(--radio-hoja);
+  height: var(--radio-hoja);
+  pointer-events: none;
+}
+
+.enlace[aria-current='page']::before {
+  top: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 0, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.enlace[aria-current='page']::after {
+  bottom: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 100%, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.pie {
+  padding: var(--e-3) var(--e-4) var(--e-4) var(--e-5);
+  border-top: 1px solid var(--linea);
+}
+
+.cerrar {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+/* Móvil: panel superpuesto que se desliza desde la izquierda. */
+.menu[data-movil] {
+  position: fixed;
+  inset: 0 auto 0 0;
+  /* La altura la dan los bordes (inset): el pie no queda bajo la barra del navegador móvil. */
+  height: auto;
+  z-index: 30;
+  width: min(18rem, 85vw);
+  transform: translateX(-100%);
+  transition: transform var(--duracion) ease-out;
+}
+
+.menu[data-movil][data-abierto] {
+  transform: none;
+  box-shadow: var(--sombra-dura);
+}
+
+.menu[data-movil] .navegacion {
+  padding-right: var(--e-3);
+}
+
+.menu[data-movil] .enlace {
+  border-radius: var(--radio-control);
+}
+
+.menu[data-movil] .enlace[aria-current='page'] {
+  box-shadow: inset 4px 0 0 var(--azul-calco);
+}
+
+/* La marca de la pestaña activa no debe tapar el anillo de foco: se combinan. */
+.menu[data-movil] .enlace[aria-current='page']:focus-visible {
+  box-shadow: inset 4px 0 0 var(--azul-calco), var(--foco);
+}
+
+.menu[data-movil] .enlace[aria-current='page']::before,
+.menu[data-movil] .enlace[aria-current='page']::after {
+  content: none;
+}

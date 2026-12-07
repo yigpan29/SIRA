@@ -4,6 +4,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Issue 02: Interfaz y navegación
+
+- Diseño "albarán de almacén", elaborado con la skill `frontend-design` y aprobado por la dirección: tokens de color, tipografía Bahnschrift (DIN) sin fuentes descargadas y pestaña activa del menú unida a la hoja de trabajo. Documentado en `specs/interfaz.md`.
+- Layout principal con menú lateral, encabezado con campana, enlace "Saltar al contenido" y estado de los servicios (consume `GET /api/v1/salud`). En pantallas de menos de 960 px, el menú pasa a panel lateral con foco gestionado y cierre con Esc.
+- Rutas con React Router para los 7 módulos del PRD §11 (`/dashboard`, `/productos`, `/proveedores`, `/entradas`, `/facturas`, `/reportes`, `/auditoria`), con redirección desde `/`, página no encontrada y título de documento por módulo. Mientras un módulo no esté implementado, muestra un estado vacío sin datos de ejemplo.
+- Componentes reutilizables en `src/components/ui/`: `Boton`, `EnlaceBoton`, `EncabezadoPagina`, `Tabla`, `Paginacion`, `BarraFiltros`, `Campo` (`EntradaTexto`, `Selector`, `AreaTexto`), `Modal`, `DialogoConfirmacion`, avisos (`ProveedorAvisos` / `useAvisos`), `Alerta`, `EstadoVacio`, `IndicadorCarga`, `Insignia` y `Campana`.
+- Campana de alertas preparada para la lista real de la issue 08. Hoy no muestra contador ni alertas inventadas.
+- Catálogo de componentes solo para desarrollo en `/desarrollo/componentes`, excluido de la compilación de producción.
+- Pruebas del frontend con Vitest + Testing Library + jsdom (`npm test`): 91 pruebas de navegación, menú móvil, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios.
+- Accesibilidad: enlace de salto, foco al contenido al navegar, menú móvil modal con foco gestionado, foco visible en Alto contraste de Windows, botones que no pierden el foco al bloquearse y avisos que detienen su plazo con el puntero o el foco encima.
+- Dependencias aprobadas por la dirección: `react-router`, `lucide-react`; de desarrollo: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/user-event` y `@testing-library/jest-dom`.
+
+### Cambiado — Issue 02
+
+- La pantalla temporal "Estado de los servicios" de la issue 01 se reemplaza por el layout. El estado de los servicios pasa al pie del menú lateral.
+- `src/index.css` se reemplaza por `src/styles/tokens.css` y `src/styles/base.css`.
+
 ### Añadido — Issue 01: Configuración inicial y base de datos
 
 - Docker Compose con los servicios `frontend`, `backend`, `db` y `mcp`, healthchecks, puertos publicados solo en `127.0.0.1` y volúmenes persistentes `pgdata` y `archivos`.
