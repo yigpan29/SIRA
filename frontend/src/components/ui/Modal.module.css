@@ -1,0 +1,85 @@
+.modal {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  /* Recorta el pie a las esquinas redondeadas y permite desplazar el contenido largo. */
+  overflow: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-hoja);
+  background: var(--papel);
+  color: var(--grafito);
+  box-shadow: var(--sombra-flotante);
+}
+
+.modal[open] {
+  animation: aparecer var(--duracion) ease-out;
+}
+
+.modal::backdrop {
+  background: rgba(20, 35, 74, 0.5);
+}
+
+.superficie {
+  display: grid;
+  gap: var(--e-3);
+  padding: var(--e-5) var(--e-5) var(--e-4);
+}
+
+.cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-4);
+}
+
+.titulo {
+  font-size: var(--texto-l);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cerrar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: calc(var(--e-2) * -1) calc(var(--e-2) * -1) 0 0;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito-suave);
+  cursor: pointer;
+}
+
+.cerrar:hover:not(:disabled) {
+  background: var(--papel-tenue);
+  color: var(--grafito);
+}
+
+.descripcion {
+  color: var(--grafito-suave);
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--e-2);
+  margin: var(--e-2) calc(var(--e-5) * -1) calc(var(--e-4) * -1);
+  padding: var(--e-3) var(--e-5);
+  border-top: 1px solid var(--linea-suave);
+  background: var(--papel-tenue);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (max-width: 600px) {
+  .pie > * {
+    flex: 1 1 100%;
+  }
+}

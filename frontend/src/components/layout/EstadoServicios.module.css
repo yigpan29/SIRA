@@ -1,0 +1,75 @@
+.estado {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 2rem;
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+/* Compacto (menú contraído): indicador y botón apilados. */
+.estado[data-compacto] {
+  flex-direction: column;
+  gap: var(--e-1);
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Área de puntero del indicador compacto, anfitriona del tooltip con el texto del estado. */
+.indicador {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.25rem;
+}
+
+.punto {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.correcto {
+  background: var(--verde-conforme);
+}
+
+/* Fallo: cuadrado rojo (forma distinta, no solo color). */
+.fallo {
+  background: var(--rojo-sello);
+  border-radius: 1px;
+}
+
+.pendiente {
+  border: 1.5px solid var(--grafito-suave);
+}
+
+.verificar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito-suave);
+  cursor: pointer;
+  transition: background-color var(--duracion-corta);
+}
+
+.verificar:hover:not([aria-disabled='true']) {
+  background: var(--cemento-oscuro);
+  color: var(--grafito);
+}
+
+.verificar[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}

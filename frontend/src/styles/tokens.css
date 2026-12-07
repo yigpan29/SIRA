@@ -1,0 +1,91 @@
+/* Tokens de diseño de SIRA — "albarán de almacén", versión tinta azul calco (specs/interfaz.md). */
+:root {
+  /* Tinta azul calco: el menú lateral, como la tapa de un talonario de albaranes */
+  --tinta: #14234a;
+  --tinta-elevada: #1f3263;
+  --tinta-linea: #2c3d6b;
+  --tinta-texto: #e9eef9;
+  --tinta-texto-suave: #a9b7d9;
+
+  /* Color base: cemento frío, papel, grafito */
+  --cemento: #e6e9ef;
+  --cemento-oscuro: #d8dde7;
+  --papel: #fcfcfb;
+  --papel-tenue: #f3f5f8;
+  --grafito: #1b2230;
+  --grafito-suave: #525c6f;
+  --borde-control: #7a8496;
+  --linea: #d5dae3;
+  --linea-fuerte: #b9c1cf;
+  --linea-suave: #e5e8ee;
+
+  /* Tinta de acción: enlaces, botones principales y lo seleccionado */
+  --azul-calco: #2952c4;
+  --azul-calco-hundido: #1e40a0;
+  --azul-calco-tenue: #e8eefb;
+  --azul-calco-borde: #c3d1f3;
+
+  /* Señales: solo para estados (siempre con texto e icono) */
+  --rojo-sello: #b0301e;
+  --rojo-sello-hundido: #8f2416;
+  --rojo-tenue: #f9e7e3;
+  --ambar: #7a5600;
+  --ambar-borde: #b58a12;
+  --amarillo-senal: #f2c200;
+  --amarillo-tenue: #fbf1d2;
+  --verde-conforme: #2b6b3c;
+  --verde-tenue: #e3efe6;
+
+  /* Tooltip: se fija aquí para que no herede los colores invertidos del menú lateral */
+  --tooltip-fondo: #1b2230;
+  --tooltip-texto: #fcfcfb;
+
+  /* Tipografía: DIN para rótulos y cifras, Segoe UI para texto corrido */
+  --fuente-rotulo: Bahnschrift, 'DIN Alternate', 'DIN 2014', system-ui, sans-serif;
+  --fuente-texto: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --texto-2xs: 0.75rem; /* 12 */
+  --texto-xs: 0.8125rem; /* 13 */
+  --texto-s: 0.875rem; /* 14 */
+  --texto-m: 0.9375rem; /* 15: cuerpo */
+  --texto-l: 1.125rem; /* 18 */
+  --texto-xl: 1.375rem; /* 22 */
+  --texto-2xl: 1.75rem; /* 28: título de página */
+
+  /* Espaciado (base 4 px) */
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+
+  /* Radios por jerarquía: controles < tarjetas y tablas < hoja y modales */
+  --radio-control: 4px;
+  --radio-tarjeta: 6px;
+  --radio-hoja: 8px;
+
+  /* Foco: contorno grafito + halo de cinta de señalización */
+  --foco: 0 0 0 2px var(--papel), 0 0 0 4px var(--grafito), 0 0 0 7px var(--amarillo-senal);
+
+  /* Solo para capas que flotan (modal, paneles, avisos, tooltips, menú móvil): corta y suave. */
+  --sombra-flotante: 0 1px 2px rgba(20, 35, 74, 0.08), 0 8px 20px -6px rgba(20, 35, 74, 0.24);
+
+  /* Menú lateral */
+  --ancho-menu: 15rem; /* 240 */
+  --ancho-menu-contraido: 4rem; /* 64 */
+  --alto-barra: 3.5rem; /* 56 */
+
+  /* Movimiento discreto, solo en respuesta a acciones */
+  --duracion-corta: 120ms;
+  --duracion: 180ms;
+  --duracion-menu: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duracion-corta: 0ms;
+    --duracion: 0ms;
+    --duracion-menu: 0ms;
+  }
+}

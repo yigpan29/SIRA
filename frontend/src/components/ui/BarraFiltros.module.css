@@ -1,0 +1,31 @@
+/* Franja de herramientas sobre el listado: campos a la izquierda, acciones al final. */
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--e-3) var(--e-4);
+  margin-bottom: var(--e-4);
+  padding: var(--e-3) var(--e-4);
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel-tenue);
+}
+
+.campos {
+  flex: 1 1 32rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--e-3) var(--e-4);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+@media (max-width: 600px) {
+  .campos {
+    grid-template-columns: 1fr;
+  }
+}

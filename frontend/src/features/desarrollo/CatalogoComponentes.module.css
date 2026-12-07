@@ -1,0 +1,42 @@
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
+  gap: var(--e-4);
+  margin-bottom: var(--e-5);
+}
+
+.seccion {
+  margin-bottom: var(--e-5);
+}
+
+.cabeceraSeccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  margin-bottom: var(--e-3);
+}
+
+.cabeceraSeccion h2 {
+  font-size: var(--texto-l);
+}
+
+.pila {
+  display: grid;
+  gap: var(--e-3);
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--e-4);
+  max-width: 28rem;
+}

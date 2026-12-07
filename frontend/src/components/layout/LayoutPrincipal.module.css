@@ -1,0 +1,117 @@
+/*
+ * Marco: menú lateral + columna de trabajo. La primera columna cambia de ancho según el
+ * estado del menú (data-menu) con una transición, y la hoja ocupa el espacio que queda.
+ */
+.marco {
+  --ancho-columna-menu: var(--ancho-menu);
+  display: grid;
+  grid-template-columns: var(--ancho-columna-menu) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--cemento);
+  transition: grid-template-columns var(--duracion-menu) ease-out;
+}
+
+.marco[data-menu='contraido'] {
+  --ancho-columna-menu: var(--ancho-menu-contraido);
+}
+
+.marco[data-menu='oculto'] {
+  --ancho-columna-menu: 0px;
+}
+
+.saltar {
+  position: absolute;
+  top: var(--e-2);
+  left: var(--e-2);
+  z-index: 60;
+  padding: var(--e-2) var(--e-4);
+  border-radius: var(--radio-control);
+  background: var(--papel);
+  color: var(--azul-calco);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.saltar:focus-visible {
+  transform: none;
+}
+
+.columna {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: var(--alto-barra);
+  padding: 0 var(--e-3) 0 var(--e-2);
+}
+
+.marca {
+  padding-left: var(--e-2);
+  border-left: 3px solid var(--amarillo-senal);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.herramientas {
+  display: flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin-left: auto;
+}
+
+/* La hoja de trabajo: papel apoyado sobre el cemento, unida a la pestaña activa del menú. */
+.hoja {
+  flex: 1;
+  margin: 0 var(--e-3) var(--e-3) 0;
+  padding: var(--e-5) clamp(var(--e-4), 2.5vw, var(--e-6)) var(--e-6);
+  border-radius: 0 var(--radio-hoja) var(--radio-hoja) 0;
+  background: var(--papel);
+  transition:
+    margin var(--duracion-menu) ease-out,
+    border-radius var(--duracion-menu) ease-out;
+}
+
+/* Sin menú no hay pestaña que unir: la hoja recupera sus cuatro esquinas. */
+.marco[data-menu='oculto'] .hoja {
+  margin-left: var(--e-3);
+  border-radius: var(--radio-hoja);
+}
+
+/* Recibe el foco por programa al cambiar de página (tabIndex=-1): sin anillo sobre toda la hoja. */
+.hoja:focus,
+.hoja:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(20, 35, 74, 0.5);
+}
+
+@media (max-width: 959.98px) {
+  .marco,
+  .marco[data-menu] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .barra {
+    padding: 0 var(--e-2);
+  }
+
+  .hoja,
+  .marco[data-menu] .hoja {
+    margin: 0 var(--e-2) var(--e-2);
+    padding: var(--e-4) var(--e-4) var(--e-5);
+    border-radius: var(--radio-hoja);
+  }
+}

@@ -1,0 +1,88 @@
+/*
+ * Tooltip compartido. Se aplica `.anfitrion` al elemento que lo contiene y `.tooltip` al
+ * texto. El tooltip es hijo del anfitrión: mientras el puntero está sobre el tooltip, el
+ * anfitrión sigue en :hover y no desaparece (WCAG 1.4.13). Esc lo oculta (data-tooltip-oculto).
+ */
+.anfitrion {
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 70;
+  padding: var(--e-1) var(--e-2);
+  border-radius: var(--radio-control);
+  background: var(--tooltip-fondo);
+  color: var(--tooltip-texto);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--sombra-flotante);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--duracion-corta) ease-out,
+    visibility 0s linear var(--duracion-corta);
+}
+
+/* Puente invisible entre el anfitrión y el tooltip, para poder pasar el puntero de uno al otro. */
+.tooltip::before {
+  content: '';
+  position: absolute;
+}
+
+.derecha {
+  top: 50%;
+  left: calc(100% + var(--e-2));
+  transform: translateY(-50%);
+}
+
+.derecha::before {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--e-2) * -1);
+  width: var(--e-2);
+}
+
+.abajo {
+  top: calc(100% + var(--e-1));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.abajo::before {
+  left: 0;
+  right: 0;
+  top: calc(var(--e-1) * -1);
+  height: var(--e-1);
+}
+
+/* Alineado al borde izquierdo del anfitrión, para botones pegados al borde de la ventana. */
+.abajoInicio {
+  top: calc(100% + var(--e-1));
+  left: 0;
+}
+
+.abajoInicio::before {
+  left: 0;
+  right: 0;
+  top: calc(var(--e-1) * -1);
+  height: var(--e-1);
+}
+
+.anfitrion:hover > .tooltip,
+.anfitrion:focus-visible > .tooltip {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.anfitrion[data-tooltip-oculto] > .tooltip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

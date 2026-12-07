@@ -1,0 +1,71 @@
+/* Tabla con contorno propio: cabecera en azul calco tenue, renglones separados por líneas finas. */
+.contenedor {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel);
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-stretch: 87.5%;
+}
+
+.titulo {
+  caption-side: top;
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+  font-size: var(--texto-m);
+  font-stretch: 100%;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tabla th {
+  height: 2.5rem;
+  padding: 0 var(--e-4);
+  border-bottom: 1px solid var(--linea);
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco-hundido);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabla td {
+  height: 2.75rem;
+  padding: var(--e-2) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+  vertical-align: middle;
+}
+
+.tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tabla tbody tr:not(.filaEstado) {
+  transition: background-color var(--duracion-corta);
+}
+
+.tabla tbody tr:not(.filaEstado):hover {
+  background: var(--papel-tenue);
+}
+
+.tabla .fin {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tabla .filaEstado td {
+  height: auto;
+  padding: var(--e-4);
+  font-family: var(--fuente-texto);
+  font-stretch: 100%;
+  font-size: var(--texto-m);
+}

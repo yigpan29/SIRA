@@ -1,0 +1,58 @@
+.tarjeta {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel);
+  /* Recorta el pie y las tablas internas a las esquinas, sin ocultar el desplazamiento horizontal. */
+  overflow: clip;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-4);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.textos {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.titulo {
+  font-size: var(--texto-m);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.descripcion {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+  max-width: 70ch;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+.cuerpo {
+  padding: var(--e-4);
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-4);
+  padding: var(--e-2) var(--e-4);
+  border-top: 1px solid var(--linea-suave);
+  background: var(--papel-tenue);
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}

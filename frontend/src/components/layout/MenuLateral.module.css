@@ -1,0 +1,214 @@
+.menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-width: 0;
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  /* Dentro del menú, los tokens neutros pasan a su versión sobre tinta. */
+  --grafito: var(--tinta-texto);
+  --grafito-suave: var(--tinta-texto-suave);
+  --cemento-oscuro: var(--tinta-elevada);
+  --linea: var(--tinta-linea);
+  --verde-conforme: #5cc98a;
+  --rojo-sello: #ff8a75;
+}
+
+/* Oculto (escritorio): la columna mide 0; se esconde al terminar la transición de ancho. */
+.menu[data-oculto] {
+  visibility: hidden;
+  overflow: hidden;
+  transition: visibility 0s linear var(--duracion-menu);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: var(--alto-barra);
+  padding: 0 var(--e-2) 0 var(--e-5);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Rótulo de la marca con una franja de cinta de señalización. */
+.nombre {
+  padding-left: var(--e-2);
+  border-left: 3px solid var(--amarillo-senal);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.lema {
+  color: var(--grafito-suave);
+  font-size: var(--texto-2xs);
+  line-height: 1.2;
+  white-space: normal;
+  max-width: 5.5rem;
+}
+
+.control {
+  margin-left: auto;
+}
+
+.navegacion {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--e-3) 0 var(--e-4) var(--e-3);
+}
+
+.lista {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enlace {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 2.5rem;
+  padding: 0 var(--e-3);
+  border-radius: var(--radio-hoja) 0 0 var(--radio-hoja);
+  color: var(--grafito);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--duracion-corta);
+}
+
+.enlace:hover:not([aria-current='page']) {
+  background: var(--cemento-oscuro);
+}
+
+.enlace > svg {
+  color: var(--grafito-suave);
+  flex-shrink: 0;
+}
+
+/* Al expandirse, el nombre se recorta mientras la columna crece en lugar de desbordarla. */
+.texto {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Pestaña activa: papel unido a la hoja de trabajo, como una carpeta de albaranes. */
+.enlace[aria-current='page'] {
+  background: var(--papel);
+  color: var(--azul-calco-hundido);
+  font-weight: 600;
+}
+
+.enlace[aria-current='page'] > svg {
+  color: var(--azul-calco);
+}
+
+/* Sobre la tinta, el anillo de foco es la cinta amarilla separada por un filo del color del menú. */
+.menu :focus-visible {
+  box-shadow: 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
+}
+
+/* Esquinas cóncavas que funden la pestaña con la hoja. */
+.enlace[aria-current='page']::before,
+.enlace[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: var(--radio-hoja);
+  height: var(--radio-hoja);
+  pointer-events: none;
+}
+
+.enlace[aria-current='page']::before {
+  top: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 0, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.enlace[aria-current='page']::after {
+  bottom: calc(var(--radio-hoja) * -1);
+  background: radial-gradient(circle at 0 100%, transparent var(--radio-hoja), var(--papel) calc(var(--radio-hoja) + 0.5px));
+}
+
+.pie {
+  padding: var(--e-3) var(--e-3) var(--e-3) var(--e-5);
+  border-top: 1px solid var(--linea);
+}
+
+/* Contraído (escritorio): solo iconos, centrados en la franja; los nombres pasan a tooltip. */
+.menu[data-contraido] .cabecera,
+.menu[data-contraido] .pie {
+  justify-content: center;
+  padding-left: var(--e-2);
+  padding-right: 0;
+}
+
+.menu[data-contraido] .control {
+  margin-left: 0;
+}
+
+.menu[data-contraido] .navegacion {
+  /* Los tooltips sobresalen hacia la hoja: no se recortan. */
+  overflow: visible;
+  padding-left: var(--e-2);
+}
+
+.menu[data-contraido] .enlace {
+  justify-content: center;
+  padding: 0;
+}
+
+/* Móvil: panel superpuesto que se desliza desde la izquierda. */
+.menu[data-movil] {
+  position: fixed;
+  inset: 0 auto 0 0;
+  /* La altura la dan los bordes (inset): el pie no queda bajo la barra del navegador móvil. */
+  height: auto;
+  z-index: 30;
+  width: min(18rem, 85vw);
+  transform: translateX(-100%);
+  transition: transform var(--duracion) ease-out;
+}
+
+.menu[data-movil][data-abierto] {
+  transform: none;
+  box-shadow: var(--sombra-flotante);
+}
+
+.menu[data-movil] .navegacion {
+  padding-right: var(--e-3);
+}
+
+.menu[data-movil] .enlace {
+  border-radius: var(--radio-control);
+}
+
+.menu[data-movil] .enlace[aria-current='page'] {
+  box-shadow: inset 3px 0 0 var(--azul-calco);
+}
+
+/* La marca de la pestaña activa no debe tapar el anillo de foco: se combinan. */
+.menu[data-movil] .enlace[aria-current='page']:focus-visible {
+  box-shadow: inset 3px 0 0 var(--azul-calco), 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
+}
+
+.menu[data-movil] .enlace[aria-current='page']::before,
+.menu[data-movil] .enlace[aria-current='page']::after {
+  content: none;
+}
