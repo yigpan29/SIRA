@@ -17,12 +17,13 @@ export const CONSULTA_MOVIL = '(max-width: 959.98px)'
 
 /**
  * Estructura común: menú lateral, barra superior con la campana y la cuenta, y hoja de trabajo.
- * En escritorio el menú se expande, se contrae a iconos o se oculta, y la preferencia se
- * conserva al recargar. En móvil es un panel superpuesto que se abre con "Abrir menú".
+ * En escritorio un único botón de la barra alterna el menú entre completo (iconos y nombres) y
+ * solo iconos; la preferencia se conserva al recargar. En móvil es un panel superpuesto que se
+ * abre con "Abrir menú".
  */
 export function LayoutPrincipal() {
   const esMovil = useConsultaMedia(CONSULTA_MOVIL)
-  const { contraido, oculto, alternarContraido, alternarOculto } = usePreferenciaMenu()
+  const { contraido, alternarContraido } = usePreferenciaMenu()
   const [menuAbierto, setMenuAbierto] = useState(false)
   // El panel solo existe en móvil: al pasar a escritorio se cierra (ajuste durante el
   // renderizado, patrón recomendado por React), así no se reabre al volver a móvil.
@@ -91,7 +92,7 @@ export function LayoutPrincipal() {
   }, [menuAbierto])
 
   const menuVisible = esMovil && menuAbierto
-  const estadoMenu = esMovil ? 'movil' : oculto ? 'oculto' : contraido ? 'contraido' : 'expandido'
+  const estadoMenu = esMovil ? 'movil' : contraido ? 'contraido' : 'expandido'
 
   return (
     <div className={estilos.marco} data-menu={estadoMenu}>
@@ -104,9 +105,7 @@ export function LayoutPrincipal() {
         esMovil={esMovil}
         abierto={menuVisible}
         contraido={!esMovil && contraido}
-        oculto={!esMovil && oculto}
         alCerrar={cerrarMenu}
-        alAlternarContraido={alternarContraido}
       />
       {menuVisible && <div className={estilos.velo} aria-hidden="true" onClick={cerrarMenu} />}
 
@@ -124,15 +123,15 @@ export function LayoutPrincipal() {
             />
           ) : (
             <BotonIcono
-              etiqueta={oculto ? 'Mostrar menú' : 'Ocultar menú'}
-              icono={oculto ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+              etiqueta={contraido ? 'Expandir menú' : 'Contraer menú'}
+              icono={contraido ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
               ladoTooltip="abajoInicio"
               aria-controls={ID_MENU}
-              aria-expanded={!oculto}
-              onClick={alternarOculto}
+              aria-expanded={!contraido}
+              onClick={alternarContraido}
             />
           )}
-          {(esMovil || oculto) && <span className={estilos.marca}>SIRA</span>}
+          {(esMovil || contraido) && <span className={estilos.marca}>SIRA</span>}
           <div className={estilos.herramientas}>
             {/* RF-08: la fuente de alertas llega con la issue 08; hasta entonces, sin datos. */}
             <Campana alertas={null} />

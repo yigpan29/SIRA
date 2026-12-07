@@ -40,7 +40,7 @@ Verificado el 2026-12-07 en Windows 11, en el navegador integrado de Claude Code
 | La interfaz mantiene una identidad visual consistente | Los tokens "albarán de almacén" (`styles/tokens.css`) se usan en todos los componentes. La pestaña activa del menú se une a la hoja (expandido y contraído) y los radios siguen una jerarquía (4 px en controles, 6 px en tarjetas y tablas, 8 px en hoja y modales). La sombra se reserva para lo que flota. Con la paleta "tinta azul calco" (menú lateral en azul tinta) se volvieron a revisar escritorio expandido y contraído, catálogo de componentes y panel móvil; todos los pares de texto cumplen AA. Tras el rediseño sobrio se revisaron con capturas los 7 módulos y la 404 a 1280 × 800, 1024 × 768, 768 × 1024 y 375 × 812: en todos, `h1` de 28 px, contenido en `Tarjeta`, un único enlace activo y sin desbordamiento horizontal | Cumplido |
 | Todos los textos están en español | La revisión de código independiente comprobó todas las cadenas visibles y los `aria-label` (0 hallazgos). `index.html` tiene `lang="es"`. Las pruebas consultan la interfaz por sus textos en español | Cumplido |
 | Los componentes son reutilizables | 15 archivos de componentes en `src/components/ui/` (18 componentes, contando `EntradaTexto`, `Selector` y `AreaTexto` de `Campo`) y 3 de layout, con props tipadas y sin datos de dominio fijos. Se revisaron uno a uno en el catálogo de desarrollo (`/desarrollo/componentes`), que no llega a producción: no aparece en los recursos publicados por nginx y la ruta muestra "Página no encontrada" | Cumplido |
-| Menú lateral plegable (mejora de diseño solicitada por la dirección) | En escritorio: "Contraer menú" lo reduce a 64 px con solo iconos; cada enlace conserva su nombre accesible y lo muestra como tooltip al pasar el puntero o al enfocar con el teclado; Esc oculta el tooltip. "Ocultar menú" lo deja en 0 px e inerte, la hoja ocupa todo el ancho y el foco permanece en "Mostrar menú". La preferencia sobrevive a una recarga completa, en desarrollo y en producción. En móvil se ignora y el panel superpuesto se abre siempre expandido. Pruebas en `LayoutPrincipal.test.tsx` y `usePreferenciaMenu.test.ts`, comprobadas por mutación | Cumplido |
+| Menú lateral plegable (mejora de diseño solicitada por la dirección) | En escritorio: "Contraer menú" lo reduce a 64 px con solo iconos; cada enlace conserva su nombre accesible y lo muestra como tooltip al pasar el puntero o al enfocar con el teclado; Esc oculta el tooltip. "Ocultar menú" lo deja en 0 px e inerte, la hoja ocupa todo el ancho y el foco permanece en "Mostrar menú". La preferencia sobrevive a una recarga completa, en desarrollo y en producción. En móvil se ignora y el panel superpuesto se abre siempre expandido. Pruebas en `LayoutPrincipal.test.tsx` y `usePreferenciaMenu.test.ts`, comprobadas por mutación.<br>**Cambio en la issue 03 (decisión de la dirección):** queda un solo control, "Contraer menú" / "Expandir menú" en la barra superior, que alterna entre completo y solo iconos; se retiraron el estado oculto y el botón de la cabecera del menú | Cumplido |
 | No existen errores de navegación ni visualización | La consola del navegador no registró errores en la compilación de producción. Se verificaron en el navegador los estados de carga, vacío y error de la tabla, los avisos de éxito (desaparece a los 5 s) y de error (permanece), el diálogo de confirmación (foco inicial en "Cancelar", estado de carga, aviso final y foco devuelto al disparador) y el menú móvil (foco, Esc, inerte). Se hizo una prueba específica en Chromium: dos Esc durante "Desactivar producto" no cierran el diálogo | Cumplido |
 
 Tareas de la issue cubiertas: layout general, menú lateral, rutas de módulos, componentes reutilizables (tablas, formularios, filtros y modales), campana de notificaciones, mensajes de confirmación y error, indicadores de carga y adaptación a pantallas de menos de 960 px.
@@ -88,6 +88,16 @@ La contraseña de la cuenta se generó al azar en el `.env` local y no aparece e
 - rutas privadas del frontend y endpoints del backend protegidos;
 - límite de intentos.
 
+**Pantalla de inicio de sesión independiente** (segunda pasada, a pedido de la dirección):
+
+- **En producción (`127.0.0.1:8080`, 1280 × 800), con el diseño vigente "portada institucional":**
+  - sin sesión, `/reportes` lleva a `/iniciar-sesion`, sin `nav` ni `header` y con un solo `main`;
+  - un usuario ficticio muestra "Usuario o contraseña incorrectos.";
+  - al iniciar sesión con la cuenta local, vuelve a `/reportes` con el menú lateral, la barra superior y la campana;
+  - "Cerrar sesión" muestra "Cerraste sesión." en la portada, y `/dashboard` vuelve a pedir el inicio de sesión;
+  - en PostgreSQL, la última fila de `sesion` (`id` 4) tiene `revocada_en` informado.
+- **Consola:** solo los `401` esperados de `GET /sesion` sin sesión.
+
 **Fuera de alcance**, por la restricción de la issue: gestión de usuarios, registro público, roles y permisos.
 
 **Pruebas automatizadas (última ejecución, 2026-12-07):**
@@ -95,8 +105,8 @@ La contraseña de la cuenta se generó al azar en el `.env` local y no aparece e
 | Conjunto | Comando | Resultado |
 |---|---|---|
 | Backend (pytest contra PostgreSQL `sira_test`) | `pytest -q` | 108 aprobadas, 0 fallidas (1 aviso de Starlette sobre `httpx`) |
-| Frontend (Vitest + Testing Library + jsdom) | `npm test` | 22 archivos y 211 pruebas aprobadas, 0 fallidas. La suite completa se ejecutó 8 veces seguidas tras la última corrección y pasó en todas |
-| Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores. JS de 299,61 kB (95,21 kB con gzip) y CSS de 26,85 kB (5,79 kB con gzip) |
+| Frontend (Vitest + Testing Library + jsdom) | `npm test` | 22 archivos y 215 pruebas aprobadas, 0 fallidas, con la portada institucional (3 ejecuciones seguidas). Antes del rediseño, 211 pruebas pasaron 8 veces seguidas |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores. JS de 300,16 kB (95,47 kB con gzip) y CSS de 27,59 kB (6,09 kB con gzip) |
 | Docker Compose | `docker compose up -d --build` y la prueba con curl a través de nginx | Backend `healthy`. Sin sesión `401`, credenciales incorrectas `401`, inicio de sesión `200`, consulta `200`, cierre `204` y después `401` |
 
 Las correcciones de la revisión de seguridad se comprobaron por mutación:

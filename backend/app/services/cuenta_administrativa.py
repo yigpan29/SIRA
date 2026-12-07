@@ -14,7 +14,7 @@ from app.models.cuenta_acceso import CuentaAcceso
 from app.repositories import cuentas, sesiones
 from app.services.autenticacion import normalizar_identificador
 
-LONGITUD_MINIMA_CONTRASENA = 12
+LONGITUD_MINIMA_CONTRASENA = 8  # decisión de la dirección (2026-12-07); el PRD no fija longitud
 
 ResultadoSembrado = Literal["creada", "actualizada", "sin_cambios"]
 

@@ -57,3 +57,10 @@ def test_rechaza_configuracion_invalida(bd: Session, identificador: str, contras
     with pytest.raises(ConfiguracionCuentaInvalida):
         asegurar_cuenta_administrativa(bd, identificador, contrasena)
     assert bd.query(CuentaAcceso).count() == 0
+
+
+def test_la_contrasena_minima_es_de_8_caracteres(bd: Session) -> None:
+    with pytest.raises(ConfiguracionCuentaInvalida, match="al menos 8 caracteres"):
+        asegurar_cuenta_administrativa(bd, "admin", "x" * 7)
+    assert bd.query(CuentaAcceso).count() == 0
+    assert asegurar_cuenta_administrativa(bd, "admin", "x" * 8) == "creada"

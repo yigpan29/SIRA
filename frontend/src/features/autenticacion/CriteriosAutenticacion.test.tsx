@@ -50,11 +50,11 @@ async function formularioInicio() {
   return screen.findByRole('form', { name: 'Iniciar sesión' })
 }
 
-function columnaDeTinta(): HTMLElement {
+function panelDeMarca(): HTMLElement {
   // CSS Modules sin ámbito en las pruebas (vite.config.ts): la clase conserva su nombre.
-  const columna = document.querySelector<HTMLElement>('.columna')
-  if (!columna) throw new Error('No se encontró la columna de tinta.')
-  return columna
+  const panel = document.querySelector<HTMLElement>('.panelMarca')
+  if (!panel) throw new Error('No se encontró el panel de marca del layout de autenticación.')
+  return panel
 }
 
 async function iniciarCon(usuario: ReturnType<typeof userEvent.setup>, nombre: string, clave: string) {
@@ -93,11 +93,11 @@ describe('Página de inicio de sesión: ver contraseña y estado de servicios', 
     expect(fetch.mock.calls.some(([, opciones]) => opciones?.method === 'POST')).toBe(false)
   })
 
-  it('muestra el estado de los servicios en la columna de tinta, fuera del formulario', async () => {
+  it('muestra el estado de los servicios en el panel de marca, fuera del formulario', async () => {
     simularSinSesion()
     renderizarEn()
     const formulario = await formularioInicio()
-    const columna = columnaDeTinta()
+    const columna = panelDeMarca()
     expect(await within(columna).findByText('Servicios conectados')).toBeInTheDocument()
     expect(within(columna).getByRole('status')).toHaveTextContent('Servicios conectados')
     expect(within(columna).getByRole('button', { name: 'Verificar la conexión de nuevo' })).toBeInTheDocument()
@@ -105,11 +105,11 @@ describe('Página de inicio de sesión: ver contraseña y estado de servicios', 
     expect(within(formulario).queryByText('Servicios conectados')).not.toBeInTheDocument()
   })
 
-  it('si el backend no responde, la columna lo indica sin ocultar el formulario', async () => {
+  it('si el backend no responde, el panel de marca lo indica sin ocultar el formulario', async () => {
     simularSinSesion({ 'GET /api/v1/salud': () => Promise.reject(new TypeError('Failed to fetch')) })
     renderizarEn()
     await formularioInicio()
-    expect(await within(columnaDeTinta()).findByText('Sin conexión con el servidor')).toBeInTheDocument()
+    expect(await within(panelDeMarca()).findByText('Sin conexión con el servidor')).toBeInTheDocument()
     expect(screen.getByLabelText('Usuario')).toBeInTheDocument()
   })
 })

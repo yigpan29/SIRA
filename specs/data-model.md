@@ -27,7 +27,7 @@ Otros tipos:
 Cuenta preconfigurada del MVP, sin CRUD de usuarios. `identificador` es único (`uq_cuenta_acceso_identificador`) y se guarda normalizado (sin espacios a los lados y en minúsculas). Además tiene `hash_contrasena` y `activo`.
 
 - `hash_contrasena` es siempre un hash Argon2id (`$argon2id$…`); la contraseña nunca se guarda en claro.
-- La cuenta se siembra al arrancar el backend con `python -m app.sembrar_cuenta`, desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA` (mínimo 12 caracteres). Si cambian, se actualiza la única cuenta y se revocan sus sesiones (issue 03).
+- La cuenta se siembra al arrancar el backend con `python -m app.sembrar_cuenta`, desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA` (mínimo 8 caracteres, decisión de la dirección del 2026-12-07). Si cambian, se actualiza la única cuenta y se revocan sus sesiones (issue 03).
 
 ### sesion (issue 03)
 Sesión con estado en el servidor (RF-01; decisión de la dirección, AGENTS §13.3). El PRD §9 no la enumera: se añade para que cerrar sesión invalide el acceso.

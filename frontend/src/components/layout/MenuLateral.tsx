@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ChevronsLeft, ChevronsRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { BotonIcono } from '../ui/BotonIcono'
 import { useTooltipDescartable } from '../../hooks/useTooltipDescartable'
@@ -15,10 +15,7 @@ interface PropsMenuLateral {
   abierto: boolean
   /** Solo en escritorio: iconos con tooltip en lugar de iconos y nombres. */
   contraido: boolean
-  /** Solo en escritorio: el menú no ocupa espacio y queda inerte. */
-  oculto: boolean
   alCerrar: () => void
-  alAlternarContraido: () => void
 }
 
 interface PropsEnlaceModulo {
@@ -46,8 +43,11 @@ function EnlaceModulo({ modulo: { ruta, titulo, icono: Icono }, contraido, alEle
   )
 }
 
-export function MenuLateral({ id, esMovil, abierto, contraido, oculto, alCerrar, alAlternarContraido }: PropsMenuLateral) {
-  const inerte = esMovil ? !abierto : oculto
+/**
+ * Menú lateral. En escritorio se expande o se contrae a iconos desde el único botón de la barra
+ * superior (LayoutPrincipal); aquí no hay otro control. En móvil es un panel con "Cerrar menú".
+ */
+export function MenuLateral({ id, esMovil, abierto, contraido, alCerrar }: PropsMenuLateral) {
   const botonCerrar = useRef<HTMLButtonElement>(null)
 
   // Al abrirse en móvil, el foco entra al panel (el resto de la página queda inerte).
@@ -62,8 +62,7 @@ export function MenuLateral({ id, esMovil, abierto, contraido, oculto, alCerrar,
       data-movil={esMovil || undefined}
       data-abierto={abierto || undefined}
       data-contraido={contraido || undefined}
-      data-oculto={oculto || undefined}
-      inert={inerte}
+      inert={esMovil && !abierto}
       aria-label="Menú principal"
       // Abierto en móvil es un panel modal: el resto de la página queda inerte.
       role={esMovil && abierto ? 'dialog' : undefined}
@@ -76,7 +75,7 @@ export function MenuLateral({ id, esMovil, abierto, contraido, oculto, alCerrar,
             <span className={estilos.lema}>Inventario y registro</span>
           </p>
         )}
-        {esMovil ? (
+        {esMovil && (
           <BotonIcono
             ref={botonCerrar}
             etiqueta="Cerrar menú"
@@ -84,16 +83,6 @@ export function MenuLateral({ id, esMovil, abierto, contraido, oculto, alCerrar,
             ladoTooltip="abajo"
             className={estilos.control}
             onClick={alCerrar}
-          />
-        ) : (
-          <BotonIcono
-            etiqueta={contraido ? 'Expandir menú' : 'Contraer menú'}
-            icono={contraido ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}
-            ladoTooltip="derecha"
-            className={estilos.control}
-            aria-controls={id}
-            aria-expanded={!contraido}
-            onClick={alAlternarContraido}
           />
         )}
       </div>

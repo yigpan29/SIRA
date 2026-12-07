@@ -217,7 +217,8 @@ describe('Página de inicio de sesión', () => {
   it('mientras verifica la sesión no muestra el formulario', async () => {
     simularSinSesion()
     renderizarEn()
-    expect(screen.getByRole('status')).toHaveTextContent('Verificando sesión…')
+    // El layout de autenticación ya está (con el estado de servicios); la hoja muestra la carga.
+    expect(screen.getAllByRole('status').some((estado) => estado.textContent === 'Verificando sesión…')).toBe(true)
     expect(screen.queryByRole('form', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
     await formulario()
   })
@@ -259,5 +260,59 @@ describe('Página de inicio de sesión', () => {
     await completarYEnviar(usuario)
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos.')
     expect(screen.queryByText('Tu sesión expiró. Inicia sesión de nuevo.')).not.toBeInTheDocument()
+  })
+})
+
+describe('Layout de autenticación (pantalla independiente)', () => {
+  it('ocupa la pantalla sin menú lateral, barra superior, campana ni navegación', async () => {
+    simularSinSesion()
+    renderizarEn()
+    await formulario()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Menú principal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /notificaciones|alertas/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Saltar al contenido' })).not.toBeInTheDocument()
+    expect(screen.getByText('SIRA')).toBeInTheDocument()
+    // El formulario va en el único main; la marca, fuera de él.
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('form', { name: 'Iniciar sesión' }))
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByText('SIRA'))
+    expect(screen.getByText(/^Acceso restringido\./)).toBeInTheDocument()
+  })
+
+  it('tras iniciar sesión aparece el layout principal con su menú y el inicio de sesión desaparece', async () => {
+    simularInicio(() => respuestaJson(SESION_VALIDA))
+    const usuario = renderizarEn()
+    await formulario()
+    await completarYEnviar(usuario)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Módulos' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Sistema de Inventario y Registro Automatizado')).not.toBeInTheDocument()
+  })
+
+  it('mientras envía, los campos quedan de solo lectura', async () => {
+    let responder: (respuesta: Response) => void = () => {}
+    simularInicio(() => new Promise<Response>((resolver) => (responder = resolver)))
+    const usuario = renderizarEn()
+    await formulario()
+    await completarYEnviar(usuario)
+    expect(campoUsuario()).toHaveAttribute('readonly')
+    expect(campoContrasena()).toHaveAttribute('readonly')
+    await act(async () => responder(respuestaJson({ detail: 'Usuario o contraseña incorrectos.' }, 401)))
+    expect(campoUsuario()).not.toHaveAttribute('readonly')
+    expect(campoContrasena()).not.toHaveAttribute('readonly')
+  })
+
+  it('avisa si Bloq Mayús está activado al escribir la contraseña', async () => {
+    simularSinSesion()
+    const usuario = renderizarEn()
+    await formulario()
+    await usuario.click(campoContrasena())
+    await usuario.keyboard('{CapsLock}a')
+    expect(campoContrasena()).toHaveAccessibleDescription('Bloq Mayús está activado.')
+    await usuario.keyboard('{CapsLock}b')
+    expect(campoContrasena()).not.toHaveAccessibleDescription('Bloq Mayús está activado.')
   })
 })

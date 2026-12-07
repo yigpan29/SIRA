@@ -216,7 +216,7 @@ describe('Cuenta y cierre de sesión en la barra superior', () => {
   it('en escritorio muestra el identificador de la cuenta y "Cerrar sesión" con texto visible', async () => {
     simularApi()
     await renderizarEn()
-    const barra = screen.getByRole('button', { name: 'Ocultar menú' }).closest('header')
+    const barra = screen.getByRole('button', { name: 'Contraer menú' }).closest('header')
     if (!barra) throw new Error('No se encontró la barra superior.')
     expect(within(barra).getByText(SESION_VALIDA.identificador)).toBeInTheDocument()
     expect(within(barra).getByText('Sesión iniciada como')).toHaveClass('solo-lectores')
@@ -300,8 +300,8 @@ describe('Cuenta y cierre de sesión en la barra superior', () => {
   })
 })
 
-function guardarPreferencia(contraido: boolean, oculto: boolean) {
-  window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido, oculto }))
+function guardarPreferencia(contraido: boolean) {
+  window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido }))
 }
 
 function preferenciaGuardada(): unknown {
@@ -314,47 +314,61 @@ function marco() {
   return elemento
 }
 
+/** El único control del menú en escritorio: el botón de la barra superior. */
+function botonMenuEscritorio(nombre: 'Contraer menú' | 'Expandir menú') {
+  const boton = screen.getByRole('button', { name: nombre })
+  if (!boton.closest('header')) throw new Error('El control del menú debe estar en la barra superior.')
+  return boton
+}
+
 describe('Menú lateral plegable en escritorio', () => {
   beforeEach(() => {
     simularApi()
   })
 
-  it('empieza expandido, con controles para contraer y ocultar', async () => {
+  it('empieza expandido y tiene un solo control, en la barra superior', async () => {
     await renderizarEn()
-    const contraer = within(menuLateral()).getByRole('button', { name: 'Contraer menú' })
+    const contraer = botonMenuEscritorio('Contraer menú')
     expect(contraer).toHaveAttribute('aria-expanded', 'true')
     expect(contraer).toHaveAttribute('aria-controls', 'menu-principal')
-    const ocultar = screen.getByRole('button', { name: 'Ocultar menú' })
-    expect(ocultar).toHaveAttribute('aria-expanded', 'true')
-    expect(ocultar).toHaveAttribute('aria-controls', 'menu-principal')
+    // El menú lateral ya no tiene botón propio, ni existe "Ocultar menú".
+    expect(within(menuLateral()).queryByRole('button', { name: /menú/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ocultar menú|mostrar menú/i })).not.toBeInTheDocument()
     expect(marco()).toHaveAttribute('data-menu', 'expandido')
     expect(within(menuLateral()).getByText('Inventario y registro')).toBeInTheDocument()
   })
 
-  it('contraer deja solo iconos con tooltip, conserva el foco y guarda la preferencia', async () => {
+  it('contraer deja los iconos visibles con su nombre en tooltip, conserva el foco y guarda la preferencia', async () => {
     const { usuario } = await renderizarEn()
-    const contraer = within(menuLateral()).getByRole('button', { name: 'Contraer menú' })
-    await usuario.click(contraer)
+    const boton = botonMenuEscritorio('Contraer menú')
+    await usuario.click(boton)
 
-    expect(contraer).toHaveAccessibleName('Expandir menú')
-    expect(contraer).toHaveAttribute('aria-expanded', 'false')
-    expect(contraer).toHaveFocus()
+    expect(boton).toHaveAccessibleName('Expandir menú')
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(boton).toHaveFocus()
     expect(marco()).toHaveAttribute('data-menu', 'contraido')
     expect(menuLateral()).toHaveAttribute('data-contraido')
+    // El menú sigue disponible: no queda inerte y conserva todos sus enlaces.
+    expect(menuLateral()).not.toHaveAttribute('inert')
     expect(within(menuLateral()).queryByText('Inventario y registro')).not.toBeInTheDocument()
-    // Cada módulo conserva su nombre accesible y lo muestra como tooltip.
     const enlace = within(menuLateral()).getByRole('link', { name: 'Facturas' })
+    expect(enlace.querySelector('svg')).not.toBeNull()
     expect(enlace).toHaveTextContent('Facturas')
-    expect(preferenciaGuardada()).toEqual({ contraido: true, oculto: false })
+    // Con el menú angosto, la marca pasa a la barra superior.
+    const barra = boton.closest('header')
+    if (!barra) throw new Error('No se encontró la barra superior.')
+    expect(within(barra).getByText('SIRA')).toBeInTheDocument()
+    expect(preferenciaGuardada()).toEqual({ contraido: true })
 
-    await usuario.click(contraer)
-    expect(contraer).toHaveAccessibleName('Contraer menú')
+    await usuario.click(boton)
+    expect(boton).toHaveAccessibleName('Contraer menú')
     expect(marco()).toHaveAttribute('data-menu', 'expandido')
-    expect(preferenciaGuardada()).toEqual({ contraido: false, oculto: false })
+    expect(within(barra).queryByText('SIRA')).not.toBeInTheDocument()
+    expect(preferenciaGuardada()).toEqual({ contraido: false })
   })
 
   it('Esc oculta el tooltip del módulo enfocado sin mover el foco', async () => {
-    guardarPreferencia(true, false)
+    guardarPreferencia(true)
     const { usuario } = await renderizarEn()
     const enlace = within(menuLateral()).getByRole('link', { name: 'Reportes' })
     enlace.focus()
@@ -363,54 +377,30 @@ describe('Menú lateral plegable en escritorio', () => {
     expect(enlace).toHaveFocus()
   })
 
-  it('ocultar libera el espacio, deja el menú inerte y muestra la marca en la barra', async () => {
-    const { usuario } = await renderizarEn()
-    const ocultar = screen.getByRole('button', { name: 'Ocultar menú' })
-    await usuario.click(ocultar)
+  it('al recargar respeta la preferencia guardada', async () => {
+    guardarPreferencia(true)
+    await renderizarEn('/productos')
+    expect(marco()).toHaveAttribute('data-menu', 'contraido')
+    expect(botonMenuEscritorio('Expandir menú')).toBeInTheDocument()
+    expect(within(menuLateral()).getByRole('link', { name: 'Productos' })).toHaveAttribute('aria-current', 'page')
+  })
 
-    expect(ocultar).toHaveAccessibleName('Mostrar menú')
-    expect(ocultar).toHaveAttribute('aria-expanded', 'false')
-    expect(ocultar).toHaveFocus()
-    expect(marco()).toHaveAttribute('data-menu', 'oculto')
-    expect(menuLateral()).toHaveAttribute('inert')
-    // La barra superior (donde está el botón) muestra la marca mientras no hay menú.
-    const barra = ocultar.closest('header')
-    if (!barra) throw new Error('No se encontró la barra superior.')
-    expect(within(barra).getByText('SIRA')).toBeInTheDocument()
-    expect(preferenciaGuardada()).toEqual({ contraido: false, oculto: true })
-
-    await usuario.click(ocultar)
+  it('una preferencia anterior "oculto" ya no esconde el menú', async () => {
+    window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido: false, oculto: true }))
+    await renderizarEn()
     expect(marco()).toHaveAttribute('data-menu', 'expandido')
     expect(menuLateral()).not.toHaveAttribute('inert')
   })
 
-  it('al mostrar el menú recupera el último ancho elegido', async () => {
-    guardarPreferencia(true, true)
-    const { usuario } = await renderizarEn()
-    expect(marco()).toHaveAttribute('data-menu', 'oculto')
-    await usuario.click(screen.getByRole('button', { name: 'Mostrar menú' }))
-    expect(marco()).toHaveAttribute('data-menu', 'contraido')
-  })
-
-  it('al recargar respeta la preferencia guardada', async () => {
-    guardarPreferencia(true, false)
-    await renderizarEn('/productos')
-    expect(marco()).toHaveAttribute('data-menu', 'contraido')
-    expect(within(menuLateral()).getByRole('button', { name: 'Expandir menú' })).toBeInTheDocument()
-    expect(within(menuLateral()).getByRole('link', { name: 'Productos' })).toHaveAttribute('aria-current', 'page')
-  })
-
   it('en móvil ignora la preferencia de escritorio y la conserva', async () => {
-    guardarPreferencia(true, true)
+    guardarPreferencia(true)
     simularPantallaMovil()
     const { usuario } = await renderizarEn()
     expect(marco()).toHaveAttribute('data-menu', 'movil')
-    expect(screen.queryByRole('button', { name: 'Mostrar menú' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expandir menú' })).not.toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Abrir menú' }))
     expect(menuLateral()).not.toHaveAttribute('data-contraido')
-    expect(menuLateral()).not.toHaveAttribute('data-oculto')
     expect(within(menuLateral()).getByText('Facturas')).toBeVisible()
-    expect(preferenciaGuardada()).toEqual({ contraido: true, oculto: true })
+    expect(preferenciaGuardada()).toEqual({ contraido: true })
   })
 })
-

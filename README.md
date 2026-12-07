@@ -33,7 +33,7 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
    Copy-Item .env.example .env
    ```
 
-   Edite `.env` y complete `POSTGRES_PASSWORD` y `SIRA_ADMIN_CONTRASENA` (contraseña de la cuenta administrativa, mínimo 12 caracteres). `.env` no se versiona.
+   Edite `.env` y complete `POSTGRES_PASSWORD` y `SIRA_ADMIN_CONTRASENA` (contraseña de la cuenta administrativa, mínimo 8 caracteres). `.env` no se versiona.
 
 2. Construya y levante los servicios:
 
@@ -59,7 +59,7 @@ Otros accesos:
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Base de datos. La contraseña es obligatoria y admite cualquier carácter, porque el backend construye la URL de conexión a partir de las partes |
 | `POSTGRES_PUERTO_HOST` | Puerto local para `psql` y pruebas (por defecto 5433) |
 | `BACKEND_PUERTO_HOST`, `FRONTEND_PUERTO_HOST` | Puertos locales del backend (8000) y del frontend (8080) |
-| `SIRA_ADMIN_IDENTIFICADOR`, `SIRA_ADMIN_CONTRASENA` | Cuenta administrativa preconfigurada. La contraseña es obligatoria, con un mínimo de 12 caracteres |
+| `SIRA_ADMIN_IDENTIFICADOR`, `SIRA_ADMIN_CONTRASENA` | Cuenta administrativa preconfigurada. La contraseña es obligatoria, con un mínimo de 8 caracteres |
 | `SESION_INACTIVIDAD_MINUTOS`, `SESION_DURACION_MAXIMA_HORAS` | Expiración de la sesión (30 min y 8 h por defecto) |
 | `SESION_COOKIE_SEGURA` | `true` detrás de HTTPS; `false` para `http://127.0.0.1` |
 | `INTENTOS_MAXIMOS`, `INTENTOS_VENTANA_MINUTOS` | Límite de intentos fallidos de inicio de sesión (5 en 15 min por defecto) |

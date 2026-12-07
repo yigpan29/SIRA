@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { IndicadorCarga } from '../components/ui/IndicadorCarga'
+import { LayoutAutenticacion } from '../components/layout/LayoutAutenticacion'
 import { LayoutPrincipal } from '../components/layout/LayoutPrincipal'
 import { RUTA_INICIAR_SESION } from '../features/autenticacion/destinoTrasSesion'
 import { PaginaInicioSesion } from '../features/autenticacion/PaginaInicioSesion'
@@ -14,13 +15,18 @@ import { MODULOS, RUTA_INICIO } from './modulos'
 const CatalogoComponentes = import.meta.env.DEV ? lazy(() => import('../features/desarrollo/CatalogoComponentes')) : null
 
 /**
- * Rutas de la aplicación. Solo el inicio de sesión es público; todo lo demás (layout,
- * módulos, catálogo de desarrollo y la página no encontrada) exige sesión (issue 03, RF-01).
+ * Rutas de la aplicación, con dos layouts independientes:
+ * - LayoutAutenticacion (ventana completa, sin menú ni barra superior): el inicio de sesión,
+ *   única ruta pública.
+ * - LayoutPrincipal (menú lateral, barra superior y campana): todo lo demás, solo con sesión
+ *   (issue 03, RF-01), incluidos el catálogo de desarrollo y la página no encontrada.
  */
 export function RutasApp() {
   return (
     <Routes>
-      <Route path={RUTA_INICIAR_SESION} element={<PaginaInicioSesion />} />
+      <Route element={<LayoutAutenticacion />}>
+        <Route path={RUTA_INICIAR_SESION} element={<PaginaInicioSesion />} />
+      </Route>
       <Route element={<RutaProtegida />}>
         <Route element={<LayoutPrincipal />}>
           <Route index element={<Navigate to={RUTA_INICIO} replace />} />

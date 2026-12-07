@@ -53,28 +53,31 @@ Ningún estado depende solo del color: siempre lleva texto e icono (PRD §11).
 - **Sombras:** solo en lo que flota sobre la página (modal, panel de la campana, avisos, menú móvil y tooltips): `--sombra-flotante`, corta y suave. Las tarjetas y tablas se separan con un borde de 1 px, sin sombra.
 - **Movimiento discreto y solo en respuesta a acciones:** el sidebar cambia de ancho en 200 ms y el contenido se reacomoda con él; los tooltips aparecen con un fundido de 120 ms; el modal y los avisos entran con un desplazamiento corto. Con `prefers-reduced-motion` no hay animaciones.
 
-### Disposición y sidebar plegable
+### Disposición y sidebar plegable a iconos
 
 ```text
-Expandido (≥ 960 px)                         Contraído                  Oculto
-┌──────────────┬──────────────────────────┐  ┌──┬──────────────────────┐  ┌───────────────────────────┐
-│ SIRA      [«]│ [⊟]                [🔔] │  │[»]│ [⊟]            [🔔] │  │ [⊞] SIRA            [🔔] │
-│              │ ┌─ hoja ───────────────┐ │  │  │ ┌─ hoja ───────────┐ │  │ ┌─ hoja ──────────────┐ │
-│  Dashboard   │ │ Productos   [acción] │ │  │▦ │ │ Productos        │ │  │ │ Productos           │ │
-│┌─────────────┘ │ ──────────────────── │ │  │┌─┘ │ ───────────────  │ │  │ │ ─────────────────── │ │
-││▣ Productos    │ [filtros…]          │ │  ││▣  │ [filtros…]      │ │  │ │ [filtros…]          │ │
-│└─────────────┐ │ tabla               │ │  │└─┐ │ tabla           │ │  │ │ tabla               │ │
-│ ● Conectado  │ └──────────────────────┘ │  │● │ └─────────────────┘ │  │ └─────────────────────┘ │
-└──────────────┴──────────────────────────┘  └──┴──────────────────────┘  └───────────────────────────┘
-[«] Contraer menú   [»] Expandir menú   [⊟] Ocultar menú   [⊞] Mostrar menú
+Completo (≥ 960 px)                          Solo iconos
+┌──────────────┬──────────────────────────┐  ┌────┬─────────────────────────────┐
+│ SIRA         │ [⊟]                [🔔] │  │    │ [⊞] SIRA               [🔔] │
+│              │ ┌─ hoja ───────────────┐ │  │    │ ┌─ hoja ──────────────────┐ │
+│  Dashboard   │ │ Productos   [acción] │ │  │ ▦  │ │ Productos      [acción] │ │
+│┌─────────────┘ │ ──────────────────── │ │  │┌───┘ │ ─────────────────────── │ │
+││▣ Productos    │ [filtros…]          │ │  ││▣    │ [filtros…]             │ │
+│└─────────────┐ │ tabla               │ │  │└───┐ │ tabla                  │ │
+│ ● Conectado  │ └──────────────────────┘ │  │ ●  │ └─────────────────────────┘ │
+└──────────────┴──────────────────────────┘  └────┴─────────────────────────────┘
+[⊟] Contraer menú   [⊞] Expandir menú
 ```
 
-- **Tres estados en escritorio:** expandido (240 px), contraído (64 px, solo iconos con tooltip) y oculto. La columna del contenido usa `grid-template-columns` con transición, así que la hoja ocupa el espacio liberado sin saltos.
-- **Controles:** "Contraer menú" y "Expandir menú" están en la cabecera del sidebar. "Ocultar menú" y "Mostrar menú" están en la barra superior. Todos son botones con nombre accesible, `aria-controls` y `aria-expanded`, y tooltip.
-- **Preferencia persistente:** `localStorage` (`sira.preferencias.menu`) guarda `{ contraido, oculto }`. Un valor ilegible o ausente vuelve a "expandido y visible". Al mostrar el menú se recupera el último ancho elegido.
-- **Tooltips del menú contraído:** el nombre del módulo, que ya es el nombre accesible del enlace, se muestra como tooltip al pasar el puntero o al enfocar con el teclado. El tooltip se puede recorrer con el puntero sin que desaparezca y se oculta con Esc (WCAG 1.4.13).
-- **Móvil (< 960 px):** el sidebar no se contrae; se abre como panel modal superpuesto desde el botón "Abrir menú", igual que antes. La preferencia de escritorio no se pierde.
-- **Elemento memorable (el único):** el módulo activo es una pestaña de papel unida a la hoja de trabajo, con esquinas cóncavas, tanto expandido como contraído. Al ocultar el menú, la hoja recupera las cuatro esquinas redondeadas.
+- **Un solo control en escritorio** (decisión de la dirección, 2026-12-07: "solo quiero un botón de ocultar sidebar", "pero mantén que se vean los iconos"): el botón "Contraer menú" / "Expandir menú" de la barra superior, con nombre accesible, `aria-controls`, `aria-expanded` y tooltip.
+  - Alterna entre el menú completo (240 px, iconos y nombres) y solo iconos (64 px). Los iconos siguen visibles y el menú nunca queda inerte ni desaparece.
+  - Contraído, cada enlace conserva el nombre del módulo como nombre accesible y lo muestra como tooltip al pasar el puntero o al enfocar con el teclado; Esc oculta el tooltip. El estado de servicios se reduce al punto de color con su texto como tooltip.
+  - Con el menú angosto, la marca SIRA pasa a la barra superior, junto al botón.
+  - La cabecera del menú no tiene botón propio. Se retiraron el estado "oculto" (0 px) y el botón de la cabecera del menú de la versión anterior.
+  - La columna usa `grid-template-columns` con transición, así que la hoja se reacomoda sin saltos.
+- **Preferencia persistente:** `localStorage` (`sira.preferencias.menu`) guarda `{ contraido }`. Un valor ilegible o ausente vuelve a "completo". Una preferencia de la versión anterior (`{ contraido, oculto }`) se acepta y solo se usa `contraido`.
+- **Móvil (< 960 px):** el sidebar se abre como panel modal superpuesto desde el botón "Abrir menú", siempre completo, y se cierra con "Cerrar menú" o Esc. La preferencia de escritorio no se pierde.
+- **Elemento memorable (el único):** el módulo activo es una pestaña de papel unida a la hoja de trabajo, con esquinas cóncavas, también con el menú contraído.
 - **Espacio:** márgenes de la hoja de 12 px y relleno de 24 a 32 px. El contenido usa todo el ancho; solo los párrafos limitan su medida a 60–70 caracteres.
 
 ## Revisión del plan frente a los valores por defecto (skill `frontend-design`)
@@ -97,7 +100,7 @@ Segunda pasada (rediseño sobrio con sidebar plegable):
 | Sidebar blanco, fondo gris-50, Inter y azul `#2563EB` | Es la plantilla de administración que sale para cualquier "sistema empresarial" | Se mantienen el cemento y la tinta azul calco propios. Solo se enfrían y oscurecen un punto para dar sobriedad |
 | Tarjetas de indicadores redondeadas con sombra gris bajo cada una | Rasgo 4 | `Tarjeta` con borde de 1 px, radio de 6 px, sin sombra y con cabecera separada por una línea. Las sombras quedan solo para lo que flota |
 | Tooltips con flecha, fondo negro puro y esquinas de píldora | Kit genérico | Tooltip grafito `#1D2327` de radio 4, en DIN 14 px, pegado al icono |
-| Botón hamburguesa que alterna tres estados en ciclo | Estado oculto e impredecible | Dos controles explícitos, cada uno con su verbo: contraer/expandir y ocultar/mostrar |
+| Botón hamburguesa que alterna tres estados en ciclo | Estado oculto e impredecible | Un solo control con dos estados y su verbo: contraer/expandir (decisión de la dirección; antes eran dos controles) |
 | Sombra desplazada "de papel" (`4px 4px 0`) de la primera pasada | Se leía como un efecto, no como profundidad (la dirección pidió evitar sombras exageradas) | Sombra flotante corta y suave, solo en capas superpuestas |
 | Títulos de 40 px | Desperdiciaban altura útil en una herramienta de trabajo | 28 px, con la jerarquía apoyada en peso y espacio |
 
@@ -133,29 +136,61 @@ Mientras un módulo no esté implementado, su página muestra el encabezado del 
 
 ## Inicio de sesión y rutas protegidas (issue 03)
 
-Diseñada con la skill `frontend-design` dentro de la dirección "tinta azul calco".
+Diseñada con la skill `frontend-design` dentro de la dirección "tinta azul calco". Pantalla independiente a ventana completa, con su propio layout (pedido de la dirección). Versión vigente: "portada institucional".
 
-**La idea descartada:** una tarjeta centrada sobre fondo gris, o una pantalla dividida con foto o degradado y un eslogan. Es la plantilla de inicio de sesión de cualquier producto.
+**Layouts independientes (`routes/RutasApp.tsx`):**
 
-**La decisión:** la pantalla es el marco de la aplicación con una sola pestaña:
+- `LayoutAutenticacion` (`components/layout/`) envuelve `/iniciar-sesion`. Ocupa toda la ventana y no tiene menú lateral, barra superior, campana, enlace de salto ni navegación.
+- `LayoutPrincipal` (menú lateral, barra superior y campana) solo se monta dentro de `RutaProtegida`, es decir, después de iniciar sesión.
+- Una prueba falla si el inicio de sesión vuelve a quedar dentro del layout principal (comprobado por mutación).
 
-- La columna izquierda es la misma tinta del menú lateral, con la marca SIRA y su cinta amarilla, una frase llana sobre lo que hace el sistema y el estado real de los servicios (el mismo componente del menú).
-- La pestaña de papel "Iniciar sesión" se une a la hoja, como el módulo activo del menú. Pestaña y título comparten altura (`--altura-pestana`), así que se leen como una sola pieza.
-- Sin texto de marketing, ilustraciones ni animaciones.
+**Versiones descartadas:**
+
+- **Primera:** imitaba el marco de la aplicación, con columna de tinta y pestaña "Iniciar sesión". Se leía como un menú lateral sin opciones.
+- **Segunda:** un albarán con línea de troquel y muescas sobre el cemento. La dirección la encontró "rara" y de fondo demasiado simple.
+- **Tercera:** de tres propuestas formales (portada institucional, documento con membrete, formulario sobre blanco), la dirección eligió la **portada institucional**.
+
+**La decisión: portada institucional a ventana completa.**
+
+- **Panel de marca** (izquierda, unos 55 %, tinta):
+  - **Retícula técnica:** líneas menores cada 24 px y mayores cada 120 px, que se desvanecen hacia los bordes con una máscara radial. Evoca el papel de planos (el "calco" de la marca) y es la única textura.
+  - **Contenido:** la marca SIRA con su cinta amarilla, arriba. Al centro, el nombre completo, "Sistema de Inventario y Registro Automatizado", como titular en Bahnschrift de 32 a 44 px. Una regla amarilla corta y una frase llana sobre lo que hace el sistema.
+  - **Pie:** el estado real de los servicios (es un diagnóstico, no navegación) y "© año SIRA".
+- **Panel de acceso** (derecha, papel, el único `main`):
+  - título "Iniciar sesión" de 32 px, "Ingresa con la cuenta administrativa de SIRA.", mensajes y formulario;
+  - una nota formal separada por una línea fina: "Acceso restringido. Si no tienes las credenciales, solicítalas a la persona responsable del sistema.".
+- **Sobriedad:** sin sombras, degradados decorativos, ilustraciones ni animaciones. Lo formal sale de la proporción, la tipografía y el aire.
 
 ```text
-┌──────────────┬───────────────────────────────┐
-│▌SIRA         │                               │
-│ Registra…    │                               │
-│┌─────────────┘  Iniciar sesión               │
-││🔒 Iniciar sesión Usa la cuenta administrativa│
-│└─────────────┐  [Usuario            ]        │
-│              │  [Contraseña      👁 ]        │
-│              │  [  Iniciar sesión   ]        │
-│● Servicios   │                               │
-└──────────────┴───────────────────────────────┘
-Móvil (< 768 px): banda de tinta con la marca y el estado arriba; la hoja debajo, sin pestaña.
+┌───────────────────────────────┬──────────────────────────────┐
+│ ▌SIRA            (retícula)   │                              │
+│                               │   Iniciar sesión             │
+│ Sistema de Inventario y       │   Ingresa con la cuenta…     │
+│ Registro Automatizado         │   Usuario    [____________]  │
+│ ──                            │   Contraseña [_________ 👁]  │
+│ Registra facturas de compra…  │   [    Iniciar sesión    ]   │
+│                               │   ─────────────────────────  │
+│ ● Servicios conectados  © SIRA│   Acceso restringido. …      │
+└───────────────────────────────┴──────────────────────────────┘
 ```
+
+**Tamaños de pantalla:**
+
+| Ancho | Disposición |
+|---|---|
+| Desde 1024 px | Panel de marca y panel de acceso en proporción 11 : 9 (el de acceso mide al menos 26 rem) |
+| De 768 a 1023 px | Los dos paneles a partes iguales |
+| Menos de 768 px | Banda de tinta arriba (marca, nombre del sistema y estado de servicios, sin la frase ni el año) y el formulario debajo, alineado arriba |
+
+Verificado en el navegador a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 y 375 × 812, sin desbordamiento horizontal.
+
+**Campos y botón:**
+
+- Miden 44 px de alto (en los módulos, 36), porque son la única tarea de la pantalla y se usan también en pantallas táctiles.
+- Mientras se envía:
+  - los campos quedan de solo lectura, con fondo tenue;
+  - el botón muestra el indicador de carga (`aria-busy`) e ignora nuevos envíos;
+  - su texto no cambia, para que la acción conserve su nombre.
 
 **Comportamiento:**
 
@@ -167,8 +202,11 @@ Móvil (< 768 px): banda de tinta con la marca y el estado arriba; la hoja debaj
 | Sin conexión | "No se pudo conectar con el servidor." |
 | Sesión expirada | Aviso informativo "Tu sesión expiró. Inicia sesión de nuevo." y, tras iniciar sesión, vuelta a la página donde estaba |
 | Cerró sesión | "Cerraste sesión." |
+| Bloq Mayús activado al escribir la contraseña | Icono ámbar en el campo y la ayuda "Bloq Mayús está activado." (descripción accesible del campo) |
+| Verificando la sesión al abrir la página | La portada completa con "Verificando sesión…" en el panel de acceso, sin salto de diseño al aparecer el formulario |
+| Servicio ocupado (503) | El mensaje del servidor: "El servicio está ocupado. Inténtalo de nuevo en unos segundos." |
 
-- **Contraseña visible:** el botón "Mostrar contraseña" / "Ocultar contraseña" (`BotonIcono`) está dentro del campo.
+- **Contraseña visible:** el botón "Mostrar contraseña" / "Ocultar contraseña" (`BotonIcono`) está dentro del campo. Su nombre cambia con el estado, así que no lleva además `aria-pressed`, para que no se anuncie dos veces.
 - **Autocompletado:** `autocomplete="username"` y `"current-password"`, para los gestores de contraseñas.
 
 **Rutas protegidas:**
@@ -183,7 +221,7 @@ Móvil (< 768 px): banda de tinta con la marca y el estado arriba; la hoja debaj
 **Seguridad del frontend:**
 
 - La cookie de sesión es `HttpOnly`: el código no la lee.
-- El token CSRF vive solo en memoria (ni `localStorage` ni la URL) y se recupera con `GET /sesion` al recargar.
+- El token CSRF vive solo en memoria (ni `localStorage` ni la URL). Al recargar, `ProveedorSesion` lo recupera con `GET /sesion`, siempre que la respuesta siga vigente.
 - nginx envía CSP `default-src 'self'` y `frame-ancestors 'none'`, además de `nosniff` y `Referrer-Policy`.
 
 ## Componentes reutilizables (`src/components/ui/`)
@@ -212,14 +250,14 @@ Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
 | Pieza | Función |
 |---|---|
-| `LayoutPrincipal` | Marco con `data-menu` = `expandido`, `contraido`, `oculto` o `movil`. En escritorio, el botón "Ocultar menú" / "Mostrar menú" de la barra superior; en móvil, "Abrir menú" |
-| `MenuLateral` | Menú de módulos. En escritorio, "Contraer menú" / "Expandir menú" en su cabecera; contraído, solo iconos con el nombre como tooltip y `aria-label`; oculto, queda inerte |
+| `LayoutPrincipal` | Marco con `data-menu` = `expandido`, `contraido` o `movil`. En escritorio, el único botón "Contraer menú" / "Expandir menú" de la barra superior; en móvil, "Abrir menú" |
+| `MenuLateral` | Menú de módulos con la marca, los enlaces y el estado de servicios. En escritorio no tiene botones propios; contraído, solo iconos con tooltip. En móvil, "Cerrar menú" en su cabecera |
 | `EstadoServicios` | Estado de `GET /api/v1/salud`. Con `compacto` (menú contraído), el punto de color lleva el texto como tooltip y una copia para lectores de pantalla dentro de la región `role="status"` |
-| `usePreferenciaMenu` | Guarda `{ contraido, oculto }` en `localStorage` (`sira.preferencias.menu`). Un valor ilegible o un almacenamiento no disponible vuelven al estado inicial (expandido y visible) sin error |
+| `usePreferenciaMenu` | Guarda `{ contraido }` en `localStorage` (`sira.preferencias.menu`). Un valor ilegible o un almacenamiento no disponible vuelven al estado inicial (completo) sin error |
 
 ## Pruebas
 
-Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (contraer, ocultar, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red.
+Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red.
 
 Accesibilidad adicional:
 

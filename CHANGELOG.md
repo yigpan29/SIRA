@@ -7,7 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 ### Añadido — Issue 03: Autenticación y seguridad
 
 - **Cuenta administrativa única** sembrada al arrancar el contenedor (`python -m app.sembrar_cuenta`) desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA`:
-  - la contraseña es obligatoria y tiene al menos 12 caracteres;
+  - la contraseña es obligatoria y tiene al menos 8 caracteres (decisión de la dirección; al principio eran 12);
   - si cambia la contraseña, se actualiza el hash y se revocan las sesiones abiertas.
 - **Contraseñas con Argon2id** (`argon2-cffi`, dependencia aprobada por la dirección), con rehash automático si cambian los parámetros.
 - **Sesión con estado en el servidor:**
@@ -21,7 +21,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - **Errores en español** (`api/errores.py`): `422` con errores por campo, `404`/`405` traducidos y `500` genérico sin trazas.
 - **Migración `b1f1d149bb63`:** tablas `sesion` e `intento_inicio_sesion`.
 - **Frontend:**
-  - pantalla "Iniciar sesión" diseñada con la skill `frontend-design`: columna de tinta con la pestaña de papel unida a la hoja, mostrar u ocultar la contraseña y estado de los servicios;
+  - pantalla "Iniciar sesión" diseñada con la skill `frontend-design`, con mostrar u ocultar la contraseña y estado de los servicios (rediseñada después como pantalla independiente; ver "Cambiado");
   - `ProveedorSesion` y `RutaProtegida`: todas las rutas privadas y vuelta a la ruta pedida;
   - "Cerrar sesión" y la cuenta en la barra superior;
   - avisos de sesión expirada y de sesión cerrada.
@@ -29,6 +29,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - **Pruebas:**
   - backend: de 58 a 108 (50 nuevas: reglas, API, cuenta administrativa y seguridad);
   - frontend: de 117 a 211, incluidas las de criterios de aceptación y las de seguridad escritas por el agente de QA.
+
+### Cambiado — Issue 03: pantalla de inicio de sesión independiente (segunda pasada con la skill `frontend-design`)
+
+- **Layout de autenticación propio:** nuevo `LayoutAutenticacion`, a ventana completa y sin menú lateral, barra superior, campana ni navegación. El layout principal solo aparece tras iniciar sesión.
+- **Diseño "portada institucional"**, elegido por la dirección entre tres propuestas formales:
+  - panel de tinta con retícula técnica, el nombre completo del sistema como titular, el estado de los servicios y el año;
+  - panel de papel con el formulario y la nota de acceso restringido.
+  - Sustituye a la versión que imitaba el menú lateral y a la del albarán con troquel.
+- **Campos y botón** de 44 px; campos de solo lectura mientras se envía; aviso de Bloq Mayús en la contraseña.
+- **Responsive:** paneles 11 : 9 en escritorio, a partes iguales en tabletas y banda de tinta sobre el formulario en teléfonos.
+- **Pruebas:** 4 nuevas (layout independiente, cambio de layout al iniciar sesión, solo lectura y Bloq Mayús) y 3 adaptadas. Frontend: 215 pruebas.
+
+### Cambiado — Issue 03: un solo botón para el menú lateral
+
+- **Un único control en escritorio:** "Contraer menú" / "Expandir menú" en la barra superior, a pedido de la dirección. Alterna entre el menú completo (240 px) y solo iconos (64 px); los iconos siempre quedan visibles.
+- **Retirados** el botón de la cabecera del menú y el estado "oculto" (0 px, inerte), con sus estilos.
+- **Se mantiene** el modo de solo iconos: tooltips con el nombre del módulo (Esc los oculta), estado de servicios compacto y marca SIRA en la barra cuando el menú está contraído.
+- **Preferencia guardada:** ahora es `{ contraido }`. Una preferencia anterior con `oculto` se sigue leyendo; solo se usa `contraido`, así que el menú ya no puede quedar escondido.
+- **Móvil:** sin cambios ("Abrir menú" y "Cerrar menú").
+- **Pruebas:** frontend con 215 pruebas (control único en la barra, contraer a iconos, preferencia antigua y móvil).
 
 ### Corregido — Issue 03: hallazgos de la revisión de seguridad y de QA
 

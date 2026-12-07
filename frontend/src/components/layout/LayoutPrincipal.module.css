@@ -15,10 +15,6 @@
   --ancho-columna-menu: var(--ancho-menu-contraido);
 }
 
-.marco[data-menu='oculto'] {
-  --ancho-columna-menu: 0px;
-}
-
 .saltar {
   position: absolute;
   top: var(--e-2);
@@ -107,12 +103,6 @@
   transition:
     margin var(--duracion-menu) ease-out,
     border-radius var(--duracion-menu) ease-out;
-}
-
-/* Sin menú no hay pestaña que unir: la hoja recupera sus cuatro esquinas. */
-.marco[data-menu='oculto'] .hoja {
-  margin-left: var(--e-3);
-  border-radius: var(--radio-hoja);
 }
 
 /* Recibe el foco por programa al cambiar de página (tabIndex=-1): sin anillo sobre toda la hoja. */

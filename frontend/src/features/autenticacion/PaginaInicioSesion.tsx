@@ -1,11 +1,10 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, LockKeyhole } from 'lucide-react'
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import { Navigate, useLocation } from 'react-router'
 import { ErrorApi } from '../../api/cliente'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
 import { BotonIcono } from '../../components/ui/BotonIcono'
-import { EstadoServicios } from '../../components/layout/EstadoServicios'
 import { Campo, EntradaTexto } from '../../components/ui/Campo'
 import { IndicadorCarga } from '../../components/ui/IndicadorCarga'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
@@ -57,7 +56,10 @@ function erroresDeCampo(error: unknown): ErroresFormulario {
   return errores
 }
 
-/** Inicio de sesión (RF-01). Va fuera del layout principal. */
+/**
+ * Inicio de sesión (RF-01). Se muestra en el panel de papel de LayoutAutenticacion (ventana
+ * completa, sin menú ni barra superior); el layout principal solo aparece con la sesión iniciada.
+ */
 export function PaginaInicioSesion() {
   useTituloDocumento('Iniciar sesión')
   const { estado, iniciar } = useSesion()
@@ -71,6 +73,7 @@ export function PaginaInicioSesion() {
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [claveVisible, setClaveVisible] = useState(false)
+  const [mayusculasActivas, setMayusculasActivas] = useState(false)
   const campoIdentificador = useRef<HTMLInputElement>(null)
   const campoContrasena = useRef<HTMLInputElement>(null)
 
@@ -79,15 +82,20 @@ export function PaginaInicioSesion() {
 
   if (estado.fase === 'verificando') {
     return (
-      <main className={estilos.cargando}>
+      <div className={estilos.cargando}>
         <IndicadorCarga texto="Verificando sesión…" />
-      </main>
+      </div>
     )
   }
 
   const enfocarPrimerError = (nuevos: ErroresFormulario) => {
     if (nuevos.identificador) campoIdentificador.current?.focus()
     else if (nuevos.contrasena) campoContrasena.current?.focus()
+  }
+
+  // Aviso de Bloq Mayús en la contraseña: la causa más común de un 401 con la clave correcta.
+  const revisarMayusculas = (evento: KeyboardEvent<HTMLInputElement>) => {
+    setMayusculasActivas(evento.getModifierState('CapsLock'))
   }
 
   const alEnviar = async (evento: FormEvent<HTMLFormElement>) => {
@@ -116,70 +124,63 @@ export function PaginaInicioSesion() {
   const motivo = estado.fase === 'anonima' ? estado.motivo : null
 
   return (
-    <main className={estilos.pagina}>
-      {/* Columna de tinta: la misma del menú lateral, con una sola pestaña unida a la hoja. */}
-      <div className={estilos.columna}>
-        <p className={estilos.marca}>
-          <span className={estilos.nombre}>SIRA</span>
-          <span className={estilos.lema}>Inventario y registro</span>
-        </p>
-        <p className={estilos.resumen}>
-          Registra facturas de compra, controla existencias y sigue el costo de cada producto.
-        </p>
-        <div className={estilos.pestana} aria-hidden="true">
-          <LockKeyhole size={20} strokeWidth={1.75} />
-          <span>Iniciar sesión</span>
-        </div>
-        <div className={estilos.pie}>
-          <EstadoServicios />
-        </div>
+    <div className={estilos.contenido}>
+      <div className={estilos.encabezado}>
+        <h1 id={idTitulo} className={estilos.titulo}>
+          Iniciar sesión
+        </h1>
+        <p className={estilos.descripcion}>Ingresa con la cuenta administrativa de SIRA.</p>
       </div>
 
-      <div className={estilos.hoja}>
-        <div className={estilos.contenido}>
-          <h1 id={idTitulo} className={estilos.titulo}>
-            Iniciar sesión
-          </h1>
-          <p className={estilos.descripcion}>Usa la cuenta administrativa de SIRA.</p>
+      {errorServidor ? (
+        <Alerta tono="error" titulo={errorServidor} />
+      ) : motivo === 'expirada' ? (
+        <Alerta tono="info" titulo="Tu sesión expiró. Inicia sesión de nuevo." />
+      ) : motivo === 'cerrada' ? (
+        <Alerta tono="info" titulo="Cerraste sesión." />
+      ) : null}
 
-          {errorServidor ? (
-            <Alerta tono="error" titulo={errorServidor} />
-          ) : motivo === 'expirada' ? (
-            <Alerta tono="info" titulo="Tu sesión expiró. Inicia sesión de nuevo." />
-          ) : motivo === 'cerrada' ? (
-            <Alerta tono="info" titulo="Cerraste sesión." />
-          ) : null}
-
-        <form className={estilos.formulario} aria-labelledby={idTitulo} noValidate onSubmit={alEnviar}>
-          <Campo etiqueta="Usuario" error={errores.identificador}>
-            <EntradaTexto
-              ref={campoIdentificador}
-              name="identificador"
-              type="text"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              maxLength={MAXIMO_IDENTIFICADOR}
-              value={identificador}
-              onChange={(evento) => {
-                setIdentificador(evento.target.value)
-                if (errores.identificador && evento.target.value.trim() !== '') {
-                  setErrores((previos) => ({ ...previos, identificador: undefined }))
-                }
-              }}
-            />
-          </Campo>
-          <Campo etiqueta="Contraseña" error={errores.contrasena}>
-            <div className={estilos.campoClave}>
+      <form className={estilos.formulario} aria-labelledby={idTitulo} noValidate onSubmit={alEnviar}>
+        <Campo etiqueta="Usuario" error={errores.identificador}>
+          <EntradaTexto
+            ref={campoIdentificador}
+            className={estilos.control}
+            name="identificador"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            readOnly={enviando}
+            maxLength={MAXIMO_IDENTIFICADOR}
+            value={identificador}
+            onChange={(evento) => {
+              setIdentificador(evento.target.value)
+              if (errores.identificador && evento.target.value.trim() !== '') {
+                setErrores((previos) => ({ ...previos, identificador: undefined }))
+              }
+            }}
+          />
+        </Campo>
+        <Campo
+          etiqueta="Contraseña"
+          error={errores.contrasena}
+          ayuda={mayusculasActivas ? 'Bloq Mayús está activado.' : undefined}
+        >
+          <div className={estilos.campoClave} data-mayusculas={mayusculasActivas || undefined}>
             <EntradaTexto
               ref={campoContrasena}
+              className={estilos.control}
               name="contrasena"
               type={claveVisible ? 'text' : 'password'}
               autoComplete="current-password"
               required
+              readOnly={enviando}
               maxLength={MAXIMO_CONTRASENA}
               value={contrasena}
+              onKeyDown={revisarMayusculas}
+              onKeyUp={revisarMayusculas}
+              onBlur={() => setMayusculasActivas(false)}
               onChange={(evento) => {
                 setContrasena(evento.target.value)
                 if (errores.contrasena && evento.target.value !== '') {
@@ -187,6 +188,7 @@ export function PaginaInicioSesion() {
                 }
               }}
             />
+            {mayusculasActivas && <TriangleAlert className={estilos.iconoMayusculas} aria-hidden="true" size={16} />}
             <BotonIcono
               etiqueta={claveVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
               icono={claveVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
@@ -194,14 +196,16 @@ export function PaginaInicioSesion() {
               className={estilos.verClave}
               onClick={() => setClaveVisible((visible) => !visible)}
             />
-            </div>
-          </Campo>
-          <Boton type="submit" variante="primario" cargando={enviando} className={estilos.enviar}>
-            Iniciar sesión
-          </Boton>
-        </form>
-        </div>
-      </div>
-    </main>
+          </div>
+        </Campo>
+        <Boton type="submit" variante="primario" cargando={enviando} className={estilos.enviar}>
+          Iniciar sesión
+        </Boton>
+      </form>
+
+      <p className={estilos.nota}>
+        Acceso restringido. Si no tienes las credenciales, solicítalas a la persona responsable del sistema.
+      </p>
+    </div>
   )
 }
