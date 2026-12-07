@@ -1,0 +1,8 @@
+# Dependencias de ejecución del backend (ver README y specs/architecture.md)
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.9
+alembic==1.20.1

@@ -1,0 +1,88 @@
+# SIRA — servicios: frontend, backend, db, mcp (AGENTS §2).
+# Configuración por variables de entorno en .env (ver .env.example).
+#
+# Redes aisladas: `datos` (db, backend), `ia` (backend, mcp), `web` (frontend, backend).
+# El MCP no puede alcanzar PostgreSQL (PRD §8).
+name: sira
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sira}
+      POSTGRES_USER: ${POSTGRES_USER:-sira}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [datos]
+    ports:
+      # Solo en la interfaz local, para psql y pruebas desde el host.
+      - "127.0.0.1:${POSTGRES_PUERTO_HOST:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      # Partes separadas: la contraseña puede contener cualquier carácter.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-sira}
+      POSTGRES_USER: ${POSTGRES_USER:-sira}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      ARCHIVOS_DIR: /var/lib/sira/archivos
+    volumes:
+      # Volumen privado de documentos originales (RNF-01, RNF-04).
+      - archivos:/var/lib/sira/archivos
+    networks: [datos, ia, web]
+    ports:
+      - "127.0.0.1:${BACKEND_PUERTO_HOST:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/salud', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  mcp:
+    build: ./mcp-server
+    restart: unless-stopped
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    # Sin puertos publicados: solo el backend lo invoca por la red interna.
+    # Sin acceso a la base de datos (PRD §8).
+    networks: [ia]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/salud', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PUERTO_HOST:-8080}:80"
+    networks: [web]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  datos:
+  ia:
+  web:
+
+volumes:
+  pgdata:
+  archivos:
