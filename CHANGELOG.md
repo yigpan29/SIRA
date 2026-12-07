@@ -12,7 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - Componentes reutilizables en `src/components/ui/`: `Boton`, `EnlaceBoton`, `EncabezadoPagina`, `Tabla`, `Paginacion`, `BarraFiltros`, `Campo` (`EntradaTexto`, `Selector`, `AreaTexto`), `Modal`, `DialogoConfirmacion`, avisos (`ProveedorAvisos` / `useAvisos`), `Alerta`, `EstadoVacio`, `IndicadorCarga`, `Insignia` y `Campana`.
 - Campana de alertas preparada para la lista real de la issue 08. Hoy no muestra contador ni alertas inventadas.
 - Catálogo de componentes solo para desarrollo en `/desarrollo/componentes`, excluido de la compilación de producción.
-- Pruebas del frontend con Vitest + Testing Library + jsdom (`npm test`): 114 pruebas de navegación, menú lateral plegable, menú móvil, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios.
+- Pruebas del frontend con Vitest + Testing Library + jsdom (`npm test`): 117 pruebas de navegación, menú lateral plegable, menú móvil, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios.
 - Accesibilidad: enlace de salto, foco al contenido al navegar, menú móvil modal con foco gestionado, foco visible en Alto contraste de Windows, botones que no pierden el foco al bloquearse y avisos que detienen su plazo con el puntero o el foco encima.
 - Dependencias aprobadas por la dirección: `react-router`, `lucide-react`; de desarrollo: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/user-event` y `@testing-library/jest-dom`.
 
@@ -30,6 +30,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - Tablas, botones, campos, filtros, encabezados, alertas, modales, avisos, campana, insignias y paginación rediseñados con controles de 36 px, filas de 44 px, cabeceras de tabla en papel tenue y bordes de 1 px.
 - Componentes nuevos: `BotonIcono`, `Tarjeta`, tooltip (`Tooltip.module.css` + `useTooltipDescartable`) y hook `usePreferenciaMenu`. `EstadoServicios` admite el modo `compacto`. Las páginas de módulo y la 404 presentan su estado vacío dentro de una `Tarjeta`.
 - Sin cambios de funcionalidad, rutas ni datos: los módulos siguen sin datos simulados.
+
+### Cambiado — Issue 02: paleta "tinta azul calco" (más colorido y premium, a pedido de la dirección)
+
+- Menú lateral en azul tinta `#14234A`; la pestaña activa de papel se une a la hoja con más contraste. Dentro del menú, los tokens neutros se redefinen para que botones y estado de servicios se adapten solos.
+- Azul de acción más vivo (`#2952C4`), neutros enfriados hacia el azul, cabeceras de tabla en azul calco tenue y fondo azul tenue en el icono de los estados vacíos.
+- Cinta amarilla de señalización en la marca SIRA y anillo de foco amarillo dentro del menú.
+- `EncabezadoPagina` admite `icono`: las páginas de módulo muestran el sello del módulo (su icono del menú sobre tinta). El estado vacío de los módulos pendientes usa un icono de obra en curso.
+- Todos los pares de texto mantienen contraste AA (tabla en `specs/interfaz.md`). Sin degradados.
 
 ### Añadido — Issue 01: Configuración inicial y base de datos
 

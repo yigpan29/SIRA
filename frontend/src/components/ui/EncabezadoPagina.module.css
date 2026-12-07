@@ -9,6 +9,30 @@
   border-bottom: 1px solid var(--linea);
 }
 
+.identidad {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-width: 0;
+}
+
+/* Sello del módulo: el mismo icono del menú, en la tinta del menú lateral. */
+.icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radio-tarjeta);
+  background: var(--tinta);
+  color: var(--tinta-texto);
+}
+
+.icono svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
 .textos {
   display: grid;
   gap: var(--e-1);
@@ -37,5 +61,10 @@
 @media (max-width: 600px) {
   .titulo {
     font-size: var(--texto-xl);
+  }
+
+  .icono {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 }

@@ -12,10 +12,10 @@
   width: 2.5rem;
   height: 2.5rem;
   margin-bottom: var(--e-1);
-  border: 1px solid var(--linea);
+  border: 1px solid var(--azul-calco-borde);
   border-radius: var(--radio-tarjeta);
-  background: var(--papel-tenue);
-  color: var(--grafito-suave);
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco);
 }
 
 .icono svg {

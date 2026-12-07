@@ -12,8 +12,8 @@
   z-index: 70;
   padding: var(--e-1) var(--e-2);
   border-radius: var(--radio-control);
-  background: var(--grafito);
-  color: var(--papel);
+  background: var(--tooltip-fondo);
+  color: var(--tooltip-texto);
   font-family: var(--fuente-rotulo);
   font-size: var(--texto-s);
   font-weight: 500;

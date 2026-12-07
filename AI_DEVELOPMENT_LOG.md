@@ -251,3 +251,52 @@ Fuera de alcance, sin cambios: rutas, funcionalidades, backend, MCP y `docker-co
 ### Revisión humana
 
 Pendiente: la directora revisa el diseño y el PR. Los commits y el PR los realiza la responsable del proyecto; la IA no hizo commits.
+
+---
+
+## 2026-12-07 — Issue 02: paleta "tinta azul calco" (skill `frontend-design`, tercera pasada)
+
+**Petición de la dirección:** "lo quiero más colorido y más premium".
+
+**Proceso:** Claude Code (Claude Sonnet 5.5), en la sesión principal y sin subagentes, siguió la skill `frontend-design`:
+
+1. **Tres direcciones con bocetos.** Se presentaron a la directora:
+   - tinta azul calco (recomendada);
+   - señalización por módulo, con un color por módulo;
+   - petróleo y latón.
+
+   **Decisión de la dirección: tinta azul calco.**
+2. **Revisión frente a los valores por defecto.** Se descartaron el menú azul marino SaaS con fila activa azul brillante, los degradados, un acento de color distinto por tarjeta y el anillo de foco azul sobre fondo oscuro. Esto revisa una decisión de la primera pasada (menú cemento), a pedido de la dirección. El detalle está en `specs/interfaz.md`, en "Tercera pasada".
+3. **Contraste calculado** (fórmula WCAG) antes de construir, para todos los pares nuevos. El menor es el texto suave del menú en hover, con 6,2:1.
+4. **Construcción y autocrítica con capturas:**
+   - Productos, Entradas y Facturas a 1280 × 800.
+   - Catálogo de componentes: botones, insignias, mensajes, filtros, tabla, paginación, formulario y estado vacío.
+   - Menú contraído con foco de teclado y tooltip.
+   - Panel móvil a 375 × 812.
+
+**Cambios:**
+
+- Tokens:
+  - `--tinta` `#14234A` y sus variantes de texto, hover y línea.
+  - Azul de acción `#2952C4`.
+  - Neutros enfriados (`--cemento` `#E6E9EF`, `--grafito` `#1B2230`).
+  - `--tooltip-fondo` y `--tooltip-texto`.
+  - Sombra flotante teñida de tinta.
+- Menú lateral: fondo de tinta, con los tokens neutros redefinidos dentro del menú (así `BotonIcono` y `EstadoServicios` se adaptan sin estilos propios), cinta amarilla en la marca y anillo de foco amarillo.
+- Componentes y páginas:
+  - Cabecera de `Tabla` en azul calco tenue y el icono de `EstadoVacio` en azul.
+  - Velos de modal y menú móvil teñidos de tinta.
+  - `EncabezadoPagina` con prop `icono`, el sello del módulo, decorativo y con `aria-hidden`.
+  - `PaginaModulo` lo usa y muestra un icono de obra en curso en su estado vacío.
+
+Sin cambios de funcionalidad, rutas ni datos, y sin dependencias nuevas.
+
+**Resultados (salidas reales):**
+
+- `Test Files 15 passed (15)` · `Tests 117 passed (117)`, con 3 pruebas nuevas de `EncabezadoPagina`.
+- `tsc -b` y `npm run lint` sin errores.
+- `npm run build`: JS de 285,61 kB (91,29 kB con gzip) y CSS de 19,74 kB (4,66 kB con gzip).
+- Consola del navegador sin errores en desarrollo.
+- `docker compose up -d --build --wait frontend` reconstruye el contenedor, que queda `healthy`.
+
+**Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.

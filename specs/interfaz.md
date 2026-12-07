@@ -8,27 +8,34 @@ Estado: implementado en la **issue 02**. Diseño elaborado con la skill `fronten
 - **Público:** una persona que registra facturas de proveedores, consulta existencias y decide qué reabastecer. Trabaja sobre todo en escritorio y a veces en una tableta junto a la mercancía.
 - **Tarea principal:** registrar entradas sin errores y ver de inmediato qué falta. La interfaz debe ser una herramienta de trabajo rápida de leer, no un sitio de marketing.
 
-## Dirección visual: "albarán de almacén", versión sobria
+## Dirección visual: "albarán de almacén", versión tinta azul calco
 
 **Revisión del 2026-12-07** (segunda pasada con la skill `frontend-design`, a pedido de la dirección): interfaz más profesional, limpia y densa, propia de un sistema empresarial de inventario, con sidebar plegable. Se mantienen el origen de la identidad (el papel del albarán, el azul calco, el gris del cemento y el rojo de los sellos, con tipografía de rotulación DIN) y su único elemento memorable. Se retiran los rasgos que la hacían tosca o poco aprovechada: títulos de 40 px, sombras desplazadas "de papel", radios de 2 px que parecían sin terminar, controles altos y márgenes amplios.
 
 ### Color
 
-Paleta neutra de cemento frío, una sola tinta de acción y señales reservadas a estados. Ningún degradado.
+**Tercera revisión (2026-12-07), a pedido de la dirección: "más colorido y premium".** Entre tres propuestas, la dirección eligió **tinta azul calco**: el menú lateral pasa a azul tinta profundo, como la tapa de un talonario de albaranes, y la pestaña activa de papel destaca aún más al unirse a la hoja. El azul de acción se aviva, la cinta amarilla de señalización marca la marca SIRA y el anillo de foco dentro del menú, y los neutros se enfrían hacia el azul para armonizar. Sigue sin degradados ni decoración: el color se concentra en el menú, el sello del módulo en el encabezado, las cabeceras de tabla y las acciones.
 
 | Token | Hex | Uso | Contraste |
 |---|---|---|---|
-| `--cemento` | `#E8EAE7` | Fondo de la aplicación y del menú lateral | — |
-| `--papel` | `#FCFCFB` | Hoja de trabajo, tarjetas, modales y controles | — |
-| `--papel-tenue` | `#F3F4F2` | Encabezados de tabla, barra de filtros y pie de tarjeta | — |
-| `--grafito` | `#1D2327` | Texto principal y tooltips | 15,5:1 sobre papel |
-| `--grafito-suave` | `#565F66` | Texto secundario | 6,3:1 sobre papel, 5,4:1 sobre cemento |
-| `--borde-control` | `#7C858B` | Bordes de campos y botones secundarios | 3,7:1 sobre papel (WCAG 1.4.11) |
-| `--linea` / `--linea-suave` | `#D6DAD5` / `#E6E8E4` | Separadores y contornos de tarjeta | Decorativo; la información nunca depende solo de ellos |
-| `--azul-calco` | `#24458F` | Acción primaria, enlaces y módulo activo | 8,8:1 sobre papel |
+| `--tinta` | `#14234A` | Fondo del menú lateral y sello del módulo en el encabezado de página | — |
+| `--tinta-elevada` / `--tinta-linea` | `#1F3263` / `#2C3D6B` | Hover y separadores dentro del menú | Decorativo |
+| `--tinta-texto` | `#E9EEF9` | Texto del menú | 13,2:1 sobre tinta, 10,7:1 en hover |
+| `--tinta-texto-suave` | `#A9B7D9` | Iconos, lema y estado de servicios en el menú | 7,6:1 sobre tinta, 6,2:1 en hover |
+| `--cemento` | `#E6E9EF` | Fondo de la aplicación y barra superior | — |
+| `--papel` | `#FCFCFB` | Hoja de trabajo, pestaña activa, tarjetas, modales y controles | — |
+| `--papel-tenue` | `#F3F5F8` | Barra de filtros, pie de tarjeta y hover de filas | — |
+| `--grafito` | `#1B2230` | Texto principal | 15,5:1 sobre papel |
+| `--grafito-suave` | `#525C6F` | Texto secundario | 6,6:1 sobre papel, 5,5:1 sobre cemento |
+| `--borde-control` | `#7A8496` | Bordes de campos y botones secundarios | 3,7:1 sobre papel (WCAG 1.4.11) |
+| `--linea` / `--linea-suave` | `#D5DAE3` / `#E5E8EE` | Separadores y contornos de tarjeta | Decorativo; la información nunca depende solo de ellos |
+| `--azul-calco` | `#2952C4` | Acción primaria, enlaces, icono del módulo activo | 6,6:1 sobre papel; papel sobre azul, 6,6:1 |
+| `--azul-calco-hundido` / `--azul-calco-tenue` | `#1E40A0` / `#E8EEFB` | Hover de botones y texto activo / cabecera de tabla y fondo del icono de estado vacío | Hundido sobre tenue, 7,9:1 |
 | `--rojo-sello` | `#B0301E` | Errores, acciones destructivas y AGOTADO | 6,2:1 sobre papel |
-| `--ambar` / `--amarillo-senal` | `#7A5600` / `#F2C200` | Texto de advertencia (REABASTECER) / halo del anillo de foco | 6,5:1 / decorativo |
+| `--ambar` / `--amarillo-senal` | `#7A5600` / `#F2C200` | Texto de advertencia (REABASTECER) / cinta de la marca y anillo de foco | 6,5:1 / 9,1:1 sobre tinta |
 | `--verde-conforme` | `#2B6B3C` | Confirmaciones y DISPONIBLE | 6,3:1 sobre papel |
+
+Dentro del menú lateral, los tokens neutros (`--grafito`, `--grafito-suave`, `--cemento-oscuro`, `--linea`) se redefinen con su versión sobre tinta, de modo que `BotonIcono` y `EstadoServicios` se adaptan sin estilos propios. Los puntos de estado usan verde `#5CC98A` y rojo `#FF8A75` (7,4:1 y 6,7:1 sobre tinta). Los tooltips usan `--tooltip-fondo` y `--tooltip-texto`, fijados en `:root` para que no hereden la inversión. El anillo de foco del menú es amarillo con un filo de tinta, visible tanto sobre la tinta como sobre la pestaña de papel.
 
 Ningún estado depende solo del color: siempre lleva texto e icono (PRD §11).
 
@@ -94,6 +101,15 @@ Segunda pasada (rediseño sobrio con sidebar plegable):
 | Sombra desplazada "de papel" (`4px 4px 0`) de la primera pasada | Se leía como un efecto, no como profundidad (la dirección pidió evitar sombras exageradas) | Sombra flotante corta y suave, solo en capas superpuestas |
 | Títulos de 40 px | Desperdiciaban altura útil en una herramienta de trabajo | 28 px, con la jerarquía apoyada en peso y espacio |
 
+Tercera pasada (más colorido y premium, dirección "tinta azul calco" elegida por la dirección):
+
+| Primera idea | Por qué era genérica | Decisión final |
+|---|---|---|
+| Menú azul marino `#0F172A` con iconos blancos y fila activa resaltada en azul brillante | Es el panel SaaS que la primera pasada descartó | El azul sale del papel calco (`#14234A`, más tinta que marino) y la pestaña activa no es un resaltado: es papel que se une a la hoja, el elemento memorable, ahora con más contraste |
+| Degradado azul-violeta en el menú o en la cabecera | Rasgo 4 (degradados como decoración) | Colores planos. La profundidad viene del contraste tinta/papel, no de efectos |
+| Color de acento distinto en cada tarjeta | Color sin información | El color se concentra en el menú, el sello del módulo, las cabeceras de tabla y las acciones. Los estados conservan sus colores semánticos |
+| Anillo de foco azul sobre el menú oscuro | Se pierde sobre la tinta | Cinta amarilla de señalización con un filo de tinta (9,1:1 sobre tinta) |
+
 ## Navegación y rutas
 
 Una sola fuente de verdad, `src/routes/modulos.ts`, alimenta el menú lateral, las rutas y el título del documento.
@@ -121,7 +137,7 @@ Mientras un módulo no esté implementado, su página muestra el encabezado del 
 | Componente | Función | Accesibilidad |
 |---|---|---|
 | `Boton` | Variantes `primario`, `secundario`, `peligro`, `sutil`; estados `cargando` y `noDisponible` | `aria-busy`; mientras carga o no está disponible usa `aria-disabled` e ignora los clics, así el botón no pierde el foco del teclado |
-| `EncabezadoPagina` | Título, descripción y acciones de la página | `h1` único por página |
+| `EncabezadoPagina` | Título, descripción, acciones y, opcionalmente, el sello del módulo (su icono del menú sobre tinta) | `h1` único por página; el sello es decorativo (`aria-hidden`) y no cambia el nombre del título |
 | `Tabla` | Columnas tipadas, estados de carga, vacío y error | `caption`, `scope="col"`, alineación numérica a la derecha |
 | `Paginacion` | Página anterior y siguiente, "Página X de Y" | `nav` con etiqueta; en los límites, `aria-disabled` (el foco no se pierde al llegar a la última página) |
 | `BarraFiltros` | Agrupa filtros, con "Aplicar filtros" y "Limpiar" | `role="search"` |
@@ -149,7 +165,7 @@ Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
 ## Pruebas
 
-Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 114 pruebas en 14 archivos cubren navegación, menú lateral plegable (contraer, ocultar, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red.
+Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (contraer, ocultar, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red.
 
 Accesibilidad adicional:
 

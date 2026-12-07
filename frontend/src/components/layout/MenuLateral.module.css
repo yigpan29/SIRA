@@ -5,7 +5,15 @@
   flex-direction: column;
   height: 100vh;
   min-width: 0;
-  background: var(--cemento);
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  /* Dentro del menú, los tokens neutros pasan a su versión sobre tinta. */
+  --grafito: var(--tinta-texto);
+  --grafito-suave: var(--tinta-texto-suave);
+  --cemento-oscuro: var(--tinta-elevada);
+  --linea: var(--tinta-linea);
+  --verde-conforme: #5cc98a;
+  --rojo-sello: #ff8a75;
 }
 
 /* Oculto (escritorio): la columna mide 0; se esconde al terminar la transición de ancho. */
@@ -32,7 +40,10 @@
   white-space: nowrap;
 }
 
+/* Rótulo de la marca con una franja de cinta de señalización. */
 .nombre {
+  padding-left: var(--e-2);
+  border-left: 3px solid var(--amarillo-senal);
   font-family: var(--fuente-rotulo);
   font-size: var(--texto-xl);
   font-weight: 700;
@@ -107,6 +118,11 @@
 
 .enlace[aria-current='page'] > svg {
   color: var(--azul-calco);
+}
+
+/* Sobre la tinta, el anillo de foco es la cinta amarilla separada por un filo del color del menú. */
+.menu :focus-visible {
+  box-shadow: 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
 }
 
 /* Esquinas cóncavas que funden la pestaña con la hoja. */
@@ -189,7 +205,7 @@
 
 /* La marca de la pestaña activa no debe tapar el anillo de foco: se combinan. */
 .menu[data-movil] .enlace[aria-current='page']:focus-visible {
-  box-shadow: inset 3px 0 0 var(--azul-calco), var(--foco);
+  box-shadow: inset 3px 0 0 var(--azul-calco), 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
 }
 
 .menu[data-movil] .enlace[aria-current='page']::before,

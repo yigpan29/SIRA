@@ -1,3 +1,4 @@
+import { Construction } from 'lucide-react'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EstadoVacio } from '../../components/ui/EstadoVacio'
 import { Tarjeta } from '../../components/ui/Tarjeta'
@@ -14,10 +15,14 @@ export function PaginaModulo({ modulo }: { modulo: Modulo }) {
   const Icono = modulo.icono
   return (
     <>
-      <EncabezadoPagina titulo={modulo.titulo} descripcion={modulo.descripcion} />
+      <EncabezadoPagina
+        titulo={modulo.titulo}
+        descripcion={modulo.descripcion}
+        icono={<Icono strokeWidth={1.75} />}
+      />
       <Tarjeta>
         <EstadoVacio
-          icono={<Icono size={24} strokeWidth={1.75} />}
+          icono={<Construction size={24} strokeWidth={1.75} />}
           titulo="Este módulo todavía no está disponible"
           descripcion={modulo.proposito}
         />

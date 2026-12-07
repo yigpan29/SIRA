@@ -1,4 +1,4 @@
-/* Tabla con contorno propio: cabecera en papel tenue, renglones separados por líneas finas. */
+/* Tabla con contorno propio: cabecera en azul calco tenue, renglones separados por líneas finas. */
 .contenedor {
   max-width: 100%;
   overflow-x: auto;
@@ -29,8 +29,8 @@
   height: 2.5rem;
   padding: 0 var(--e-4);
   border-bottom: 1px solid var(--linea);
-  background: var(--papel-tenue);
-  color: var(--grafito-suave);
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco-hundido);
   font-size: var(--texto-xs);
   font-weight: 600;
   text-align: left;

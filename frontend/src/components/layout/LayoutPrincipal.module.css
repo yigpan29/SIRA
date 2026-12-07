@@ -51,6 +51,8 @@
 }
 
 .marca {
+  padding-left: var(--e-2);
+  border-left: 3px solid var(--amarillo-senal);
   font-family: var(--fuente-rotulo);
   font-size: var(--texto-l);
   font-weight: 700;
@@ -93,7 +95,7 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(29, 35, 39, 0.4);
+  background: rgba(20, 35, 74, 0.5);
 }
 
 @media (max-width: 959.98px) {

@@ -1,20 +1,29 @@
-/* Tokens de diseño de SIRA — "albarán de almacén", versión sobria (specs/interfaz.md). */
+/* Tokens de diseño de SIRA — "albarán de almacén", versión tinta azul calco (specs/interfaz.md). */
 :root {
-  /* Color base: cemento frío, papel, grafito y una sola tinta de acción */
-  --cemento: #e8eae7;
-  --cemento-oscuro: #dcdfdb;
-  --papel: #fcfcfb;
-  --papel-tenue: #f3f4f2;
-  --grafito: #1d2327;
-  --grafito-suave: #565f66;
-  --borde-control: #7c858b;
-  --linea: #d6dad5;
-  --linea-fuerte: #bcc2bb;
-  --linea-suave: #e6e8e4;
+  /* Tinta azul calco: el menú lateral, como la tapa de un talonario de albaranes */
+  --tinta: #14234a;
+  --tinta-elevada: #1f3263;
+  --tinta-linea: #2c3d6b;
+  --tinta-texto: #e9eef9;
+  --tinta-texto-suave: #a9b7d9;
 
-  --azul-calco: #24458f;
-  --azul-calco-hundido: #1b3570;
-  --azul-calco-tenue: #e7ecf6;
+  /* Color base: cemento frío, papel, grafito */
+  --cemento: #e6e9ef;
+  --cemento-oscuro: #d8dde7;
+  --papel: #fcfcfb;
+  --papel-tenue: #f3f5f8;
+  --grafito: #1b2230;
+  --grafito-suave: #525c6f;
+  --borde-control: #7a8496;
+  --linea: #d5dae3;
+  --linea-fuerte: #b9c1cf;
+  --linea-suave: #e5e8ee;
+
+  /* Tinta de acción: enlaces, botones principales y lo seleccionado */
+  --azul-calco: #2952c4;
+  --azul-calco-hundido: #1e40a0;
+  --azul-calco-tenue: #e8eefb;
+  --azul-calco-borde: #c3d1f3;
 
   /* Señales: solo para estados (siempre con texto e icono) */
   --rojo-sello: #b0301e;
@@ -26,6 +35,10 @@
   --amarillo-tenue: #fbf1d2;
   --verde-conforme: #2b6b3c;
   --verde-tenue: #e3efe6;
+
+  /* Tooltip: se fija aquí para que no herede los colores invertidos del menú lateral */
+  --tooltip-fondo: #1b2230;
+  --tooltip-texto: #fcfcfb;
 
   /* Tipografía: DIN para rótulos y cifras, Segoe UI para texto corrido */
   --fuente-rotulo: Bahnschrift, 'DIN Alternate', 'DIN 2014', system-ui, sans-serif;
@@ -56,7 +69,7 @@
   --foco: 0 0 0 2px var(--papel), 0 0 0 4px var(--grafito), 0 0 0 7px var(--amarillo-senal);
 
   /* Solo para capas que flotan (modal, paneles, avisos, tooltips, menú móvil): corta y suave. */
-  --sombra-flotante: 0 1px 2px rgba(29, 35, 39, 0.08), 0 6px 16px -4px rgba(29, 35, 39, 0.18);
+  --sombra-flotante: 0 1px 2px rgba(20, 35, 74, 0.08), 0 8px 20px -6px rgba(20, 35, 74, 0.24);
 
   /* Menú lateral */
   --ancho-menu: 15rem; /* 240 */
