@@ -1,0 +1,112 @@
+# =============================================================
+# SIRA — .gitignore
+# Ver AGENTS.md §7 (secretos) y §9 (sin .env, dependencias ni binarios)
+# =============================================================
+
+# ---------- Secretos y variables de entorno ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+credentials*.json
+
+# ---------- Archivos de factura subidos (datos reales) ----------
+# Se almacenan fuera de rutas públicas y nunca se versionan (RNF-04).
+# Las facturas de prueba ficticias SÍ se versionan (p. ej. tests/fixtures/).
+uploads/
+storage/
+media/
+backend/uploads/
+backend/storage/
+mcp-server/uploads/
+
+# ---------- Python / FastAPI ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+build/
+dist/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+
+# ---------- Node / React / TypeScript ----------
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/*
+!.yarn/releases
+frontend/dist/
+frontend/build/
+.vite/
+*.tsbuildinfo
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- Pruebas E2E ----------
+playwright-report/
+test-results/
+cypress/videos/
+cypress/screenshots/
+
+# ---------- Base de datos y Docker ----------
+pgdata/
+postgres-data/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+backups/
+docker-compose.override.yml
+
+# ---------- Logs ----------
+logs/
+*.log
+
+# ---------- Claude Code / agentes (herramientas locales) ----------
+# Skills de terceros instaladas localmente; no forman parte del proyecto.
+# (Las skills propias del proyecto van en skills/, que sí se versiona.)
+.agents/
+.claude/
+skills-lock.json
+CLAUDE.local.md
+
+# ---------- Editores e IDE ----------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ---------- Sistema operativo ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
