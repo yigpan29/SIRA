@@ -1,0 +1,46 @@
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, IdPk, MarcasTiempo
+from app.models.enums import EstadoEntrada, OrigenEntrada, columna_enum
+
+if TYPE_CHECKING:
+    from app.models.entrada_detalle import EntradaDetalle
+    from app.models.factura import Factura
+    from app.models.proveedor import Proveedor
+
+
+class Entrada(MarcasTiempo, Base):
+    """Entrada de inventario por IA o manual. Ningún estado anterior a CONFIRMADA
+    modifica existencias o costos (PRD §7.4)."""
+
+    __tablename__ = "entrada"
+
+    id: Mapped[IdPk]
+    origen: Mapped[OrigenEntrada] = mapped_column(
+        columna_enum(OrigenEntrada, "origen_entrada"), nullable=False
+    )
+    estado: Mapped[EstadoEntrada] = mapped_column(
+        columna_enum(EstadoEntrada, "estado_entrada"),
+        nullable=False,
+        server_default=EstadoEntrada.BORRADOR.value,
+        index=True,
+    )
+    fecha: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    proveedor_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("proveedor.id"), index=True
+    )
+    # Motivo u origen de una entrada manual sin factura (RF-31, RN-10).
+    motivo: Mapped[str | None] = mapped_column(Text)
+    fecha_confirmacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    proveedor: Mapped["Proveedor | None"] = relationship()
+    factura: Mapped["Factura | None"] = relationship(back_populates="entrada", uselist=False)
+    detalles: Mapped[list["EntradaDetalle"]] = relationship(
+        back_populates="entrada", order_by="EntradaDetalle.orden"
+    )

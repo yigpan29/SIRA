@@ -1,0 +1,19 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Cada entrada indica la issue de origen.
+
+## [Sin publicar]
+
+### Añadido — Issue 01: Configuración inicial y base de datos
+
+- Docker Compose con los servicios `frontend`, `backend`, `db` y `mcp`, healthchecks, puertos publicados solo en `127.0.0.1` y volúmenes persistentes `pgdata` y `archivos`.
+- `.env.example` con las variables necesarias y sin valores reales.
+- Backend FastAPI (Python 3.12) con configuración por variables de entorno, SQLAlchemy 2.1, psycopg 3 y Alembic. Las migraciones se aplican al arrancar el contenedor.
+- Modelo de datos completo del PRD §9 (13 tablas) en la migración `c22c215cf9d6`, con claves foráneas, unicidades, índices y restricciones `CHECK` en PostgreSQL. Incluye un índice único parcial para facturas registradas y un libro mayor de inventario con saldo y signo verificados por el motor.
+- Precisión decimal aprobada por la dirección: cantidades y costos unitarios `NUMERIC(14,4)`, importes `NUMERIC(14,2)` y factores de conversión `NUMERIC(14,6)`.
+- Endpoint `GET /api/v1/salud`, que informa el estado de PostgreSQL, la revisión de migración y el volumen de archivos.
+- Frontend React + TypeScript (Vite, `strict`) servido por nginx, con proxy `/api`. La pantalla temporal "Estado de los servicios" usa datos reales del endpoint de salud.
+- Estructura del servidor MCP (SDK `mcp` 2.3, HTTP streamable, `sira-mcp`) con protección de cabecera `Host`, todavía sin herramientas registradas.
+- Redes internas aisladas (`datos`, `ia`, `web`): el MCP y el frontend no alcanzan PostgreSQL.
+- Pruebas: 49 del backend contra PostgreSQL real (configuración, migraciones, sincronía modelo-migración, restricciones y salud) y 3 del servidor MCP.
+- Documentación: `README.md`, `specs/architecture.md`, `specs/data-model.md`, `specs/api.md`, `specs/acceptance-criteria.md` y `skills/crear-migracion.md`.
