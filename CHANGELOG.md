@@ -12,7 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - Componentes reutilizables en `src/components/ui/`: `Boton`, `EnlaceBoton`, `EncabezadoPagina`, `Tabla`, `Paginacion`, `BarraFiltros`, `Campo` (`EntradaTexto`, `Selector`, `AreaTexto`), `Modal`, `DialogoConfirmacion`, avisos (`ProveedorAvisos` / `useAvisos`), `Alerta`, `EstadoVacio`, `IndicadorCarga`, `Insignia` y `Campana`.
 - Campana de alertas preparada para la lista real de la issue 08. Hoy no muestra contador ni alertas inventadas.
 - Catálogo de componentes solo para desarrollo en `/desarrollo/componentes`, excluido de la compilación de producción.
-- Pruebas del frontend con Vitest + Testing Library + jsdom (`npm test`): 91 pruebas de navegación, menú móvil, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios.
+- Pruebas del frontend con Vitest + Testing Library + jsdom (`npm test`): 114 pruebas de navegación, menú lateral plegable, menú móvil, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios.
 - Accesibilidad: enlace de salto, foco al contenido al navegar, menú móvil modal con foco gestionado, foco visible en Alto contraste de Windows, botones que no pierden el foco al bloquearse y avisos que detienen su plazo con el puntero o el foco encima.
 - Dependencias aprobadas por la dirección: `react-router`, `lucide-react`; de desarrollo: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/user-event` y `@testing-library/jest-dom`.
 
@@ -20,6 +20,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 - La pantalla temporal "Estado de los servicios" de la issue 01 se reemplaza por el layout. El estado de los servicios pasa al pie del menú lateral.
 - `src/index.css` se reemplaza por `src/styles/tokens.css` y `src/styles/base.css`.
+
+### Cambiado — Issue 02: rediseño sobrio y menú lateral plegable (segunda pasada con la skill `frontend-design`)
+
+- Menú lateral plegable en escritorio, con tres estados: expandido (240 px), contraído (64 px, solo iconos con el nombre del módulo como tooltip) y oculto (la hoja de trabajo usa todo el ancho). Controles accesibles: "Contraer menú" / "Expandir menú" en la cabecera del menú y "Ocultar menú" / "Mostrar menú" en la barra superior, con `aria-expanded` y `aria-controls`. El contenido se ajusta con una transición de rejilla de 200 ms, que se anula con `prefers-reduced-motion`.
+- La preferencia del menú se conserva al recargar (`localStorage`, clave `sira.preferencias.menu`). En móvil el menú sigue siendo un panel superpuesto y la preferencia de escritorio se mantiene guardada.
+- Tooltips accesibles: aparecen al pasar el puntero y al enfocar con el teclado, se pueden recorrer con el puntero y se ocultan con Esc (WCAG 1.4.13).
+- Paleta más sobria (mismos materiales del almacén, menos saturados) con contraste AA verificado, escala tipográfica 12–28 px, radios jerarquizados (4 px en controles, 6 px en tarjetas y tablas, 8 px en la hoja) y sombra solo en lo que flota (modal, campana, avisos, tooltips). Se elimina la sombra dura.
+- Tablas, botones, campos, filtros, encabezados, alertas, modales, avisos, campana, insignias y paginación rediseñados con controles de 36 px, filas de 44 px, cabeceras de tabla en papel tenue y bordes de 1 px.
+- Componentes nuevos: `BotonIcono`, `Tarjeta`, tooltip (`Tooltip.module.css` + `useTooltipDescartable`) y hook `usePreferenciaMenu`. `EstadoServicios` admite el modo `compacto`. Las páginas de módulo y la 404 presentan su estado vacío dentro de una `Tarjeta`.
+- Sin cambios de funcionalidad, rutas ni datos: los módulos siguen sin datos simulados.
 
 ### Añadido — Issue 01: Configuración inicial y base de datos
 

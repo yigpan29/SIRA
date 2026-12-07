@@ -4,6 +4,7 @@ import { ErrorApi } from '../../api/cliente'
 import { consultarSalud } from '../../api/salud'
 import type { EstadoSalud } from '../../types/salud'
 import estilos from './EstadoServicios.module.css'
+import tooltip from '../ui/Tooltip.module.css'
 
 type Estado =
   | { fase: 'cargando' }
@@ -21,8 +22,13 @@ function describir(estado: Estado): { texto: string; correcto: boolean | null } 
   return { texto: 'Servicios conectados', correcto: true }
 }
 
+interface PropsEstadoServicios {
+  /** Menú contraído: solo el indicador; el texto queda para lectores de pantalla y como tooltip. */
+  compacto?: boolean
+}
+
 /** Estado real de la conexión con el backend (GET /api/v1/salud, issue 01). */
-export function EstadoServicios() {
+export function EstadoServicios({ compacto = false }: PropsEstadoServicios) {
   const [estado, setEstado] = useState<Estado>({ fase: 'cargando' })
 
   const consultar = useCallback((senal?: AbortSignal) => {
@@ -46,9 +52,21 @@ export function EstadoServicios() {
   const clase = correcto === null ? estilos.pendiente : correcto ? estilos.correcto : estilos.fallo
 
   return (
-    <div className={estilos.estado} role="status">
-      <span className={`${estilos.punto} ${clase}`} aria-hidden="true" />
-      <span className={estilos.texto}>{texto}</span>
+    <div className={estilos.estado} role="status" data-compacto={compacto || undefined}>
+      {compacto ? (
+        <>
+          <span className={`${estilos.indicador} ${tooltip.anfitrion}`} aria-hidden="true">
+            <span className={`${estilos.punto} ${clase}`} />
+            <span className={`${tooltip.tooltip} ${tooltip.derecha}`}>{texto}</span>
+          </span>
+          <span className="solo-lectores">{texto}</span>
+        </>
+      ) : (
+        <>
+          <span className={`${estilos.punto} ${clase}`} aria-hidden="true" />
+          <span className={estilos.texto}>{texto}</span>
+        </>
+      )}
       <button
         type="button"
         className={estilos.verificar}

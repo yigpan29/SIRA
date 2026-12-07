@@ -2,12 +2,31 @@
   display: flex;
   align-items: center;
   gap: var(--e-2);
+  min-height: 2rem;
   font-size: var(--texto-xs);
   color: var(--grafito-suave);
 }
 
+/* Compacto (menú contraído): indicador y botón apilados. */
+.estado[data-compacto] {
+  flex-direction: column;
+  gap: var(--e-1);
+}
+
 .texto {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Área de puntero del indicador compacto, anfitriona del tooltip con el texto del estado. */
+.indicador {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.25rem;
 }
 
 .punto {
@@ -34,6 +53,7 @@
 .verificar {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 1.75rem;
   height: 1.75rem;
   border: 0;
@@ -41,6 +61,7 @@
   background: transparent;
   color: var(--grafito-suave);
   cursor: pointer;
+  transition: background-color var(--duracion-corta);
 }
 
 .verificar:hover:not([aria-disabled='true']) {

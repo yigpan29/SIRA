@@ -1,5 +1,6 @@
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EstadoVacio } from '../../components/ui/EstadoVacio'
+import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
 import type { Modulo } from '../../routes/modulos'
 
@@ -14,11 +15,13 @@ export function PaginaModulo({ modulo }: { modulo: Modulo }) {
   return (
     <>
       <EncabezadoPagina titulo={modulo.titulo} descripcion={modulo.descripcion} />
-      <EstadoVacio
-        icono={<Icono size={24} strokeWidth={1.75} />}
-        titulo="Este módulo todavía no está disponible"
-        descripcion={modulo.proposito}
-      />
+      <Tarjeta>
+        <EstadoVacio
+          icono={<Icono size={24} strokeWidth={1.75} />}
+          titulo="Este módulo todavía no está disponible"
+          descripcion={modulo.proposito}
+        />
+      </Tarjeta>
     </>
   )
 }

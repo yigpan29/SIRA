@@ -2,13 +2,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--e-3);
-  margin-top: var(--e-4);
+  margin-top: var(--e-3);
 }
 
 .texto {
   font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
+  font-size: var(--texto-xs);
   font-variant-numeric: tabular-nums;
   color: var(--grafito-suave);
 }

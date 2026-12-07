@@ -1,56 +1,71 @@
-/* Tabla abierta sobre la hoja: sin tarjeta ni sombra, solo líneas de renglón. */
+/* Tabla con contorno propio: cabecera en papel tenue, renglones separados por líneas finas. */
 .contenedor {
-  overflow-x: auto;
   max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel);
 }
 
 .tabla {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--texto-m);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-stretch: 87.5%;
 }
 
 .titulo {
   caption-side: top;
-  padding-bottom: var(--e-3);
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-l);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+  font-size: var(--texto-m);
+  font-stretch: 100%;
   font-weight: 600;
   text-align: left;
 }
 
 .tabla th {
-  padding: var(--e-2) var(--e-3);
-  border-bottom: 2px solid var(--grafito);
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
-  font-stretch: 87.5%;
+  height: 2.5rem;
+  padding: 0 var(--e-4);
+  border-bottom: 1px solid var(--linea);
+  background: var(--papel-tenue);
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
-  vertical-align: bottom;
 }
 
 .tabla td {
-  padding: var(--e-3);
-  font-family: var(--fuente-rotulo);
-  font-stretch: 87.5%;
+  height: 2.75rem;
+  padding: var(--e-2) var(--e-4);
   border-bottom: 1px solid var(--linea-suave);
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+.tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tabla tbody tr:not(.filaEstado) {
+  transition: background-color var(--duracion-corta);
 }
 
 .tabla tbody tr:not(.filaEstado):hover {
-  background: color-mix(in srgb, var(--cemento) 45%, transparent);
+  background: var(--papel-tenue);
 }
 
 .tabla .fin {
   text-align: right;
-  font-family: var(--fuente-rotulo);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .tabla .filaEstado td {
-  padding: var(--e-4) var(--e-3);
-  border-bottom: none;
+  height: auto;
+  padding: var(--e-4);
+  font-family: var(--fuente-texto);
+  font-stretch: 100%;
+  font-size: var(--texto-m);
 }

@@ -23,11 +23,11 @@
   align-items: start;
   gap: var(--e-3);
   padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
-  border: 1px solid var(--grafito);
-  border-left-width: 6px;
-  border-radius: var(--radio-control);
+  border: 1px solid var(--linea);
+  border-left-width: 3px;
+  border-radius: var(--radio-tarjeta);
   background: var(--papel);
-  box-shadow: var(--sombra-dura);
+  box-shadow: var(--sombra-flotante);
   pointer-events: auto;
   animation: entrar var(--duracion) ease-out;
 }
@@ -83,13 +83,14 @@
 }
 
 .cerrar:hover {
-  background: var(--cemento);
+  background: var(--papel-tenue);
+  color: var(--grafito);
 }
 
 @keyframes entrar {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateY(0.375rem);
   }
 }
 

@@ -5,19 +5,22 @@
  * (ver RutasApp). Los datos de esta página son de demostración y nunca llegan a la app.
  */
 import { useState } from 'react'
-import { CircleAlert, CircleCheck, Plus, TriangleAlert } from 'lucide-react'
+import { CircleAlert, CircleCheck, PackageOpen, Plus, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Alerta } from '../../components/ui/Alerta'
 import { BarraFiltros } from '../../components/ui/BarraFiltros'
 import { Boton } from '../../components/ui/Boton'
+import { BotonIcono } from '../../components/ui/BotonIcono'
 import { Campana } from '../../components/ui/Campana'
 import { AreaTexto, Campo, EntradaTexto, Selector } from '../../components/ui/Campo'
 import { DialogoConfirmacion } from '../../components/ui/DialogoConfirmacion'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { EstadoVacio } from '../../components/ui/EstadoVacio'
 import { IndicadorCarga } from '../../components/ui/IndicadorCarga'
 import { Insignia } from '../../components/ui/Insignia'
 import { Modal } from '../../components/ui/Modal'
 import { Paginacion } from '../../components/ui/Paginacion'
 import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
+import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useAvisos } from '../../components/ui/contextoAvisos'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
 import type { AlertaExistencias } from '../../types/alertas'
@@ -83,50 +86,95 @@ export default function CatalogoComponentes() {
       <EncabezadoPagina
         titulo="Catálogo de componentes"
         descripcion="Solo en desarrollo. Datos de demostración para revisar los componentes."
-        acciones={<Boton variante="primario" icono={<Plus aria-hidden="true" size={18} />}>Acción primaria</Boton>}
+        acciones={<Boton variante="primario" icono={<Plus aria-hidden="true" />}>Acción primaria</Boton>}
       />
 
-      <section className={estilos.seccion} aria-labelledby="cat-botones">
-        <h2 id="cat-botones">Botones e insignias</h2>
-        <div className={estilos.fila}>
-          <Boton variante="primario">Guardar cambios</Boton>
-          <Boton variante="secundario">Cancelar</Boton>
-          <Boton variante="peligro">Desactivar producto</Boton>
-          <Boton variante="sutil">Ver detalle</Boton>
-          <Boton variante="primario" cargando>Guardando</Boton>
-          <Boton disabled>No disponible</Boton>
-        </div>
-        <div className={estilos.fila}>
-          <Insignia>Inactivo</Insignia>
-          <Insignia tono="info">Borrador</Insignia>
-          <Insignia tono="exito" icono={<CircleCheck />}>Disponible</Insignia>
-          <Insignia tono="advertencia" icono={<TriangleAlert />}>Reabastecer</Insignia>
-          <Insignia tono="critico" icono={<CircleAlert />}>Agotado</Insignia>
-          <IndicadorCarga texto="Cargando productos…" />
-          <Campana alertas={ALERTAS_DEMO} />
-        </div>
-      </section>
+      <div className={estilos.rejilla}>
+        <Tarjeta titulo="Botones e insignias" descripcion="Variantes de acción y estados con icono y texto.">
+          <div className={estilos.pila}>
+            <div className={estilos.fila}>
+              <Boton variante="primario">Guardar cambios</Boton>
+              <Boton variante="secundario">Cancelar</Boton>
+              <Boton variante="peligro">Desactivar producto</Boton>
+              <Boton variante="sutil">Ver detalle</Boton>
+            </div>
+            <div className={estilos.fila}>
+              <Boton variante="primario" cargando>
+                Guardando
+              </Boton>
+              <Boton disabled>No disponible</Boton>
+              <BotonIcono etiqueta="Actualizar listado" icono={<RefreshCw aria-hidden="true" />} />
+              <Campana alertas={ALERTAS_DEMO} />
+            </div>
+            <div className={estilos.fila}>
+              <Insignia>Inactivo</Insignia>
+              <Insignia tono="info">Borrador</Insignia>
+              <Insignia tono="exito" icono={<CircleCheck />}>
+                Disponible
+              </Insignia>
+              <Insignia tono="advertencia" icono={<TriangleAlert />}>
+                Reabastecer
+              </Insignia>
+              <Insignia tono="critico" icono={<CircleAlert />}>
+                Agotado
+              </Insignia>
+              <IndicadorCarga texto="Cargando productos…" />
+            </div>
+          </div>
+        </Tarjeta>
 
-      <section className={estilos.seccion} aria-labelledby="cat-mensajes">
-        <h2 id="cat-mensajes">Mensajes</h2>
-        <Alerta tono="error" titulo="No se pudo guardar el producto" accion={<Boton>Reintentar</Boton>}>
-          El código interno ya está en uso por otro producto.
-        </Alerta>
-        <Alerta tono="advertencia" titulo="La factura está en otra moneda">Revisa el tipo de cambio antes de confirmar.</Alerta>
-        <Alerta tono="info" titulo="Los datos extraídos requieren revisión" />
-        <Alerta tono="exito" titulo="Entrada confirmada" />
-        <div className={estilos.fila}>
-          <Boton onClick={() => avisar({ tono: 'exito', mensaje: 'Producto guardado' })}>Aviso de éxito</Boton>
-          <Boton onClick={() => avisar({ tono: 'error', mensaje: 'No se pudo guardar el producto', detalle: 'Revisa tu conexión y vuelve a intentarlo.' })}>
-            Aviso de error
-          </Boton>
-          <Boton onClick={() => setModal(true)}>Abrir modal</Boton>
-          <Boton variante="peligro" onClick={() => setConfirmar(true)}>Confirmación</Boton>
-        </div>
-      </section>
+        <Tarjeta
+          titulo="Mensajes"
+          descripcion="Mensajes en línea, avisos temporales y diálogos."
+          pie={
+            <>
+              <span>Los avisos de error permanecen hasta cerrarlos.</span>
+              <div className={estilos.fila}>
+                <Boton onClick={() => avisar({ tono: 'exito', mensaje: 'Producto guardado' })}>Aviso de éxito</Boton>
+                <Boton
+                  onClick={() =>
+                    avisar({ tono: 'error', mensaje: 'No se pudo guardar el producto', detalle: 'Revisa tu conexión y vuelve a intentarlo.' })
+                  }
+                >
+                  Aviso de error
+                </Boton>
+                <Boton onClick={() => setModal(true)}>Abrir modal</Boton>
+                <Boton variante="peligro" onClick={() => setConfirmar(true)}>
+                  Confirmación
+                </Boton>
+              </div>
+            </>
+          }
+        >
+          <div className={estilos.pila}>
+            <Alerta tono="error" titulo="No se pudo guardar el producto" accion={<Boton>Reintentar</Boton>}>
+              El código interno ya está en uso por otro producto.
+            </Alerta>
+            <Alerta tono="advertencia" titulo="La factura está en otra moneda">
+              Revisa el tipo de cambio antes de confirmar.
+            </Alerta>
+            <Alerta tono="info" titulo="Los datos extraídos requieren revisión" />
+            <Alerta tono="exito" titulo="Entrada confirmada" />
+          </div>
+        </Tarjeta>
+      </div>
 
       <section className={estilos.seccion} aria-labelledby="cat-tabla">
-        <h2 id="cat-tabla">Filtros, tabla y paginación</h2>
+        <div className={estilos.cabeceraSeccion}>
+          <h2 id="cat-tabla">Filtros, tabla y paginación</h2>
+          <div className={estilos.fila} role="group" aria-label="Estado de la tabla de demostración">
+            {ESTADOS_TABLA.map(({ estado, etiqueta }) => (
+              <Boton
+                key={estado}
+                variante={estadoTabla === estado ? 'primario' : 'secundario'}
+                aria-pressed={estadoTabla === estado}
+                onClick={() => setEstadoTabla(estado)}
+              >
+                {etiqueta}
+              </Boton>
+            ))}
+          </div>
+        </div>
         <BarraFiltros alAplicar={() => avisar({ tono: 'info', mensaje: 'Filtros aplicados' })} alLimpiar={() => undefined}>
           <Campo etiqueta="Buscar" opcional>
             <EntradaTexto type="search" placeholder="Nombre o código" />
@@ -141,18 +189,6 @@ export default function CatalogoComponentes() {
             />
           </Campo>
         </BarraFiltros>
-        <div className={estilos.fila} role="group" aria-label="Estado de la tabla de demostración">
-          {ESTADOS_TABLA.map(({ estado, etiqueta }) => (
-            <Boton
-              key={estado}
-              variante={estadoTabla === estado ? 'primario' : 'secundario'}
-              aria-pressed={estadoTabla === estado}
-              onClick={() => setEstadoTabla(estado)}
-            >
-              {etiqueta}
-            </Boton>
-          ))}
-        </div>
         <Tabla
           titulo="Productos de demostración"
           columnas={COLUMNAS}
@@ -166,20 +202,39 @@ export default function CatalogoComponentes() {
         <Paginacion pagina={pagina} totalPaginas={4} alCambiar={setPagina} />
       </section>
 
-      <section className={estilos.seccion} aria-labelledby="cat-formulario">
-        <h2 id="cat-formulario">Formulario</h2>
-        <div className={estilos.formulario}>
-          <Campo etiqueta="Código interno" ayuda="Debe ser único en el catálogo.">
-            <EntradaTexto defaultValue="DEMO-01" />
-          </Campo>
-          <Campo etiqueta="Nombre" error="El nombre es obligatorio.">
-            <EntradaTexto />
-          </Campo>
-          <Campo etiqueta="Descripción" opcional>
-            <AreaTexto rows={3} />
-          </Campo>
-        </div>
-      </section>
+      <div className={estilos.rejilla}>
+        <Tarjeta
+          titulo="Formulario"
+          descripcion="Etiqueta, ayuda, error y marca de opcional."
+          pie={
+            <>
+              <span>Los campos sin marca son obligatorios.</span>
+              <Boton variante="primario">Guardar producto</Boton>
+            </>
+          }
+        >
+          <div className={estilos.formulario}>
+            <Campo etiqueta="Código interno" ayuda="Debe ser único en el catálogo.">
+              <EntradaTexto defaultValue="DEMO-01" />
+            </Campo>
+            <Campo etiqueta="Nombre" error="El nombre es obligatorio.">
+              <EntradaTexto />
+            </Campo>
+            <Campo etiqueta="Descripción" opcional>
+              <AreaTexto rows={3} />
+            </Campo>
+          </div>
+        </Tarjeta>
+
+        <Tarjeta titulo="Estado vacío" descripcion="Explica la ausencia de contenido y ofrece el siguiente paso.">
+          <EstadoVacio
+            icono={<PackageOpen />}
+            titulo="Todavía no hay productos"
+            descripcion="Registra el primer producto para empezar a controlar sus existencias."
+            accion={<Boton variante="primario">Registrar producto</Boton>}
+          />
+        </Tarjeta>
+      </div>
 
       <Modal
         abierto={modal}

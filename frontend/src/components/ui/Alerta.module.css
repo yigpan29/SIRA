@@ -4,13 +4,19 @@
   align-items: start;
   gap: var(--e-3);
   padding: var(--e-3) var(--e-4);
-  border-left: 4px solid;
-  border-radius: 0 var(--radio-control) var(--radio-control) 0;
+  border: 1px solid;
+  border-left-width: 3px;
+  border-radius: var(--radio-tarjeta);
 }
 
 .icono {
   display: flex;
-  padding-top: 1px;
+  padding-top: 2px;
+}
+
+.icono svg {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .titulo {
@@ -28,7 +34,8 @@
 
 .error {
   background: var(--rojo-tenue);
-  border-color: var(--rojo-sello);
+  border-color: #e2b2a9;
+  border-left-color: var(--rojo-sello);
 }
 
 .error .icono {
@@ -37,12 +44,18 @@
 
 .advertencia {
   background: var(--amarillo-tenue);
-  border-color: var(--amarillo-senal);
+  border-color: #ead59a;
+  border-left-color: var(--ambar-borde);
+}
+
+.advertencia .icono {
+  color: var(--ambar);
 }
 
 .info {
   background: var(--azul-calco-tenue);
-  border-color: var(--azul-calco);
+  border-color: #c5d0e8;
+  border-left-color: var(--azul-calco);
 }
 
 .info .icono {
@@ -51,7 +64,8 @@
 
 .exito {
   background: var(--verde-tenue);
-  border-color: var(--verde-conforme);
+  border-color: #bfd8c6;
+  border-left-color: var(--verde-conforme);
 }
 
 .exito .icono {

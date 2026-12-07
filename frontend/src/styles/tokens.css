@@ -1,34 +1,42 @@
-/* Tokens de diseño de SIRA — dirección "albarán de almacén" (specs/interfaz.md). */
+/* Tokens de diseño de SIRA — "albarán de almacén", versión sobria (specs/interfaz.md). */
 :root {
-  /* Color base */
-  --cemento: #e3e6e2;
-  --cemento-oscuro: #d4d8d3;
-  --papel: #fbfbf8;
-  --grafito: #22272b;
-  --grafito-suave: #5b646b;
-  --linea: #c9cec8;
-  --linea-suave: #e4e7e3;
-  --azul-calco: #2b4c9b;
-  --azul-calco-hundido: #1f3a7a;
-  --azul-calco-tenue: #e6ebf6;
-  --amarillo-senal: #f5c400;
-  --amarillo-tenue: #fdf5cc;
-  --rojo-sello: #b83220;
-  --rojo-sello-hundido: #952615;
-  --rojo-tenue: #f8e4e0;
-  --verde-conforme: #2e7240;
-  --verde-tenue: #e2efe5;
+  /* Color base: cemento frío, papel, grafito y una sola tinta de acción */
+  --cemento: #e8eae7;
+  --cemento-oscuro: #dcdfdb;
+  --papel: #fcfcfb;
+  --papel-tenue: #f3f4f2;
+  --grafito: #1d2327;
+  --grafito-suave: #565f66;
+  --borde-control: #7c858b;
+  --linea: #d6dad5;
+  --linea-fuerte: #bcc2bb;
+  --linea-suave: #e6e8e4;
 
-  /* Tipografía */
+  --azul-calco: #24458f;
+  --azul-calco-hundido: #1b3570;
+  --azul-calco-tenue: #e7ecf6;
+
+  /* Señales: solo para estados (siempre con texto e icono) */
+  --rojo-sello: #b0301e;
+  --rojo-sello-hundido: #8f2416;
+  --rojo-tenue: #f9e7e3;
+  --ambar: #7a5600;
+  --ambar-borde: #b58a12;
+  --amarillo-senal: #f2c200;
+  --amarillo-tenue: #fbf1d2;
+  --verde-conforme: #2b6b3c;
+  --verde-tenue: #e3efe6;
+
+  /* Tipografía: DIN para rótulos y cifras, Segoe UI para texto corrido */
   --fuente-rotulo: Bahnschrift, 'DIN Alternate', 'DIN 2014', system-ui, sans-serif;
   --fuente-texto: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --texto-2xs: 0.75rem; /* 12 */
   --texto-xs: 0.8125rem; /* 13 */
   --texto-s: 0.875rem; /* 14 */
-  --texto-m: 1rem; /* 16 */
-  --texto-l: 1.25rem; /* 20 */
-  --texto-xl: 1.5625rem; /* 25 */
-  --texto-2xl: 2rem; /* 32 */
-  --texto-3xl: 2.5rem; /* 40 */
+  --texto-m: 0.9375rem; /* 15: cuerpo */
+  --texto-l: 1.125rem; /* 18 */
+  --texto-xl: 1.375rem; /* 22 */
+  --texto-2xl: 1.75rem; /* 28: título de página */
 
   /* Espaciado (base 4 px) */
   --e-1: 0.25rem;
@@ -39,23 +47,32 @@
   --e-6: 2rem;
   --e-7: 3rem;
 
-  /* Radios con jerarquía: controles industriales, hoja y modales más suaves */
-  --radio-control: 2px;
+  /* Radios por jerarquía: controles < tarjetas y tablas < hoja y modales */
+  --radio-control: 4px;
+  --radio-tarjeta: 6px;
   --radio-hoja: 8px;
 
   /* Foco: contorno grafito + halo de cinta de señalización */
   --foco: 0 0 0 2px var(--papel), 0 0 0 4px var(--grafito), 0 0 0 7px var(--amarillo-senal);
 
-  /* Sombra dura y corta, sin desenfoque: como una hoja apoyada sobre otra. */
-  --sombra-dura: 4px 4px 0 rgba(34, 39, 43, 0.22);
+  /* Solo para capas que flotan (modal, paneles, avisos, tooltips, menú móvil): corta y suave. */
+  --sombra-flotante: 0 1px 2px rgba(29, 35, 39, 0.08), 0 6px 16px -4px rgba(29, 35, 39, 0.18);
 
-  --ancho-menu: 15.5rem;
-  --punto-movil: 960px; /* referencia; los @media usan el literal */
+  /* Menú lateral */
+  --ancho-menu: 15rem; /* 240 */
+  --ancho-menu-contraido: 4rem; /* 64 */
+  --alto-barra: 3.5rem; /* 56 */
+
+  /* Movimiento discreto, solo en respuesta a acciones */
+  --duracion-corta: 120ms;
   --duracion: 180ms;
+  --duracion-menu: 200ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --duracion-corta: 0ms;
     --duracion: 0ms;
+    --duracion-menu: 0ms;
   }
 }

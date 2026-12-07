@@ -1,19 +1,26 @@
 .vacio {
   display: grid;
   justify-items: start;
-  gap: var(--e-3);
-  max-width: 34rem;
-  padding: var(--e-6) 0;
+  gap: var(--e-2);
+  max-width: 36rem;
+  padding: var(--e-5) var(--e-1);
 }
 
 .icono {
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border: 1.5px dashed var(--grafito-suave);
-  border-radius: var(--radio-control);
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: var(--e-1);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel-tenue);
   color: var(--grafito-suave);
+}
+
+.icono svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .titulo {
@@ -23,7 +30,7 @@
 
 .descripcion {
   color: var(--grafito-suave);
-  max-width: 60ch;
+  max-width: 65ch;
 }
 
 .accion {

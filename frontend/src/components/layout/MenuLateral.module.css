@@ -4,15 +4,32 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  min-width: 0;
   background: var(--cemento);
+}
+
+/* Oculto (escritorio): la columna mide 0; se esconde al terminar la transición de ancho. */
+.menu[data-oculto] {
+  visibility: hidden;
+  overflow: hidden;
+  transition: visibility 0s linear var(--duracion-menu);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: var(--alto-barra);
+  padding: 0 var(--e-2) 0 var(--e-5);
 }
 
 .marca {
   display: flex;
   align-items: center;
   gap: var(--e-2);
-  height: 4rem;
-  padding: 0 var(--e-4) 0 var(--e-5);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .nombre {
@@ -20,24 +37,30 @@
   font-size: var(--texto-xl);
   font-weight: 700;
   letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .lema {
   color: var(--grafito-suave);
-  font-size: var(--texto-xs);
+  font-size: var(--texto-2xs);
   line-height: 1.2;
-  max-width: 6.5rem;
+  white-space: normal;
+  max-width: 5.5rem;
+}
+
+.control {
+  margin-left: auto;
 }
 
 .navegacion {
   flex: 1;
   overflow-y: auto;
-  padding: var(--e-4) 0 var(--e-4) var(--e-3);
+  padding: var(--e-3) 0 var(--e-4) var(--e-3);
 }
 
 .lista {
   display: grid;
-  gap: var(--e-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -48,33 +71,41 @@
   display: flex;
   align-items: center;
   gap: var(--e-3);
-  min-height: 2.75rem;
-  padding: 0 var(--e-4);
+  min-height: 2.5rem;
+  padding: 0 var(--e-3);
   border-radius: var(--radio-hoja) 0 0 var(--radio-hoja);
   color: var(--grafito);
   font-family: var(--fuente-rotulo);
   font-size: var(--texto-m);
   font-weight: 500;
   text-decoration: none;
+  transition: background-color var(--duracion-corta);
 }
 
 .enlace:hover:not([aria-current='page']) {
   background: var(--cemento-oscuro);
 }
 
-.enlace svg {
+.enlace > svg {
   color: var(--grafito-suave);
   flex-shrink: 0;
+}
+
+/* Al expandirse, el nombre se recorta mientras la columna crece en lugar de desbordarla. */
+.texto {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 /* Pestaña activa: papel unido a la hoja de trabajo, como una carpeta de albaranes. */
 .enlace[aria-current='page'] {
   background: var(--papel);
   color: var(--azul-calco-hundido);
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.enlace[aria-current='page'] svg {
+.enlace[aria-current='page'] > svg {
   color: var(--azul-calco);
 }
 
@@ -100,21 +131,31 @@
 }
 
 .pie {
-  padding: var(--e-3) var(--e-4) var(--e-4) var(--e-5);
+  padding: var(--e-3) var(--e-3) var(--e-3) var(--e-5);
   border-top: 1px solid var(--linea);
 }
 
-.cerrar {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-left: auto;
-  border: 0;
-  border-radius: var(--radio-control);
-  background: transparent;
-  color: var(--grafito);
-  cursor: pointer;
+/* Contraído (escritorio): solo iconos, centrados en la franja; los nombres pasan a tooltip. */
+.menu[data-contraido] .cabecera,
+.menu[data-contraido] .pie {
+  justify-content: center;
+  padding-left: var(--e-2);
+  padding-right: 0;
+}
+
+.menu[data-contraido] .control {
+  margin-left: 0;
+}
+
+.menu[data-contraido] .navegacion {
+  /* Los tooltips sobresalen hacia la hoja: no se recortan. */
+  overflow: visible;
+  padding-left: var(--e-2);
+}
+
+.menu[data-contraido] .enlace {
+  justify-content: center;
+  padding: 0;
 }
 
 /* Móvil: panel superpuesto que se desliza desde la izquierda. */
@@ -131,7 +172,7 @@
 
 .menu[data-movil][data-abierto] {
   transform: none;
-  box-shadow: var(--sombra-dura);
+  box-shadow: var(--sombra-flotante);
 }
 
 .menu[data-movil] .navegacion {
@@ -143,12 +184,12 @@
 }
 
 .menu[data-movil] .enlace[aria-current='page'] {
-  box-shadow: inset 4px 0 0 var(--azul-calco);
+  box-shadow: inset 3px 0 0 var(--azul-calco);
 }
 
 /* La marca de la pestaña activa no debe tapar el anillo de foco: se combinan. */
 .menu[data-movil] .enlace[aria-current='page']:focus-visible {
-  box-shadow: inset 4px 0 0 var(--azul-calco), var(--foco);
+  box-shadow: inset 3px 0 0 var(--azul-calco), var(--foco);
 }
 
 .menu[data-movil] .enlace[aria-current='page']::before,

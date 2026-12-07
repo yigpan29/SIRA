@@ -107,11 +107,11 @@ frontend/src/
 │   └── RutasApp.tsx         # layout, una ruta por módulo, 404 y catálogo solo en desarrollo
 ├── components/
 │   ├── layout/              # LayoutPrincipal, MenuLateral, EstadoServicios
-│   └── ui/                  # componentes reutilizables (Boton, Tabla, Modal, Campana, avisos…)
+│   └── ui/                  # componentes reutilizables (Boton, BotonIcono, Tarjeta, Tabla, Modal, Campana, avisos, tooltip…)
 ├── features/
 │   ├── modulos/             # página provisional de módulo y página no encontrada
 │   └── desarrollo/          # catálogo de componentes (excluido de producción)
-├── hooks/                   # useConsultaMedia, useTituloDocumento
+├── hooks/                   # useConsultaMedia, useTituloDocumento, usePreferenciaMenu, useTooltipDescartable
 ├── styles/                  # tokens.css (diseño "albarán de almacén") y base.css
 └── test/configuracion.ts    # configuración de Vitest (jsdom, polyfill de <dialog>, matchMedia)
 ```
@@ -121,6 +121,7 @@ Diseño, rutas y catálogo de componentes: [`specs/interfaz.md`](interfaz.md) (i
 - **Ruteo:** React Router 7 en modo declarativo (decisión de la dirección, 2026-12-07). Cada módulo vive en `features/<modulo>/` cuando su issue lo implementa; mientras tanto, `PaginaModulo` muestra un estado vacío honesto, sin datos de ejemplo.
 - **Estilos:** CSS Modules por componente y variables CSS en `styles/tokens.css`. No se añadió biblioteca de componentes ni de estilos.
 - **Iconos:** `lucide-react` (aprobado por la dirección).
+- **Preferencias de interfaz:** el estado del menú lateral (contraído / oculto) se guarda en `localStorage` del navegador (`usePreferenciaMenu`). Es una preferencia de presentación local; no se envía al backend ni se guarda en la base de datos.
 - **Consultas HTTP:** se decide en la issue 04 (decisión de la dirección). Hasta entonces se usa `api/cliente.ts`.
 - **Catálogo de componentes:** `/desarrollo/componentes` se carga con `lazy` solo si `import.meta.env.DEV`; Vite elimina la rama en producción.
 - **Pruebas:** Vitest + Testing Library + jsdom (`npm test`).

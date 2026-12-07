@@ -1,9 +1,13 @@
 // Configuración común de Vitest + Testing Library.
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  // La preferencia del menú (y cualquier otro dato guardado) no pasa de una prueba a otra.
+  window.localStorage.clear()
+})
 
 // jsdom no implementa showModal/close de <dialog>: se emulan con el atributo `open`.
 if (!HTMLDialogElement.prototype.showModal) {
@@ -16,16 +20,21 @@ if (!HTMLDialogElement.prototype.showModal) {
   }
 }
 
-// matchMedia: escritorio por defecto; las pruebas de móvil lo sobrescriben.
-if (!window.matchMedia) {
-  window.matchMedia = vi.fn().mockImplementation((consulta: string) => ({
+// matchMedia: escritorio por defecto. Se reinstala antes de cada prueba para que una
+// simulación de móvil (o un cambio de tamaño) de una prueba no pase a la siguiente.
+function matchMediaEscritorio(consulta: string): MediaQueryList {
+  return {
     matches: false,
     media: consulta,
     onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  }))
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }
 }
+
+beforeEach(() => {
+  window.matchMedia = vi.fn(matchMediaEscritorio)
+})

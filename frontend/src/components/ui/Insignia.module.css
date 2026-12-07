@@ -2,13 +2,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--e-1);
-  padding: 0.125rem var(--e-2);
+  padding: 0.0625rem 0.4375rem;
   border: 1px solid;
   border-radius: var(--radio-control);
   font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
+  font-size: var(--texto-xs);
   font-weight: 600;
   font-stretch: 87.5%;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
@@ -17,36 +18,36 @@
 }
 
 .icono svg {
-  width: 14px;
-  height: 14px;
+  width: 0.8125rem;
+  height: 0.8125rem;
 }
 
 .neutro {
-  background: var(--cemento);
+  background: var(--papel-tenue);
   border-color: var(--linea);
-  color: var(--grafito);
+  color: var(--grafito-suave);
 }
 
 .info {
   background: var(--azul-calco-tenue);
-  border-color: var(--azul-calco);
+  border-color: #b9c6e4;
   color: var(--azul-calco-hundido);
 }
 
 .exito {
   background: var(--verde-tenue);
-  border-color: var(--verde-conforme);
+  border-color: #b5d1bd;
   color: var(--verde-conforme);
 }
 
 .advertencia {
   background: var(--amarillo-tenue);
-  border-color: #b38f00;
-  color: #5c4a00;
+  border-color: var(--ambar-borde);
+  color: var(--ambar);
 }
 
 .critico {
   background: var(--rojo-tenue);
-  border-color: var(--rojo-sello);
+  border-color: #e2b2a9;
   color: var(--rojo-sello-hundido);
 }

@@ -3,31 +3,39 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--e-4);
-  padding-bottom: var(--e-5);
+  gap: var(--e-3) var(--e-5);
+  padding-bottom: var(--e-4);
   margin-bottom: var(--e-5);
   border-bottom: 1px solid var(--linea);
 }
 
 .textos {
   display: grid;
-  gap: var(--e-2);
+  gap: var(--e-1);
+  min-width: 0;
 }
 
-/* El rótulo del módulo: DIN pesada, como la señalética de un pasillo. */
+/* El rótulo del módulo: DIN Bold, como la señalética de un pasillo, sin ocupar media pantalla. */
 .titulo {
-  font-size: clamp(var(--texto-2xl), 4vw, var(--texto-3xl));
+  font-size: var(--texto-2xl);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
 }
 
 .descripcion {
   color: var(--grafito-suave);
-  max-width: 60ch;
+  max-width: 70ch;
 }
 
 .acciones {
   display: flex;
   flex-wrap: wrap;
   gap: var(--e-2);
+}
+
+@media (max-width: 600px) {
+  .titulo {
+    font-size: var(--texto-xl);
+  }
 }

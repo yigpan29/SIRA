@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { Menu } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
+import { BotonIcono } from '../ui/BotonIcono'
 import { Campana } from '../ui/Campana'
 import { useConsultaMedia } from '../../hooks/useConsultaMedia'
+import { usePreferenciaMenu } from '../../hooks/usePreferenciaMenu'
 import { MenuLateral } from './MenuLateral'
 import estilos from './LayoutPrincipal.module.css'
 
 const ID_MENU = 'menu-principal'
 export const CONSULTA_MOVIL = '(max-width: 959.98px)'
 
-/** Estructura común: menú lateral, barra superior con la campana y hoja de trabajo. */
+/**
+ * Estructura común: menú lateral, barra superior con la campana y hoja de trabajo.
+ * En escritorio el menú se expande, se contrae a iconos o se oculta, y la preferencia se
+ * conserva al recargar. En móvil es un panel superpuesto que se abre con "Abrir menú".
+ */
 export function LayoutPrincipal() {
   const esMovil = useConsultaMedia(CONSULTA_MOVIL)
+  const { contraido, oculto, alternarContraido, alternarOculto } = usePreferenciaMenu()
   const [menuAbierto, setMenuAbierto] = useState(false)
   // El panel solo existe en móvil: al pasar a escritorio se cierra (ajuste durante el
   // renderizado, patrón recomendado por React), así no se reabre al volver a móvil.
@@ -60,34 +67,48 @@ export function LayoutPrincipal() {
   }, [menuAbierto])
 
   const menuVisible = esMovil && menuAbierto
+  const estadoMenu = esMovil ? 'movil' : oculto ? 'oculto' : contraido ? 'contraido' : 'expandido'
 
   return (
-    <div className={estilos.marco}>
+    <div className={estilos.marco} data-menu={estadoMenu}>
       <a href="#contenido" className={estilos.saltar} inert={menuVisible}>
         Saltar al contenido
       </a>
 
-      <MenuLateral id={ID_MENU} esMovil={esMovil} abierto={menuVisible} alCerrar={cerrarMenu} />
+      <MenuLateral
+        id={ID_MENU}
+        esMovil={esMovil}
+        abierto={menuVisible}
+        contraido={!esMovil && contraido}
+        oculto={!esMovil && oculto}
+        alCerrar={cerrarMenu}
+        alAlternarContraido={alternarContraido}
+      />
       {menuVisible && <div className={estilos.velo} aria-hidden="true" onClick={cerrarMenu} />}
 
       <div className={estilos.columna} inert={menuVisible}>
         <header className={estilos.barra}>
-          {esMovil && (
-            <>
-              <button
-                ref={botonMenu}
-                type="button"
-                className={estilos.botonMenu}
-                aria-label="Abrir menú"
-                aria-controls={ID_MENU}
-                aria-expanded={menuAbierto}
-                onClick={() => setMenuAbierto(true)}
-              >
-                <Menu aria-hidden="true" size={24} />
-              </button>
-              <span className={estilos.marcaMovil}>SIRA</span>
-            </>
+          {esMovil ? (
+            <BotonIcono
+              ref={botonMenu}
+              etiqueta="Abrir menú"
+              icono={<Menu aria-hidden="true" />}
+              ladoTooltip="abajoInicio"
+              aria-controls={ID_MENU}
+              aria-expanded={menuAbierto}
+              onClick={() => setMenuAbierto(true)}
+            />
+          ) : (
+            <BotonIcono
+              etiqueta={oculto ? 'Mostrar menú' : 'Ocultar menú'}
+              icono={oculto ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+              ladoTooltip="abajoInicio"
+              aria-controls={ID_MENU}
+              aria-expanded={!oculto}
+              onClick={alternarOculto}
+            />
           )}
+          {(esMovil || oculto) && <span className={estilos.marca}>SIRA</span>}
           <div className={estilos.herramientas}>
             {/* RF-08: la fuente de alertas llega con la issue 08; hasta entonces, sin datos. */}
             <Campana alertas={null} />

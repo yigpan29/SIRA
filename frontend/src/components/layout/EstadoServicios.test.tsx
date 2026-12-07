@@ -104,4 +104,15 @@ describe('EstadoServicios', () => {
     unmount()
     expect(senal?.aborted).toBe(true)
   })
+
+  it('compacto (menú contraído) mantiene el estado anunciable y lo muestra como tooltip', async () => {
+    simularSalud()
+    render(<EstadoServicios compacto />)
+    const estado = screen.getByRole('status')
+    expect(await screen.findAllByText('Servicios conectados')).toHaveLength(2)
+    // Una copia para lectores de pantalla dentro de la región de estado; la otra es el tooltip visual oculto.
+    expect(estado.querySelector('.solo-lectores')).toHaveTextContent('Servicios conectados')
+    expect(estado.querySelector('[aria-hidden="true"]')).toHaveTextContent('Servicios conectados')
+    expect(botonVerificar()).toBeInTheDocument()
+  })
 })

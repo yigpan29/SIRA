@@ -1,8 +1,22 @@
+/*
+ * Marco: menú lateral + columna de trabajo. La primera columna cambia de ancho según el
+ * estado del menú (data-menu) con una transición, y la hoja ocupa el espacio que queda.
+ */
 .marco {
+  --ancho-columna-menu: var(--ancho-menu);
   display: grid;
-  grid-template-columns: var(--ancho-menu) minmax(0, 1fr);
+  grid-template-columns: var(--ancho-columna-menu) minmax(0, 1fr);
   min-height: 100vh;
   background: var(--cemento);
+  transition: grid-template-columns var(--duracion-menu) ease-out;
+}
+
+.marco[data-menu='contraido'] {
+  --ancho-columna-menu: var(--ancho-menu-contraido);
+}
+
+.marco[data-menu='oculto'] {
+  --ancho-columna-menu: 0px;
 }
 
 .saltar {
@@ -11,6 +25,7 @@
   left: var(--e-2);
   z-index: 60;
   padding: var(--e-2) var(--e-4);
+  border-radius: var(--radio-control);
   background: var(--papel);
   color: var(--azul-calco);
   font-weight: 600;
@@ -31,24 +46,40 @@
   display: flex;
   align-items: center;
   gap: var(--e-2);
-  height: 4rem;
-  padding: 0 var(--e-4);
+  height: var(--alto-barra);
+  padding: 0 var(--e-3) 0 var(--e-2);
+}
+
+.marca {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .herramientas {
   display: flex;
   align-items: center;
-  gap: var(--e-2);
+  gap: var(--e-1);
   margin-left: auto;
 }
 
 /* La hoja de trabajo: papel apoyado sobre el cemento, unida a la pestaña activa del menú. */
 .hoja {
   flex: 1;
-  margin: 0 var(--e-4) var(--e-4) 0;
-  padding: var(--e-6) clamp(var(--e-4), 4vw, var(--e-7));
+  margin: 0 var(--e-3) var(--e-3) 0;
+  padding: var(--e-5) clamp(var(--e-4), 2.5vw, var(--e-6)) var(--e-6);
   border-radius: 0 var(--radio-hoja) var(--radio-hoja) 0;
   background: var(--papel);
+  transition:
+    margin var(--duracion-menu) ease-out,
+    border-radius var(--duracion-menu) ease-out;
+}
+
+/* Sin menú no hay pestaña que unir: la hoja recupera sus cuatro esquinas. */
+.marco[data-menu='oculto'] .hoja {
+  margin-left: var(--e-3);
+  border-radius: var(--radio-hoja);
 }
 
 /* Recibe el foco por programa al cambiar de página (tabIndex=-1): sin anillo sobre toda la hoja. */
@@ -58,44 +89,27 @@
   box-shadow: none;
 }
 
-.botonMenu {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 0;
-  border-radius: var(--radio-control);
-  background: transparent;
-  color: var(--grafito);
-  cursor: pointer;
-}
-
-.marcaMovil {
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-l);
-  font-weight: 700;
-}
-
 .velo {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(34, 39, 43, 0.45);
+  background: rgba(29, 35, 39, 0.4);
 }
 
 @media (max-width: 959.98px) {
-  .marco {
+  .marco,
+  .marco[data-menu] {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .barra {
-    height: 3.5rem;
     padding: 0 var(--e-2);
   }
 
-  .hoja {
+  .hoja,
+  .marco[data-menu] .hoja {
     margin: 0 var(--e-2) var(--e-2);
-    padding: var(--e-5) var(--e-4);
+    padding: var(--e-4) var(--e-4) var(--e-5);
     border-radius: var(--radio-hoja);
   }
 }

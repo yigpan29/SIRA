@@ -167,3 +167,87 @@ QA aportó además un hallazgo propio: un `500` o una respuesta inválida de sal
 
 - Durante la verificación en desarrollo, la consola mostró un error de orden de hooks tras una recarga en caliente de `useConsultaMedia`. Es propio del reemplazo de módulos en caliente de Vite: no apareció tras recargar ni en la compilación de producción.
 - Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+---
+
+## 2026-12-07 — Issue 02: rediseño sobrio y menú lateral plegable (skill `frontend-design`, segunda pasada)
+
+**Rama:** `issue-02-interfaz-navegacion` (la misma de la issue 02; el cambio queda dentro de su alcance).
+
+**Petición de la dirección:** una interfaz más profesional, limpia y consistente para un sistema empresarial de inventario. Incluye:
+
+- Menú lateral que se pueda expandir, contraer y ocultar.
+- Contraído, solo iconos con tooltip.
+- Botón accesible para plegar o mostrar el menú.
+- Contenido que se ajusta solo.
+- Preferencia conservada al recargar.
+- Paleta sobria, sin decoración, sombras exageradas ni degradados.
+- Transiciones discretas.
+- Diseño adaptable y accesible.
+- Revisión de todos los módulos en el navegador.
+
+**Skill usada:** `frontend-design` (local, en `.claude/skills/`, no versionada). La ejecutó Claude Code (Claude Sonnet 5.5) en la sesión principal, siguiendo el proceso de su `SKILL.md`:
+
+1. **Plan de tokens.** Paleta, escala tipográfica, radios, sombra, duraciones y bocetos ASCII de los tres estados del menú.
+2. **Revisión del plan frente a los valores por defecto.** Se descartaron:
+   - la plantilla blanco + gris-50 + Inter + azul `#2563EB`;
+   - las tarjetas con sombra gris;
+   - los tooltips de píldora con flecha;
+   - un único botón hamburguesa que cicla tres estados;
+   - la sombra desplazada de la primera pasada;
+   - los títulos de 40 px.
+
+   La tabla está en `specs/interfaz.md`, en "Segunda pasada".
+3. **Construcción y autocrítica con capturas** del navegador integrado a 1280 × 800, 1024 × 768, 768 × 1024 y 375 × 812.
+
+No se usaron subagentes en esta pasada: el diseño, el código, las pruebas y la verificación los hizo la sesión principal.
+
+### Cambios
+
+| Área | Antes (primera pasada) | Después |
+|---|---|---|
+| Paleta | cemento `#E3E6E2`, grafito `#22272B`, azul calco `#2B4C9B`, rojo sello `#B83220`, amarillo `#F5C400` | cemento `#E8EAE7`, papel `#FCFCFB`, grafito `#1D2327`, azul calco `#24458F`, rojo sello `#B0301E`, amarillo `#F2C200`; nuevos `borde-control` `#7C858B` (3,66:1, WCAG 1.4.11) y fondos tenues para estados. Todos los textos cumplen AA; el menor es el grafito suave sobre cemento, con 5,38:1 |
+| Tipografía | Títulos de 40 px | Escala 12/13/14/15 (cuerpo)/18/22/28 px; encabezados con peso 600 |
+| Forma y sombra | Radio de 2 px en controles; sombra dura `4px 4px 0` | Radios de 4 px en controles, 6 px en tarjetas y tablas y 8 px en la hoja; `--sombra-flotante` solo en modal, campana, avisos y tooltips |
+| Menú lateral | Fijo de 240 px | Expandido (240 px), contraído (64 px, iconos con tooltip) u oculto (0 px, inerte). La pestaña activa unida a la hoja se mantiene también contraído. Transición de rejilla de 200 ms, anulada con `prefers-reduced-motion` |
+| Preferencia | — | `usePreferenciaMenu`: `localStorage` `sira.preferencias.menu`; valores ilegibles o almacenamiento no disponible vuelven al estado inicial. En móvil se ignora sin borrarse |
+| Componentes nuevos | — | `BotonIcono` (etiqueta como nombre accesible y tooltip), `Tarjeta`, tooltip (`Tooltip.module.css` + `useTooltipDescartable`, Esc lo oculta) y `EstadoServicios compacto` |
+| Componentes rediseñados | — | `Boton`, `Campo`, `Tabla`, `BarraFiltros`, `EncabezadoPagina`, `EstadoVacio`, `Insignia`, `Alerta`, `Modal`, `Campana`, `ProveedorAvisos` y `Paginacion`: controles de 36 px, filas de 44 px, bordes de 1 px, cabeceras en papel tenue |
+| Páginas | Estado vacío suelto en la hoja | Páginas de módulo y 404 con el estado vacío dentro de una `Tarjeta`; catálogo de desarrollo reorganizado en tarjetas |
+
+Fuera de alcance, sin cambios: rutas, funcionalidades, backend, MCP y `docker-compose.yml`. No se añadieron dependencias ni datos simulados.
+
+### Problemas encontrados durante el trabajo
+
+- **CSS vacío de Vite.** Vite sirvió módulos CSS vacíos (clases sin estilo) porque leyó los archivos mientras se escribían. Se resolvió volviendo a guardarlos; no afecta a la compilación.
+- **`matchMedia` contaminaba otras pruebas.** El simulacro de `matchMedia` de una prueba de móvil se filtraba a las siguientes. `src/test/configuracion.ts` ahora reinstala el simulacro de escritorio y limpia `localStorage` antes y después de cada prueba.
+- **Error de orden de hooks en desarrollo.** Tras editar `LayoutPrincipal` con recarga en caliente, la consola de desarrollo mostró un error de orden de hooks. No se repitió en una carga limpia ni en la compilación de producción, cuya consola quedó sin errores.
+- **Captura transparente del modal.** La primera captura del modal lo mostró semitransparente porque se tomó durante la animación de entrada de 180 ms. Una segunda captura confirmó que se ve opaco.
+
+### Resultados (salidas reales)
+
+- **Frontend:** `Test Files 14 passed (14)` · `Tests 114 passed (114)`.
+  - Las pruebas nuevas cubren el menú plegable (7), `usePreferenciaMenu`, `BotonIcono` (3), `Tarjeta` (3) y `EstadoServicios` compacto.
+  - `tsc -b` y `npm run lint` sin errores.
+  - `npm run build`: JS de 284,98 kB (91,11 kB con gzip) y CSS de 18,69 kB (4,42 kB con gzip).
+- **Comprobación por mutación:**
+  - Ignorar la preferencia guardada (iniciar siempre con el estado inicial) hace fallar 4 pruebas.
+  - Dejar el menú oculto sin `inert` hace fallar 1.
+  - Ambas mutaciones se revirtieron.
+- **Navegador, desarrollo (`localhost:5173`):**
+  - Contraer deja el menú en 64 px, conserva el foco en el botón y guarda la preferencia. Los enlaces mantienen su nombre accesible y el tooltip aparece con el puntero y con el foco; Esc lo oculta.
+  - Ocultar deja el menú en 0 px e inerte, la hoja ocupa todo el ancho y el foco queda en "Mostrar menú".
+  - La preferencia sobrevive a la recarga completa.
+  - En móvil, el panel se abre expandido, con `role="dialog"`, el foco en "Cerrar menú" y cierre con Esc.
+  - Los 7 módulos y la 404 se revisaron en los cuatro tamaños: `h1` de 28 px, tarjeta presente, un solo enlace activo y sin desbordamiento horizontal.
+  - En el catálogo se revisaron botones, insignias, campana, alertas, avisos, modal, filtros, tabla, paginación, formulario y estado vacío.
+- **Docker / producción (`127.0.0.1:8080`):**
+  - `docker compose up -d --build --wait` deja los 4 servicios `healthy`.
+  - `/`, `/dashboard`, `/productos`, `/auditoria`, una ruta inexistente y `/api/v1/salud` responden `200`.
+  - El catálogo no está en `/usr/share/nginx/html/assets`.
+  - En el navegador, contraer, recargar (sigue contraído, 64 px) y ocultar (0 px, inerte, foco en "Mostrar menú") funcionan.
+  - La consola no muestra errores.
+
+### Revisión humana
+
+Pendiente: la directora revisa el diseño y el PR. Los commits y el PR los realiza la responsable del proyecto; la IA no hizo commits.

@@ -6,26 +6,39 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border: 1px solid transparent;
   border-radius: var(--radio-control);
   background: transparent;
-  color: var(--grafito);
+  color: var(--grafito-suave);
   cursor: pointer;
+  transition:
+    background-color var(--duracion-corta),
+    color var(--duracion-corta);
 }
 
-.boton:hover,
+.boton svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.boton:hover {
+  background: var(--cemento-oscuro);
+  color: var(--grafito);
+}
+
 .boton[aria-expanded='true'] {
   background: var(--papel);
   border-color: var(--linea);
+  color: var(--grafito);
 }
 
 /* Sello rojo con el número de alertas vigentes. */
 .contador {
   position: absolute;
-  top: 0.2rem;
-  right: 0.1rem;
+  top: -0.25rem;
+  right: -0.25rem;
   min-width: 1.25rem;
   height: 1.25rem;
   padding: 0 0.3rem;
@@ -49,11 +62,11 @@
   width: min(22rem, calc(100vw - 2rem));
   max-height: 70vh;
   overflow-y: auto;
-  padding: var(--e-4);
-  border: 1px solid var(--grafito);
+  padding: var(--e-3) var(--e-4) var(--e-4);
+  border: 1px solid var(--linea);
   border-radius: var(--radio-hoja);
   background: var(--papel);
-  box-shadow: var(--sombra-dura);
+  box-shadow: var(--sombra-flotante);
 }
 
 .panel[hidden] {
@@ -61,9 +74,11 @@
 }
 
 .tituloPanel {
-  font-size: var(--texto-l);
-  font-weight: 700;
-  margin-bottom: var(--e-3);
+  font-size: var(--texto-m);
+  font-weight: 600;
+  margin-bottom: var(--e-2);
+  padding-bottom: var(--e-2);
+  border-bottom: 1px solid var(--linea-suave);
 }
 
 .mensaje {
@@ -93,7 +108,7 @@
 }
 
 a.alerta:hover {
-  background: var(--cemento);
+  background: var(--papel-tenue);
 }
 
 .tituloAlerta {
