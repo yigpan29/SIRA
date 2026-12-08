@@ -549,3 +549,83 @@ Pendiente. La responsable del proyecto revisa los cambios y hace los commits. Qu
   - "Cerrar sesión" lleva a `/iniciar-sesion` con "Cerraste sesión.".
 
 **Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.
+
+## 2026-12-08 — Issue 04: Gestión de productos y proveedores
+
+**Rama:** `issue-04-productos-proveedores` (en el commit `1ec8f15` de `main`). **Sin commits:** la responsable del proyecto los hace después de revisar.
+
+**Skills usadas:**
+
+- `architecture-patterns`: capas, servicio único de inventario, función única de reorden, unicidad con dos defensas y qué patrones no se adoptan (`specs/architecture.md`);
+- `frontend-design`: cuarta pasada del plan visual, con la "ficha de kárdex" como único elemento con voz propia y una tabla de revisión frente a los valores por defecto (`specs/interfaz.md`).
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Sonnet 5.5), sesión iniciada desde la sesión principal del proyecto | Análisis y arquitectura | Lectura de `AGENTS.md`, `PRD_SIRA.md`, la issue #4 y lo hecho en las issues 01 a 03. La rama ya contenía trabajo parcial del backend sin commit (modelos, esquemas, servicios de inventario, reorden y auditoría), de origen no registrado en este log; se revisó antes de continuar | Decisiones documentadas en `specs/` (ver "Decisiones para validar") | Pendiente |
+| 2 | Claude Code, la misma sesión | Desarrollo | Backend: routers, servicios, repositorios, esquemas estrictos, `services/integridad.py` y migración `4a33f3ae224e`. Se corrigieron defectos del trabajo parcial (abajo). Frontend: módulos Productos y Proveedores, `lib/`, `useConsulta` y `Modal` amplio | Código y pruebas iniciales (109 del backend; 215 del frontend tras ajustar la navegación) | Pendiente |
+| 3 | Subagente de Claude Code (general-purpose), "QA: pruebas backend issue 04" | Pruebas / QA | Pruebas de reorden, inventario (concurrencia y reconciliación), API de productos, proveedores y catálogos, y seguridad de las rutas nuevas, contra `sira_test`. 6 grupos de mutaciones | 324 pruebas en verde. 2 mutaciones sobrevivieron al principio (condición SQL en la API y `flush` de códigos) y se añadieron las pruebas que las detectan. No encontró defectos en `app/`. Observó que en la auditoría los decimales se guardan como texto con escala variable | Pendiente |
+| 4 | Subagente de Claude Code (general-purpose), "QA: pruebas frontend issue 04" | Pruebas / QA | Pruebas de cantidades, filtros, validaciones, páginas y diálogos. 10 mutaciones | 316 pruebas en verde y todas las mutaciones detectadas. Encontró y corrigió un defecto: el foco no iba al primer campo inválido del formulario de producto (`flushSync`). Añadió `consultaDe` y `llamadasA` a `simularApi` | Pendiente |
+| 5 | Claude Code, la misma sesión | Pruebas / QA | Verificación en el navegador integrado (`127.0.0.1:8080`, contenedores reconstruidos) y en PostgreSQL con `psql` | 4 defectos encontrados y corregidos con prueba (abajo) | Pendiente |
+| 6 | Subagente de Claude Code (general-purpose), "Revisión de código issue 04", en modo solo lectura | Revisión de código | Revisión frente a AGENTS, el PRD (RN-02 a RN-08, RN-25), seguridad y alcance, con pruebas temporales fuera del repositorio | 0 críticos, 2 importantes y 7 menores (abajo). Confirmó un único servicio de inventario, el `FOR UPDATE`, la regla de reorden única y la ausencia de `float` | Pendiente |
+| 7 | Claude Code, la misma sesión | Desarrollo | Corrección de los hallazgos, nuevas pruebas y mutaciones de las correcciones. Suites completas, reconstrucción de contenedores y nueva verificación en el navegador | Ver "Resultados" | Pendiente |
+
+### Defectos del trabajo parcial corregidos antes de las pruebas
+
+- `_codigos_auditables` usaba `codigo.codigo`, un atributo que no existe, en lugar de `codigo_proveedor`.
+- Al reemplazar los códigos de proveedor se insertaba antes de borrar, lo que chocaba con la unicidad. Ahora se compara la lista nueva con la actual y se hace `flush` entre borrar y añadir.
+- Editar un producto cuya categoría o proveedor se había desactivado fallaba. Ahora solo se validan los valores nuevos.
+- Proveedores, categorías y unidades nuevos quedaban con `activo` sin valor en memoria.
+- Un `null` en un campo obligatorio de un `PATCH` llegaba a la base como `500`. Ahora se rechaza con `422`, y también los campos desconocidos.
+- El nombre de unidad admitía 100 caracteres, pero la columna tiene 50.
+- Los decimales salían con escala variable (`"21"` frente a `"21.0000"`). Ahora tienen escala fija.
+
+### Defectos encontrados en la verificación manual
+
+| Defecto | Resolución |
+|---|---|
+| El `422` de una salida mezclaba los errores del ajuste: `Body(...)` hacía perder el discriminador `tipo` | `Annotated[MovimientoEntrada, Body()]`, y `errores` nombra el campo sin la etiqueta de la unión. Prueba y mutación |
+| La fecha aparecía como "12/08/2026" (`dateStyle: 'medium'` en `es-PA`), que se lee como 12 de agosto | Mes en letras ("8 dic 2026, 4:18 p. m."). Prueba `fechas.test.ts` |
+| Reorden y existencias iniciales empezaban con "0", y al escribir "10" quedaba "100" | Empiezan vacíos y son obligatorios |
+| Al desactivar el único proveedor, el listado decía "Todavía no hay proveedores" | Ahora dice "No hay proveedores activos" (y "No hay productos activos") y explica cómo ver los desactivados |
+
+### Hallazgos de la revisión de código y su resolución
+
+| Hallazgo | Severidad | Resolución |
+|---|---|---|
+| La coma se aceptaba como decimal al escribir y se mostraba como separador de miles: "1,250" se registraba como 1.25 | Importante | Corregido: solo el punto es decimal y la coma se rechaza con un mensaje. Pruebas en `cantidades` y en el diálogo |
+| Si fallaba un catálogo, el formulario de producto se quedaba cargando sin mensaje | Importante | Corregido: el error se muestra con "Reintentar" en el formulario y sobre los filtros. Prueba |
+| Un cambio de unidad sin bloqueo podía cruzarse con un movimiento simultáneo (RN-05) | Menor | Corregido: `actualizar` toma el `FOR UPDATE`. Prueba determinista con hilos y mutación |
+| El `409` del código interno y los `422` de cada fila de códigos de proveedor no aparecían junto al campo | Menor | Corregido: `error_en_campo` en el backend y `erroresDelServidor` en el frontend. Pruebas |
+| Con una página fuera de rango, el listado decía "No hay productos activos" | Menor | Corregido: ofrece "Ir a la primera página". Prueba |
+| El borrador de filtros no seguía a la URL al usar Atrás o el menú | Menor | Corregido. Prueba y mutación |
+| Los diálogos se podían cerrar con Esc mientras se guardaba | Menor | Corregido: `bloqueado` mientras se guarda (salida, ajuste, producto y proveedor). Prueba |
+| Faltaba la entrada en este log, y `specs/interfaz.md` hablaba de "saldo anterior y posterior" | Menor | Corregido: esta entrada y la descripción de la tabla |
+| "Activos" combinado con existencias "Inactivo" daba siempre una lista vacía | Menor | Corregido: elegir "Inactivo" pasa el estado a "Activos e inactivos". Prueba |
+
+Durante la ejecución, una prueba antigua del detalle (título del documento) falló una vez por tiempo, sin ser un defecto de la aplicación. Ahora espera con `waitFor`.
+
+### Resultados (salidas reales)
+
+- **Backend:**
+  - `pytest -q` (vía el script del scratchpad que carga `.env` sin imprimirlo): 327 pruebas, código de salida 0;
+  - `docker compose exec backend alembic check`: "No new upgrade operations detected.".
+- **Frontend:**
+  - `npx vitest run`: `Test Files 31 passed (31)` · `Tests 327 passed (327)`;
+  - `tsc -b` y `oxlint` sin errores;
+  - `npm run build`: JS de 356,46 kB (110,05 kB con gzip) y CSS de 39,22 kB (8,02 kB con gzip).
+- **Navegador y PostgreSQL:** ver `specs/acceptance-criteria.md` (issue 04). La sesión de verificación se abrió con un token obtenido por `curl` (la contraseña no se imprimió) y se cerró al terminar; en `sesion`, la fila 10 quedó revocada.
+
+### Decisiones para validar por la dirección
+
+1. Sin biblioteca de consultas HTTP: se usa el hook propio `useConsulta` (AGENTS §13.4).
+2. Nombres de categoría y de unidad, y abreviaturas, únicos sin distinguir mayúsculas (migración `4a33f3ae224e`). El PRD no lo exige.
+3. Código interno y códigos de proveedor guardados en mayúsculas.
+4. `GET /productos/{id}/costos` (RF-15, parte de costos) queda para la issue 07.
+5. El filtro por proveedor usa las asociaciones de `producto_proveedor`. Desde la issue 06 también contarán las entradas confirmadas.
+6. El selector de proveedores carga hasta 100.
+7. Los costos se muestran con la moneda fija "USD".
+8. Solo el punto es separador decimal al escribir cantidades.
+9. Escala de los decimales guardados en `auditoria` (observación del agente de QA), para la issue 09.
+10. La descripción del módulo Proveedores en el menú pasa a "Datos comerciales, de contacto e identificación fiscal.".
+
+**Revisión humana:** pendiente. Los commits y el PR los hace la responsable del proyecto.

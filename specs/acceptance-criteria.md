@@ -117,3 +117,58 @@ Las correcciones de la revisión de seguridad se comprobaron por mutación:
 - verificación de CSRF, revocación, inactividad y límite de intentos.
 
 Al revertir cualquiera de ellas, falla al menos una prueba.
+
+## Issue 04 — Gestión de productos y proveedores
+
+Verificado el 2026-12-08 en Windows 11:
+
+- **Docker Compose:** contenedores reconstruidos con `docker compose up -d --build --wait frontend backend`; migración en `4a33f3ae224e (head)`.
+- **Navegador:** el integrado de Claude Code (Chromium), contra la aplicación servida por nginx en `127.0.0.1:8080`.
+- **PostgreSQL:** consultas con `docker compose exec db psql`.
+
+La sesión del navegador se abrió con la cuenta del `.env` local sin que la contraseña aparezca en ninguna evidencia. Todos los datos de la verificación son ficticios: categoría "Cementos", unidad "Saco", proveedor "Distribuidora Ficticia del Istmo" y producto `CEM-001`.
+
+| Criterio (issue #4) | Verificación | Resultado |
+|---|---|---|
+| Los registros se almacenan en PostgreSQL | **Navegador:** se crearon desde la interfaz la categoría, la unidad, el proveedor y el producto `CEM-001` (con código de proveedor `DFI-CG42` y existencias iniciales 25.5); al recargar, los datos vienen de la API.<br>**PostgreSQL:** las filas están en `categoria`, `unidad_medida`, `proveedor`, `producto`, `producto_proveedor` y `movimiento_inventario`.<br>**Pruebas:** CRUD de productos, proveedores y catálogos contra `sira_test` | Cumplido |
+| No se permiten códigos internos duplicados | **API:** `POST /productos` con `" Cem-001 "` → `409` "Ya existe un producto con el código interno «CEM-001»." (se normaliza a mayúsculas y sin espacios).<br>**Navegador:** "cementos" como segunda categoría → "Ya existe la categoría «cementos»." (índice único sin distinguir mayúsculas).<br>**Pruebas:** duplicado en alta y en edición, código de proveedor repetido, y la carrera entre dos altas simultáneas que traduce el `IntegrityError` al mismo `409`. Por mutación, la comprobación previa del servicio se verifica capturando el SQL: no se intenta ningún `INSERT` | Cumplido |
+| No se permiten existencias negativas | **Navegador:** una salida de 30 sobre 25.5 muestra "No alcanzan" y "La salida supera las existencias registradas (25.5 sco)." sin enviar nada.<br>**API:** salida de 9 sobre 8 → `409` "La salida supera las existencias registradas (8). No se aplicó ningún cambio."; una cantidad negativa → `422` solo con el error de `cantidad`.<br>**PostgreSQL:** `ck_producto_existencias_no_negativas CHECK ((existencias >= 0))`.<br>**Pruebas:** CP-15 en el servicio y en la API, y 12 salidas simultáneas sobre 5 existencias (solo se aplican las que caben). Quitar la regla del servicio hace que el `CHECK` rechace y la API devuelva `500`: la mutación se detecta | Cumplido |
+| Las salidas y ajustes actualizan las existencias | **Navegador:** salida de 5.5 (25.5 → 20) y ajuste por conteo físico a 8 (diferencia −12). La ficha pasa a "8 saco" con la insignia "Por reabastecer" (punto de reorden 10).<br>**PostgreSQL:** `producto.existencias = 8.0000` y Σ `movimiento_inventario.cantidad = 8.0000`.<br>**Pruebas:** reconciliación del libro mayor tras secuencias mixtas, y una salida que espera el `FOR UPDATE` de otra transacción. Quitar `with_for_update()` hace fallar dos pruebas | Cumplido |
+| Los movimientos mantienen su trazabilidad | **Navegador:** el historial muestra fecha, tipo, cantidad con signo, saldo y motivo de los tres movimientos (existencias iniciales +25.5, salida −5.5, ajuste −12).<br>**PostgreSQL:** `auditoria` registró `CATEGORIA_CREADA`, `UNIDAD_CREADA`, `PROVEEDOR_CREADO`, `PRODUCTO_CREADO`, `EXISTENCIAS_INICIALES`, `SALIDA_REGISTRADA` y `AJUSTE_REGISTRADO`, cada uno en la transacción de su operación.<br>**Pruebas:** si la operación falla, la auditoría tampoco queda escrita | Cumplido |
+| Los filtros funcionan correctamente | **API:** `estado_existencias=REABASTECER` → `CEM-001`; `proveedor_id=1` → 1; `busqueda=cg42` (código de proveedor) → 1.<br>**Navegador:** el enlace "Ver productos de Distribuidora Ficticia del Istmo" abre `/productos?proveedor=1&estado=todos` con el producto, aun con el proveedor desactivado.<br>**Pruebas:** cada filtro por separado y combinados, los límites del punto de reorden en SQL y en Python, y los comodines `%` y `_` buscados literalmente | Cumplido |
+| La desactivación conserva los registros históricos | **Navegador:** al desactivar el proveedor desaparece de la vista de activos, se consulta con el filtro Estado y sigue asociado al producto.<br>**API y pruebas:** productos, proveedores, categorías y unidades se desactivan con `PATCH {"activo": false}`; ningún endpoint borra. Un producto inactivo rechaza salidas y ajustes con `409` y conserva su historial | Cumplido |
+
+**Tareas de la issue cubiertas:**
+
+- productos: alta, edición, consulta, desactivación, categorías y unidades, código interno y códigos de proveedor, existencias iniciales, salidas, ajustes, movimientos, punto de reorden, búsqueda y filtros;
+- proveedores: alta, edición, consulta, desactivación, datos comerciales y de contacto, búsqueda y filtros.
+
+**Restricción de la issue:** los productos de un proveedor se consultan con el filtro de Productos. Sus facturas se consultarán con el filtro del módulo Facturas (issue 06).
+
+**Fuera de esta issue:** `GET /productos/{id}/costos` (RF-15, parte de costos), que corresponde a la issue 07.
+
+**Pruebas automatizadas (última ejecución, 2026-12-08):**
+
+| Conjunto | Comando | Resultado |
+|---|---|---|
+| Backend (pytest contra PostgreSQL `sira_test`) | `pytest -q` | 327 aprobadas, 0 fallidas (antes de la issue: 108) |
+| Frontend (Vitest + Testing Library + jsdom) | `npm test` | 31 archivos y 327 pruebas aprobadas, 0 fallidas (antes de la issue: 215) |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm run build` | Sin errores. JS de 356,46 kB (110,05 kB con gzip) y CSS de 39,22 kB (8,02 kB con gzip) |
+| Migraciones | `alembic check` | Sin diferencias entre modelos y migraciones |
+
+**Pruebas por mutación:** se alteró cada punto, se ejecutaron sus pruebas y se restauró el archivo, comprobando que quedaba idéntico (`cmp` o `sha256sum`).
+
+| Punto mutado | Detectado por |
+|---|---|
+| Sin `with_for_update()` en `bloquear_producto` | Salida que espera el bloqueo de otra transacción, y salidas simultáneas |
+| Sin la regla de saldo negativo del servicio | CP-15 en el servicio y en la API, salida exacta, reconciliación y concurrencia (el `CHECK` rechaza y la API daría `500`) |
+| `<=` → `<` en `estado_de` y en `condicion` (SQL) | Límites del punto de reorden y comparación SQL/Python. La mutación de la condición SQL sobrevivió al principio en la API; se añadió la prueba de límites del filtro |
+| Sin la comprobación previa del código interno (alta y edición) | Prueba que captura el SQL y verifica que no se intenta escribir |
+| Sin el `flush` entre borrar y añadir códigos de proveedor | Sobrevivió al principio; se añadió la prueba del orden `DELETE` → `INSERT` |
+| Sin el escape de comodines | Búsquedas con `%` y `_` |
+| `Body(...)` en lugar de `Annotated[…, Body()]` en movimientos | El `422` de una salida solo habla de la salida |
+| Sin el bloqueo en la edición de producto | Un cambio de unidad que espera a un ajuste simultáneo y se rechaza |
+| Frontend: `restar`, vista previa y bloqueo de una salida insuficiente, `aConsulta`, estado calculado en el frontend (listado y ficha), código sin mayúsculas, ajuste con `cantidad`, filtro de inactivos y enlace "Productos" del proveedor | Las pruebas de cada pantalla (10 mutaciones, todas detectadas) |
+| Frontend: borrador de filtros que no sigue a la URL | Prueba del enlace del menú |
+
+**Revisión de código:** un agente en modo solo lectura no encontró defectos críticos. Señaló 2 importantes y 7 menores, todos corregidos con su prueba salvo la nota de documentación, que se resolvió en `specs/`. El detalle está en `AI_DEVELOPMENT_LOG.md`.

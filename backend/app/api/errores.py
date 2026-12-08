@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -21,12 +21,29 @@ _MENSAJES_ESTADO = {
 def _mensaje_campo(error: dict) -> str:
     tipo = error.get("type", "")
     contexto = error.get("ctx") or {}
-    if tipo in {"missing", "string_too_short"}:
+    if tipo == "string_too_short" and (contexto.get("min_length") or 1) > 1:
+        return f"Escribe al menos {contexto.get('min_length')} caracteres."
+    if tipo in {"missing", "string_too_short", "no_nulo"}:
         return "Este dato es obligatorio."
     if tipo == "string_too_long":
         return f"Admite como máximo {contexto.get('max_length')} caracteres."
     if tipo == "string_type":
         return "Debe ser texto."
+    if tipo == "string_pattern_mismatch":
+        return "El formato no es válido."
+    # Cantidades y decimales (issue 04): mismas reglas que las columnas NUMERIC (RN-18).
+    if tipo == "greater_than_equal":
+        return f"Debe ser mayor o igual que {contexto.get('ge')}."
+    if tipo == "greater_than":
+        return f"Debe ser mayor que {contexto.get('gt')}."
+    if tipo == "decimal_max_places":
+        return f"Admite como máximo {contexto.get('decimal_places')} decimales."
+    if tipo in {"decimal_max_digits", "decimal_whole_digits"}:
+        return "La cifra es demasiado grande."
+    if tipo in {"decimal_parsing", "decimal_type", "finite_number", "float_parsing", "int_parsing", "int_type"}:
+        return "Debe ser un número."
+    if tipo == "extra_forbidden":
+        return "Este dato no se puede enviar aquí."
     if tipo in {"json_invalid", "model_attributes_type", "dict_type"}:
         return "El cuerpo de la solicitud no tiene el formato esperado."
     return "Valor no válido."
@@ -36,7 +53,15 @@ def _campo(error: dict) -> str:
     # En un JSON mal formado, `loc` trae la posición del error en el texto, no un campo.
     if error.get("type") == "json_invalid":
         return "solicitud"
-    partes = [str(p) for p in error.get("loc", ()) if p not in {"body", "query", "path", "header", "cookie"}]
+    # Se omiten el origen ("body", "query"…) y la etiqueta de una unión discriminada: en
+    # `POST /productos/{id}/movimientos`, Pydantic sitúa el error en ("body", "SALIDA",
+    # "cantidad"), y el formulario espera "cantidad". Los campos van en snake_case y las
+    # etiquetas son valores de enum en mayúsculas, así que no se confunden.
+    partes = [
+        str(p)
+        for p in error.get("loc", ())
+        if p not in {"body", "query", "path", "header", "cookie"} and not (isinstance(p, str) and p.isupper())
+    ]
     return ".".join(partes) or "solicitud"
 
 
@@ -48,7 +73,15 @@ async def _validacion(_: Request, error: RequestValidationError) -> JSONResponse
     )
 
 
+def error_en_campo(estado: int, campo: str, mensaje: str) -> HTTPException:
+    """Error de negocio ligado a un campo (p. ej. `409` por código interno repetido): además
+    del mensaje general, viaja en `errores` para que el formulario lo muestre junto al campo."""
+    return HTTPException(estado, {"detail": mensaje, "errores": [{"campo": campo, "mensaje": mensaje}]})
+
+
 async def _http(_: Request, error: StarletteHTTPException) -> JSONResponse:
+    if isinstance(error.detail, dict) and isinstance(error.detail.get("detail"), str):
+        return JSONResponse(status_code=error.status_code, content=error.detail, headers=error.headers)
     detalle = error.detail if isinstance(error.detail, str) else None
     if detalle is None or detalle in {"Not Found", "Method Not Allowed"}:
         detalle = _MENSAJES_ESTADO.get(error.status_code, "No se pudo completar la solicitud.")

@@ -1,0 +1,80 @@
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-4);
+}
+
+.mayusculas {
+  text-transform: uppercase;
+}
+
+.cifra {
+  font-family: var(--fuente-rotulo);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.codigos {
+  display: grid;
+  gap: var(--e-3);
+  margin: 0;
+  padding: var(--e-3) var(--e-4) var(--e-4);
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel-tenue);
+}
+
+.leyenda {
+  padding: 0 var(--e-1);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+}
+
+.explicacion {
+  max-width: 70ch;
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.listaCodigos {
+  display: grid;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filaCodigo {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--e-3);
+  padding-bottom: var(--e-3);
+  border-bottom: 1px dashed var(--linea);
+}
+
+/* Alinea el botón con los controles, bajo la altura de la etiqueta. */
+.quitar {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 720px) {
+  .rejilla {
+    grid-template-columns: 1fr;
+  }
+
+  .filaCodigo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .filaCodigo > :nth-child(2),
+  .filaCodigo > :nth-child(3) {
+    grid-column: 1;
+  }
+
+  .quitar {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

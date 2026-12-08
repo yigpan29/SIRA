@@ -49,9 +49,9 @@ backend/
 │   ├── db/session.py           # motor diferido (lru_cache) y sesión por petición
 │   ├── models/                 # una entidad por archivo (PRD §9); enums.py en Python puro
 │   ├── schemas/                # contratos Pydantic
-│   ├── services/salud.py       # verificación de dependencias (sin FastAPI)
+│   ├── services/               # reglas de negocio: salud, autenticación, inventario, reorden, auditoría…
 │   ├── api/v1/                 # routers bajo /api/v1: solo traducen HTTP ↔ servicio
-│   ├── repositories/           # cuentas, sesiones e intentos (issue 03)
+│   ├── repositories/           # cuentas, sesiones e intentos (03); productos, proveedores y catálogos (04)
 │   └── migrations/             # Alembic
 └── tests/                      # pytest contra PostgreSQL real
 ```
@@ -132,13 +132,47 @@ services/cuenta_administrativa.py <── app/sembrar_cuenta.py (al arrancar el 
 - **Puerto y adaptador en la frontera con la IA (issue 05).** `services` define una interfaz (`typing.Protocol`), por ejemplo `ExtractorFacturas.extraer(archivo) -> ExtraccionFactura`. Hay un adaptador MCP en el backend y un doble de prueba en las pruebas (AGENTS §10). El esquema Pydantic del contrato PRD §8.1 actúa como capa anticorrupción: ningún dato de la IA entra al dominio sin validarse.
 - **Agregado `entrada` (issue 06).** `entrada` es la raíz de su agregado (`entrada_detalle`, `factura`, `archivo_factura`). Su confirmación es una única operación del servicio de entradas, que llama a los servicios de inventario y de costos. `movimiento_inventario`, `historial_costo` y `auditoria` son libros mayores que solo crecen.
 
+### Productos, proveedores y catálogos (issue 04)
+
+Diseñada con la skill `architecture-patterns`, sobre las mismas capas. Ninguna capa nueva.
+
+```text
+api/v1/{productos,proveedores,catalogos}.py   router privado; traducen excepciones de negocio a 404/409/422
+        │
+        ├──> services/productos.py ──────┬──> services/inventario.py  (único que mueve existencias, RN-02 a RN-05)
+        ├──> services/proveedores.py     ├──> services/reorden.py     (único que decide el estado, RN-25)
+        ├──> services/catalogos.py       ├──> services/auditoria.py   (escribe en la misma transacción)
+        │                                └──> services/integridad.py  (traduce violaciones de unicidad)
+        └──> repositories/{productos,proveedores,catalogos,busqueda}.py ──> models
+```
+
+- **Servicio único de inventario** (`services/inventario.py`):
+  - `asentar` bloquea la fila del producto (`SELECT … FOR UPDATE`) y calcula el saldo posterior. Rechaza un saldo negativo antes de que lo haga el `CHECK` de PostgreSQL.
+  - Escribe el movimiento, actualiza `producto.existencias` y registra la auditoría sin confirmar: confirma quien orquesta (`registrar_salida`, `registrar_ajuste` o `productos.crear` con existencias iniciales).
+  - La issue 06 reutilizará `asentar` para las entradas confirmadas.
+- **Función única de reorden** (`services/reorden.py`):
+  - `estado_de` es una función pura (inactivo → `INACTIVO`; ≤ 0 → `AGOTADO`; ≤ punto de reorden → `REABASTECER`; si no, `DISPONIBLE`).
+  - `condicion` expresa la misma regla en SQL para el filtro de existencias. Una prueba recorre todos los estados y comprueba que ambas coinciden.
+  - El frontend recibe `estado_existencias` ya calculado y no conoce el umbral.
+- **Auditoría** (`services/auditoria.py`): acciones con nombre fijo y valores serializables (`Decimal` como texto, sin contraseñas ni contenidos de archivos), en la misma sesión que la operación.
+- **Unicidad con dos defensas.** El servicio comprueba antes de escribir y responde `409` con un mensaje claro. `services/integridad.py` captura el `IntegrityError` de una petición simultánea, identifica la restricción por su nombre (convención de nombres) y lanza la misma excepción de negocio.
+- **La edición también bloquea.** `productos.actualizar` toma el mismo `FOR UPDATE` que el inventario: un cambio de unidad base no puede cruzarse con un movimiento simultáneo (RN-05).
+- **Errores ligados a un campo.** `api/errores.error_en_campo` añade `errores` a un `409` o `422` de negocio, como el código repetido o la unidad no modificable, para que el formulario lo muestre junto al campo.
+- **Búsqueda con `ILIKE`.** `repositories/busqueda.py` escapa `%`, `_` y `\`, así que buscar "50%" no se convierte en un comodín.
+- **Contrato estricto de entrada.** Los esquemas de entrada rechazan campos desconocidos (`extra="forbid"`) y `null` en campos obligatorios de un `PATCH`, para que nunca lleguen a la base de datos como `500`.
+- **Salida decimal con escala fija.** `CantidadSalida` y `CostoSalida` tienen 4 decimales, y `FactorSalida` tiene 6. El frontend calcula con `BigInt` escalado, nunca con `float` (RN-18).
+- **Lo que no se adopta:**
+  - Repositorio genérico o paginador abstracto: hay dos listados paginados y comparten `Pagina[T]`.
+  - Capa de dominio separada: se mantiene la decisión de la issue 01.
+  - `GET /productos/{id}/costos` (RF-15, parte de costos) se deja a la issue 07, que crea el servicio de costos.
+
 ## Frontend
 
 ```text
 frontend/src/
 ├── main.tsx                 # monta App e importa los estilos globales
 ├── App.tsx                  # BrowserRouter > ProveedorAvisos > RutasApp
-├── api/                     # cliente fetch (/api/v1, errores en español) y salud
+├── api/                     # cliente fetch (/api/v1, errores en español), salud, sesión e inventario
 ├── types/                   # tipos alineados con los esquemas Pydantic
 ├── routes/
 │   ├── modulos.ts           # fuente única: menú, rutas y títulos de los 7 módulos
@@ -148,8 +182,11 @@ frontend/src/
 │   └── ui/                  # componentes reutilizables (Boton, BotonIcono, Tarjeta, Tabla, Modal, Campana, avisos, tooltip…)
 ├── features/
 │   ├── modulos/             # página provisional de módulo y página no encontrada
+│   ├── productos/           # listado, detalle (ficha de kárdex), formulario, movimientos y catálogos (issue 04)
+│   ├── proveedores/         # listado y formulario (issue 04)
 │   └── desarrollo/          # catálogo de componentes (excluido de producción)
-├── hooks/                   # useConsultaMedia, useTituloDocumento, usePreferenciaMenu, useTooltipDescartable
+├── hooks/                   # useConsultaMedia, useTituloDocumento, usePreferenciaMenu, useTooltipDescartable, useConsulta
+├── lib/                     # cantidades (aritmética decimal con BigInt), fechas y errores de formulario
 ├── styles/                  # tokens.css (diseño "albarán de almacén") y base.css
 └── test/configuracion.ts    # configuración de Vitest (jsdom, polyfill de <dialog>, matchMedia)
 ```
@@ -160,13 +197,20 @@ Diseño, rutas y catálogo de componentes: [`specs/interfaz.md`](interfaz.md) (i
 - **Estilos:** CSS Modules por componente y variables CSS en `styles/tokens.css`. No se añadió biblioteca de componentes ni de estilos.
 - **Iconos:** `lucide-react` (aprobado por la dirección).
 - **Preferencias de interfaz:** el estado del menú lateral (contraído / oculto) se guarda en `localStorage` del navegador (`usePreferenciaMenu`). Es una preferencia de presentación local; no se envía al backend ni se guarda en la base de datos.
-- **Consultas HTTP:** se decide en la issue 04 (decisión de la dirección). Hasta entonces se usa `api/cliente.ts`.
+- **Consultas HTTP (issue 04):** no se añade biblioteca. El hook propio `useConsulta` (unas 60 líneas) cubre lo que necesitan los listados y el detalle:
+  - estado de carga y de error;
+  - cancelación con `AbortController` al cambiar los filtros;
+  - descarte de respuestas obsoletas por clave;
+  - `recargar()` tras una mutación.
+
+  No hay caché compartida ni reintentos. Si las issues 06 u 08 los necesitan, la dirección valorará una biblioteca (AGENTS §13.4). **Pendiente de validar por la dirección.**
+- **Filtros en la URL:** los listados guardan búsqueda, filtros y página en la cadena de consulta. Así se pueden enlazar, sobreviven a recargar y el botón Atrás funciona. "Productos de este proveedor" es un enlace a `/productos?proveedor=ID`.
 - **Catálogo de componentes:** `/desarrollo/componentes` se carga con `lazy` solo si `import.meta.env.DEV`; Vite elimina la rama en producción.
 - **Pruebas:** Vitest + Testing Library + jsdom (`npm test`).
 
 Pendiente para la issue 05: nginx limita el cuerpo de las peticiones a 1 MB por defecto. Para admitir facturas de 20 MB (RNF-04) habrá que configurar `client_max_body_size` al implementar la carga de archivos.
 
-TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Bibliotecas pendientes (AGENTS §13.4): consultas HTTP (issue 04) y gráficos (issue 08).
+TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Biblioteca pendiente (AGENTS §13.4): gráficos (issue 08).
 
 ## Servidor MCP
 

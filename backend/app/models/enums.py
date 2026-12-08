@@ -52,3 +52,12 @@ class EstadoCosto(str, enum.Enum):
     VIGENTE = "VIGENTE"
     REVERTIDO = "REVERTIDO"
 
+
+class EstadoExistencias(str, enum.Enum):
+    """Estado de existencias de un producto (PRD §6.3). Es un valor **calculado**:
+    no se almacena en ninguna tabla. La regla vive en `app.services.reorden`."""
+
+    AGOTADO = "AGOTADO"
+    REABASTECER = "REABASTECER"
+    DISPONIBLE = "DISPONIBLE"
+    INACTIVO = "INACTIVO"

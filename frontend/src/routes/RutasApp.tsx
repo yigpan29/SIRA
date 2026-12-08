@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { IndicadorCarga } from '../components/ui/IndicadorCarga'
 import { LayoutAutenticacion } from '../components/layout/LayoutAutenticacion'
@@ -7,12 +7,21 @@ import { RUTA_INICIAR_SESION } from '../features/autenticacion/destinoTrasSesion
 import { PaginaInicioSesion } from '../features/autenticacion/PaginaInicioSesion'
 import { RutaProtegida } from '../features/autenticacion/RutaProtegida'
 import { PaginaModulo } from '../features/modulos/PaginaModulo'
+import { PaginaDetalleProducto } from '../features/productos/PaginaDetalleProducto'
+import { PaginaProductos } from '../features/productos/PaginaProductos'
+import { PaginaProveedores } from '../features/proveedores/PaginaProveedores'
 import { PaginaNoEncontrada } from '../features/modulos/PaginaNoEncontrada'
 import { MODULOS, RUTA_INICIO } from './modulos'
 
 // Solo en desarrollo: Vite reemplaza import.meta.env.DEV por `false` en producción y el
 // catálogo (con sus datos de demostración) queda fuera de la compilación.
 const CatalogoComponentes = import.meta.env.DEV ? lazy(() => import('../features/desarrollo/CatalogoComponentes')) : null
+
+/** Módulos ya implementados (issue 04 en adelante); el resto muestra `PaginaModulo`. */
+const PAGINAS_IMPLEMENTADAS: Record<string, ComponentType> = {
+  '/productos': PaginaProductos,
+  '/proveedores': PaginaProveedores,
+}
 
 /**
  * Rutas de la aplicación, con dos layouts independientes:
@@ -30,9 +39,17 @@ export function RutasApp() {
       <Route element={<RutaProtegida />}>
         <Route element={<LayoutPrincipal />}>
           <Route index element={<Navigate to={RUTA_INICIO} replace />} />
-          {MODULOS.map((modulo) => (
-            <Route key={modulo.ruta} path={modulo.ruta} element={<PaginaModulo modulo={modulo} />} />
-          ))}
+          {MODULOS.map((modulo) => {
+            const Pagina = PAGINAS_IMPLEMENTADAS[modulo.ruta]
+            return (
+              <Route
+                key={modulo.ruta}
+                path={modulo.ruta}
+                element={Pagina ? <Pagina /> : <PaginaModulo modulo={modulo} />}
+              />
+            )
+          })}
+          <Route path="/productos/:id" element={<PaginaDetalleProducto />} />
           {CatalogoComponentes && (
             <Route
               path="/desarrollo/componentes"

@@ -1,0 +1,200 @@
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin-bottom: var(--e-3);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+  text-decoration: none;
+}
+
+.volver:hover {
+  text-decoration: underline;
+}
+
+.aviso {
+  margin-bottom: var(--e-4);
+}
+
+.ficha {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  gap: var(--e-4);
+  align-items: stretch;
+}
+
+.seccion {
+  margin-top: var(--e-5);
+}
+
+/*
+ * Ficha de kárdex: la única pieza con voz propia de esta pantalla. Una tarjeta de existencias
+ * con el filo de tinta del menú y la cifra en DIN grande, como el saldo escrito en la ficha
+ * de cartón del almacén. Todo lo demás de la página es sobrio.
+ */
+.existencias {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--e-3);
+  padding: var(--e-4) var(--e-5) var(--e-5);
+  border: 1px solid var(--linea);
+  border-top: 6px solid var(--tinta);
+  border-radius: var(--radio-tarjeta);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 calc(2rem - 1px), var(--linea-suave) calc(2rem - 1px) 2rem),
+    var(--papel);
+}
+
+.rotulo {
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--grafito-suave);
+}
+
+.cifra {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  font-family: var(--fuente-rotulo);
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--tinta);
+}
+
+.unidad {
+  font-size: var(--texto-l);
+  font-weight: 600;
+  color: var(--grafito-suave);
+}
+
+.umbral {
+  display: grid;
+  gap: var(--e-2);
+  width: 100%;
+  margin: var(--e-2) 0 0;
+  padding-top: var(--e-3);
+  border-top: 1px dashed var(--linea-fuerte);
+}
+
+.umbral > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--e-3);
+}
+
+.umbral dt {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.umbral dd {
+  margin: 0;
+  font-family: var(--fuente-rotulo);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--e-4) var(--e-5);
+  margin: 0;
+}
+
+.datos dt {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--grafito-suave);
+}
+
+.datos dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ancho {
+  grid-column: 1 / -1;
+}
+
+.ancho dd {
+  max-width: 70ch;
+}
+
+.codigos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codigos li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--e-3);
+  align-items: baseline;
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.codigos li:last-child {
+  border-bottom: none;
+}
+
+.proveedor {
+  font-weight: 600;
+}
+
+.codigo {
+  font-family: var(--fuente-rotulo);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tenue {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+  font-weight: 400;
+}
+
+.vacio {
+  padding: var(--e-4);
+  color: var(--grafito-suave);
+}
+
+.fecha {
+  white-space: nowrap;
+}
+
+/* Debe y haber del kárdex: el signo y el color dicen lo mismo (no depende solo del color). */
+.debe {
+  font-weight: 600;
+  color: var(--rojo-sello);
+}
+
+.haber {
+  font-weight: 600;
+  color: var(--verde-conforme);
+}
+
+.saldo {
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+@media (max-width: 900px) {
+  .ficha {
+    grid-template-columns: 1fr;
+  }
+
+  .codigos li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

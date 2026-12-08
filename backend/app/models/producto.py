@@ -1,9 +1,15 @@
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, String, Text, text, true
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, Cantidad, CostoUnitario, IdPk, MarcasTiempo
+
+if TYPE_CHECKING:
+    from app.models.categoria import Categoria
+    from app.models.producto_proveedor import ProductoProveedor
+    from app.models.unidad_medida import UnidadMedida
 
 
 class Producto(MarcasTiempo, Base):
@@ -34,3 +40,10 @@ class Producto(MarcasTiempo, Base):
     # Nulo mientras no exista un costo normal confirmado (RN-15).
     costo_habitual: Mapped[Decimal | None] = mapped_column(CostoUnitario)
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+
+    categoria: Mapped["Categoria | None"] = relationship()
+    unidad_base: Mapped["UnidadMedida"] = relationship()
+    # Los códigos de proveedor se reemplazan al editar el producto (RF-11).
+    codigos_proveedor: Mapped[list["ProductoProveedor"]] = relationship(
+        back_populates="producto", cascade="all, delete-orphan", passive_deletes=False
+    )

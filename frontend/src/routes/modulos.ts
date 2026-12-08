@@ -43,7 +43,7 @@ export const MODULOS: readonly Modulo[] = [
   {
     ruta: '/proveedores',
     titulo: 'Proveedores',
-    descripcion: 'Datos de contacto e identificación fiscal.',
+    descripcion: 'Datos comerciales, de contacto e identificación fiscal.',
     proposito: 'Aquí podrás registrar proveedores, buscarlos por nombre o RUC y desactivarlos.',
     icono: Truck,
   },
@@ -80,3 +80,10 @@ export const MODULOS: readonly Modulo[] = [
 ]
 
 export const RUTA_INICIO = MODULOS[0].ruta
+
+/** Datos de un módulo por su ruta (para que cada página use el mismo título, descripción e icono del menú). */
+export function moduloDe(ruta: string): Modulo {
+  const modulo = MODULOS.find((m) => m.ruta === ruta)
+  if (!modulo) throw new Error(`Módulo desconocido: ${ruta}`)
+  return modulo
+}

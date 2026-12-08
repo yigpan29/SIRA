@@ -12,6 +12,8 @@ export interface PropsModal {
   pie?: ReactNode
   /** Impide cerrar con Esc, el fondo o la X (p. ej. mientras se guarda). */
   bloqueado?: boolean
+  /** `amplio` para formularios con varias columnas o tablas (p. ej. alta de producto). */
+  ancho?: 'normal' | 'amplio'
 }
 
 /**
@@ -19,7 +21,16 @@ export interface PropsModal {
  * fondo. Al cerrarse, el foco vuelve al elemento que lo abrió. Un hijo marcado con
  * `data-foco-inicial` recibe el foco al abrir; si no hay, el primero enfocable.
  */
-export function Modal({ abierto, alCerrar, titulo, descripcion, children, pie, bloqueado = false }: PropsModal) {
+export function Modal({
+  abierto,
+  alCerrar,
+  titulo,
+  descripcion,
+  children,
+  pie,
+  bloqueado = false,
+  ancho = 'normal',
+}: PropsModal) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const disparador = useRef<Element | null>(null)
   const idTitulo = useId()
@@ -48,7 +59,7 @@ export function Modal({ abierto, alCerrar, titulo, descripcion, children, pie, b
   return (
     <dialog
       ref={dialogo}
-      className={estilos.modal}
+      className={ancho === 'amplio' ? `${estilos.modal} ${estilos.amplio}` : estilos.modal}
       aria-labelledby={idTitulo}
       aria-describedby={descripcion ? idDescripcion : undefined}
       onCancel={(evento) => {

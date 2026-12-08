@@ -113,6 +113,16 @@ Tercera pasada (más colorido y premium, dirección "tinta azul calco" elegida p
 | Color de acento distinto en cada tarjeta | Color sin información | El color se concentra en el menú, el sello del módulo, las cabeceras de tabla y las acciones. Los estados conservan sus colores semánticos |
 | Anillo de foco azul sobre el menú oscuro | Se pierde sobre la tinta | Cinta amarilla de señalización con un filo de tinta (9,1:1 sobre tinta) |
 
+Cuarta pasada (módulos Productos y Proveedores, issue 04):
+
+| Primera idea | Por qué era genérica | Decisión final |
+|---|---|---|
+| Fila de cuatro tarjetas de indicadores ("Existencias", "Punto de reorden", "Estado", "Último movimiento") en el detalle de producto | Rasgo 4 y el héroe por defecto: número grande, etiqueta pequeña, repetido | Una sola **ficha de kárdex**: la cifra de existencias en DIN grande sobre papel rayado, con el filo de tinta del menú y el punto de reorden escrito como renglón de la ficha. Es el único elemento con voz propia de la pantalla |
+| Historial de movimientos como lista de tarjetas con icono y color por tipo | Decoración que no se puede leer en columna | Tabla de libro mayor: cantidad con signo (entrada positiva, salida "−"), el saldo después de cada movimiento, en cifras tabulares alineadas a la derecha. Así se lee como el kárdex en papel |
+| Píldoras de color sin texto para el estado de existencias | Dependen solo del color | `InsigniaExistencias` con icono y texto (Agotado, Reabastecer, Disponible, Inactivo), calculada en el backend |
+| Formulario de salida que solo pide una cantidad | No muestra la consecuencia | Vista previa en forma de renglón de kárdex (saldo actual − salida = saldo resultante), calculada con `BigInt`. Si el resultado sería negativo, lo dice antes de enviar |
+| Página aparte para gestionar categorías y unidades | Pantalla nueva fuera del menú del PRD §11 | Un modal dentro de Productos, con el conmutador Categorías / Unidades y edición en línea |
+
 ## Navegación y rutas
 
 Una sola fuente de verdad, `src/routes/modulos.ts`, alimenta el menú lateral, las rutas y el título del documento.
@@ -128,6 +138,8 @@ Una sola fuente de verdad, `src/routes/modulos.ts`, alimenta el menú lateral, l
 | `/reportes` | Reportes | RF-45 a RF-48 | 08 |
 | `/auditoria` | Auditoría | RF-49 a RF-51 | 09 |
 | cualquier otra | Página no encontrada | — | 02 |
+
+Además, `/productos/:id` muestra el detalle de un producto (issue 04).
 
 Mientras un módulo no esté implementado, su página muestra el encabezado del módulo y un estado vacío que explica qué podrá hacerse allí. **No se muestran datos de ejemplo** (AGENTS §1.3).
 
@@ -224,6 +236,44 @@ Verificado en el navegador a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 
 - El token CSRF vive solo en memoria (ni `localStorage` ni la URL). Al recargar, `ProveedorSesion` lo recupera con `GET /sesion`, siempre que la respuesta siga vigente.
 - nginx envía CSP `default-src 'self'` y `frame-ancestors 'none'`, además de `nosniff` y `Referrer-Policy`.
 
+## Productos y proveedores (issue 04)
+
+Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
+
+- **Listado de productos** (`/productos`):
+  - Filtros en la URL: búsqueda por nombre o código (interno o de proveedor), categoría, proveedor, estado del producto (activos por defecto, inactivos, todos) y estado de existencias.
+  - Tabla con código, nombre, categoría, existencias con unidad, punto de reorden e insignias de existencias y de estado.
+  - Acciones: "Nuevo producto" (al guardar, abre el detalle) y "Categorías y unidades" (modal de catálogos).
+- **Detalle de producto** (`/productos/:id`):
+  - Ficha de kárdex, datos generales y códigos de proveedor con su factor de conversión.
+  - Historial de movimientos paginado.
+  - Acciones: editar, registrar salida, registrar ajuste por conteo, desactivar o reactivar (con `DialogoConfirmacion`).
+  - Un producto inexistente muestra un estado "no encontrado" con enlace al listado.
+- **Formulario de producto:**
+  - Campos: código interno, nombre, descripción, categoría, unidad base, punto de reorden, existencias iniciales (solo al crear) y filas de códigos de proveedor.
+  - Los selectores ofrecen solo opciones activas, más el valor actual si ya está desactivado.
+  - Los errores del backend (`409`, `422`) se muestran junto al campo. Los de `codigos_proveedor.N.*` van a su fila.
+  - Reorden y existencias iniciales empiezan vacíos y son obligatorios. Con un "0" ya escrito, teclear "10" dejaba "100".
+  - Si no cargan las categorías, unidades o proveedores, el formulario muestra el error con "Reintentar" en lugar de quedarse cargando.
+- **Salidas y ajustes:**
+  - `DialogoMovimiento` pide la cantidad (salida) o el conteo físico (ajuste) y el motivo, y muestra el saldo resultante.
+  - El backend sigue siendo la autoridad: un `409` por existencias insuficientes se muestra en el diálogo.
+  - Mientras se guarda, Esc y el clic en el fondo no cierran el diálogo, porque cerrarlo no cancelaría la operación. Lo mismo vale para los formularios de producto y proveedor.
+- **Proveedores** (`/proveedores`):
+  - Búsqueda por nombre comercial o RUC, y filtro de estado.
+  - Formulario modal con datos comerciales y de contacto.
+  - Desactivar o reactivar con confirmación.
+  - "Productos" abre el listado de productos filtrado por ese proveedor. Las facturas del proveedor se consultarán en el módulo Facturas (issue 06).
+- **Cantidades y costos:** `lib/cantidades.ts` formatea con coma de miles y punto decimal ("1,250.5"). Valida con las mismas reglas que el backend: no negativas, hasta 4 decimales, y factor mayor que cero con hasta 6. Los costos se muestran con la moneda fija "USD" mientras el PRD no defina otra.
+  - Al escribir, **solo el punto es decimal**. Una coma se rechaza con "Usa punto para los decimales (12.5) y no escribas separador de miles.". Si se aceptara como decimal, "1,250" copiado de la ficha se registraría como 1.25.
+- **Fechas:** con el mes en letras ("8 dic 2026, 4:18 p. m."). `dateStyle: 'medium'` en `es-PA` da "12/08/2026", que se lee como 12 de agosto.
+- **Listados:**
+  - La vista inicial muestra solo los activos, así que un listado vacío dice "No hay productos activos" o "No hay proveedores activos" y explica cómo ver los desactivados.
+  - Una página fuera de rango ofrece "Ir a la primera página".
+  - Si la URL cambia por fuera de la barra (Atrás, el menú), los filtros la siguen.
+  - Elegir existencias "Inactivo" con "Activos" pasa el estado del producto a "Activos e inactivos", porque la combinación saldría siempre vacía.
+
+
 ## Componentes reutilizables (`src/components/ui/`)
 
 | Componente | Función | Accesibilidad |
@@ -234,7 +284,7 @@ Verificado en el navegador a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 
 | `Paginacion` | Página anterior y siguiente, "Página X de Y" | `nav` con etiqueta; en los límites, `aria-disabled` (el foco no se pierde al llegar a la última página) |
 | `BarraFiltros` | Agrupa filtros, con "Aplicar filtros" y "Limpiar" | `role="search"` |
 | `Campo` + `EntradaTexto`, `Selector`, `AreaTexto` | Etiqueta, ayuda, error y marca de opcional | `label` asociado, `aria-invalid`, `aria-describedby` |
-| `Modal` | Diálogo nativo `<dialog>` | Foco atrapado, Esc cierra, el foco vuelve al disparador. Si el navegador lo cierra por su cuenta (Chrome, segundo Esc), se resincroniza: bloqueado se vuelve a mostrar |
+| `Modal` | Diálogo nativo `<dialog>`; `ancho="amplio"` (48 rem) para formularios con varias columnas (issue 04) | Foco atrapado, Esc cierra, el foco vuelve al disparador. Si el navegador lo cierra por su cuenta (Chrome, segundo Esc), se resincroniza: bloqueado se vuelve a mostrar |
 | `DialogoConfirmacion` | Confirmar operaciones que alteran existencias o desactivan (PRD §11) | El botón nombra la acción ("Desactivar producto") |
 | `ProveedorAvisos` / `useAvisos` | Mensajes de confirmación y error | Éxito e información en una zona `aria-live="polite"` y errores con `role="alert"` fuera de ella (sin doble anuncio); los errores no desaparecen solos; el plazo de 5 s se detiene con el puntero o el foco encima |
 | `Alerta` | Mensaje en línea de error, advertencia, información o éxito | `role="alert"` en errores |
@@ -257,7 +307,7 @@ Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
 ## Pruebas
 
-Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red.
+Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red. Con la issue 04 son 327 pruebas en 31 archivos, que cubren productos, proveedores, catálogos, movimientos, filtros en la URL y cantidades. `src/test/simularApi.ts` simula la API con una tabla de rutas y `src/test/datosInventario.ts` tiene datos ficticios con la forma de los esquemas.
 
 Accesibilidad adicional:
 

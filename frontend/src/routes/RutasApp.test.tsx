@@ -34,6 +34,9 @@ function enlacesActivos() {
     .filter((enlace) => enlace.getAttribute('aria-current') === 'page')
 }
 
+/** Módulos implementados (issue 04): ya no muestran la página provisional. */
+const IMPLEMENTADOS = new Set(['/productos', '/proveedores'])
+
 describe('Navegación de la aplicación', () => {
   beforeEach(() => {
     simularApi()
@@ -67,7 +70,7 @@ describe('Navegación de la aplicación', () => {
     expect(screen.getByRole('main')).not.toHaveFocus()
   })
 
-  it.each(MODULOS.map((modulo) => [modulo.titulo, modulo] as const))(
+  it.each(MODULOS.filter((m) => !IMPLEMENTADOS.has(m.ruta)).map((modulo) => [modulo.titulo, modulo] as const))(
     'la ruta de %s muestra su título, el estado vacío y actualiza la pestaña',
     async (_titulo, modulo) => {
       await renderizarEn(modulo.ruta)
@@ -86,6 +89,21 @@ describe('Navegación de la aplicación', () => {
       const activos = enlacesActivos()
       expect(activos).toHaveLength(1)
       expect(activos[0]).toHaveAttribute('href', modulo.ruta)
+    },
+  )
+
+  it.each(MODULOS.filter((m) => IMPLEMENTADOS.has(m.ruta)).map((modulo) => [modulo.titulo, modulo] as const))(
+    'la ruta de %s muestra el módulo real con datos del backend, no el aviso provisional',
+    async (_titulo, modulo) => {
+      await renderizarEn(modulo.ruta)
+      const principal = screen.getByRole('main')
+      expect(within(principal).getByRole('heading', { level: 1, name: modulo.titulo })).toBeInTheDocument()
+      expect(within(principal).getByText(modulo.descripcion)).toBeInTheDocument()
+      expect(within(principal).queryByText('Este módulo todavía no está disponible')).not.toBeInTheDocument()
+      // Listado real: la tabla consulta el backend (aquí, sin registros).
+      expect(await within(principal).findByRole('table')).toBeInTheDocument()
+      expect(document.title).toBe(`${modulo.titulo} | SIRA`)
+      expect(enlacesActivos()[0]).toHaveAttribute('href', modulo.ruta)
     },
   )
 

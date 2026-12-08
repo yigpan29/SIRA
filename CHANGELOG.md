@@ -4,6 +4,60 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Issue 04: Gestión de productos y proveedores
+
+- **Productos (RF-09 a RF-16):**
+  - `GET/POST /api/v1/productos`, `GET/PATCH /api/v1/productos/{id}`;
+  - código interno único, guardado en mayúsculas;
+  - categoría, unidad base, punto de reorden y descripción;
+  - códigos de proveedor (únicos por proveedor) con factor de conversión opcional;
+  - existencias iniciales al crear, como primer movimiento `EXISTENCIAS_INICIALES` del libro mayor;
+  - desactivar y reactivar, sin borrar nunca (RN-08);
+  - no se puede cambiar la unidad base si el producto ya tiene movimientos.
+- **Movimientos (RF-13 a RF-15):**
+  - `POST /api/v1/productos/{id}/movimientos` registra salidas manuales y ajustes por conteo físico, siempre con motivo;
+  - `GET /api/v1/productos/{id}/movimientos` devuelve el historial paginado con saldo anterior y posterior.
+- **Servicio único de inventario** (`services/inventario.py`):
+  - bloqueo `SELECT … FOR UPDATE`;
+  - rechaza existencias negativas antes del `CHECK` de PostgreSQL;
+  - movimiento, existencias y auditoría en la misma transacción.
+- **Función única de reorden** (`services/reorden.py`): estados AGOTADO, REABASTECER, DISPONIBLE e INACTIVO, en Python y en SQL, con una prueba que exige que ambos coincidan.
+- **Búsqueda y filtros (RF-16):**
+  - por nombre, código interno o código de proveedor;
+  - por categoría, proveedor, estado del producto y estado de existencias;
+  - paginados, con `%` y `_` escapados.
+- **Proveedores (RF-17, RF-18):**
+  - `GET/POST /api/v1/proveedores`, `GET/PATCH /api/v1/proveedores/{id}`;
+  - datos comerciales, de contacto y RUC;
+  - búsqueda por nombre o RUC, filtro de estado, desactivar y reactivar.
+- **Catálogos:**
+  - `GET/POST/PATCH /api/v1/categorias` y `/api/v1/unidades`, con desactivación;
+  - migración `4a33f3ae224e`: índices únicos sin distinguir mayúsculas para nombres de categoría y de unidad, y abreviaturas de unidad.
+- **Auditoría** (`services/auditoria.py`): creación, modificación, desactivación y reactivación de productos y proveedores; creación y modificación de catálogos (la desactivación se registra como modificación de `activo`); y cada movimiento. Todo en la misma transacción de la operación.
+- **Errores:** `409` con mensaje en español para duplicados, también en peticiones simultáneas (`services/integridad.py`). Los `422` rechazan campos desconocidos y `null` en campos obligatorios.
+- **Frontend:**
+  - módulos Productos (listado, detalle con ficha de kárdex, formulario, salidas, ajustes y catálogos) y Proveedores (listado y formulario), diseñados con la skill `frontend-design`;
+  - filtros en la URL;
+  - aritmética decimal con `BigInt`;
+  - hook `useConsulta` para las consultas, sin biblioteca nueva;
+  - `Modal` admite `ancho="amplio"`.
+- **Pruebas:**
+  - backend: de 108 a 327, contra PostgreSQL `sira_test`. Cubren reorden (Python y SQL), inventario y concurrencia, la API de productos, proveedores y catálogos, y la seguridad de las 16 rutas nuevas;
+  - frontend: de 215 a 327. Cubren cantidades, filtros, validaciones, páginas y diálogos;
+  - se comprobaron por mutación 10 puntos del backend y 11 del frontend.
+- **Correcciones durante la verificación** (navegador y agente de revisión):
+  - en un `POST /movimientos`, `Body(...)` perdía el discriminador `tipo` y el `422` de una salida mezclaba errores del ajuste; ahora se usa `Annotated[…, Body()]`, y `errores` nombra el campo sin la etiqueta de la unión;
+  - la coma solo se aceptaba como decimal al escribir, pero se muestra como separador de miles; ahora se rechaza con un mensaje, para que "1,250" no se registre como 1.25;
+  - reorden y existencias iniciales ya no empiezan con un "0" escrito, que convertía "10" en "100";
+  - fechas con el mes en letras, sin el ambiguo "12/08/2026";
+  - si fallaban los catálogos, el formulario de producto se quedaba cargando; ahora muestra el error con "Reintentar";
+  - la edición de producto bloquea la fila, igual que el inventario, para que un cambio de unidad no se cruce con un movimiento simultáneo;
+  - los errores de negocio de un campo (código repetido, unidad no modificable) y los de cada fila de códigos de proveedor se muestran junto a su campo;
+  - el listado vacío por defecto ya no dice "Todavía no hay…" cuando existen registros desactivados;
+  - una página fuera de rango ofrece volver a la primera;
+  - los filtros siguen a la URL al usar Atrás o el menú;
+  - los diálogos no se cierran mientras se guarda.
+
 ### Añadido — Issue 03: Autenticación y seguridad
 
 - **Cuenta administrativa única** sembrada al arrancar el contenedor (`python -m app.sembrar_cuenta`) desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA`:

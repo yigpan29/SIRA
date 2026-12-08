@@ -23,15 +23,24 @@ export type Manejador = (opciones: RequestInit | undefined) => Response | Promis
 /** Clave de la tabla: "MÉTODO /api/v1/ruta", p. ej. "DELETE /api/v1/sesion". */
 export type TablaApi = Record<string, Manejador>
 
+/** Colección paginada vacía, como la devuelve el backend sin registros. */
+export const PAGINA_VACIA = { elementos: [], total: 0, pagina: 1, por_pagina: 20, total_paginas: 1 }
+
 const TABLA_POR_DEFECTO: TablaApi = {
   'GET /api/v1/salud': () => respuestaJson(SALUD_CORRECTA),
+  // Módulos de la issue 04: sin registros por defecto (cada prueba añade los suyos).
+  'GET /api/v1/productos': () => respuestaJson(PAGINA_VACIA),
+  'GET /api/v1/proveedores': () => respuestaJson(PAGINA_VACIA),
+  'GET /api/v1/categorias': () => respuestaJson([]),
+  'GET /api/v1/unidades': () => respuestaJson([]),
   'GET /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'POST /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'DELETE /api/v1/sesion': () => new Response(null, { status: 204 }),
 }
 
+/** Ruta sin la consulta (`?pagina=2`): la tabla se indexa por ruta; la consulta se lee con `consultaDe`. */
 function rutaDe(entrada: RequestInfo | URL): string {
-  if (typeof entrada === 'string') return entrada
+  if (typeof entrada === 'string') return entrada.split('?')[0]
   if (entrada instanceof URL) return entrada.pathname
   return new URL(entrada.url).pathname
 }
@@ -53,6 +62,32 @@ export function simularApi(rutas: TablaApi = {}) {
 /** Simula que no hay sesión: GET /sesion responde 401. */
 export function simularSinSesion(rutas: TablaApi = {}) {
   return simularApi({ 'GET /api/v1/sesion': respuestaSinSesion, ...rutas })
+}
+
+/** Parámetros de consulta de una petición (`/api/v1/productos?activo=true` → `activo=true`). */
+export function consultaDe(entrada: RequestInfo | URL): URLSearchParams {
+  if (typeof entrada === 'string') return new URLSearchParams(entrada.split('?')[1] ?? '')
+  if (entrada instanceof URL) return entrada.searchParams
+  return new URL(entrada.url).searchParams
+}
+
+/** Una llamada registrada por el espía de fetch, ya interpretada. */
+export interface LlamadaApi {
+  consulta: URLSearchParams
+  /** Cuerpo JSON enviado, ya interpretado; `undefined` si no hubo cuerpo. */
+  cuerpo: unknown
+  opciones: RequestInit | undefined
+}
+
+/** Llamadas a "MÉTODO /api/v1/ruta" (sin la consulta), en el orden en que se hicieron. */
+export function llamadasA(espia: ReturnType<typeof simularApi>, clave: string): LlamadaApi[] {
+  return espia.mock.calls
+    .filter(([entrada, opciones]) => `${(opciones?.method ?? 'GET').toUpperCase()} ${rutaDe(entrada)}` === clave)
+    .map(([entrada, opciones]) => ({
+      consulta: consultaDe(entrada),
+      cuerpo: typeof opciones?.body === 'string' ? (JSON.parse(opciones.body) as unknown) : undefined,
+      opciones,
+    }))
 }
 
 /** Cabeceras enviadas en una llamada simulada a fetch, como objeto plano. */

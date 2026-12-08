@@ -1,0 +1,61 @@
+.cifra {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Renglón de kárdex: saldo anterior, movimiento y saldo resultante, con filo de tinta. */
+.vistaPrevia {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--linea);
+  border-left: 4px solid var(--tinta);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel-tenue);
+  font-family: var(--fuente-rotulo);
+}
+
+.vistaPrevia > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--e-2) var(--e-3);
+}
+
+.vistaPrevia > div + div {
+  border-left: 1px dashed var(--linea-fuerte);
+}
+
+.vistaPrevia dt {
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.vistaPrevia dd {
+  margin: 0;
+  font-size: var(--texto-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultado dd {
+  font-size: var(--texto-l);
+  color: var(--tinta);
+}
+
+.resultado dd.negativo,
+.negativo {
+  color: var(--rojo-sello);
+}
+
+@media (max-width: 480px) {
+  .vistaPrevia {
+    grid-template-columns: 1fr;
+  }
+
+  .vistaPrevia > div + div {
+    border-left: none;
+    border-top: 1px dashed var(--linea-fuerte);
+  }
+}

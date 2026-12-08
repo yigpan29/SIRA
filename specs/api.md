@@ -117,3 +117,148 @@ Cuerpo (`CredencialesEntrada`):
 Las respuestas correctas de `/sesion` llevan `Cache-Control: no-store`, porque contienen el token CSRF. Las de error (`401`, `422`, `429`, `503`) no la llevan, ya que no contienen el token.
 
 Son públicos solo `GET /api/v1/salud` (healthcheck de Docker y estado de servicios), `POST /api/v1/sesion` y la documentación OpenAPI (`/api/docs`, `/api/openapi.json`). Swagger UI solo funciona por el puerto 8000 del backend: a través de nginx (8080), la política de seguridad de contenido bloquea sus recursos externos. Todo router nuevo se incluye en el router privado de `api/v1/router.py`, que exige sesión con `Depends(requerir_sesion)`. Una prueba recorre todas las rutas de la aplicación y falla si alguna fuera de esa lista responde sin sesión.
+
+## Productos, proveedores y catálogos — issue 04 (RF-09 a RF-18)
+
+Todas las rutas son privadas: exigen sesión, y las de escritura exigen además `X-CSRF-Token`. Los contratos están en `backend/app/schemas/{comunes,catalogos,proveedores,productos}.py`.
+
+**Convenciones comunes:**
+
+- **Decimales:**
+  - Las respuestas envían cantidades, costos y factores como **texto con la escala de su columna**: `"21.0000"` (cantidades y costos, `NUMERIC(14,4)`) y `"12.000000"` (factores, `NUMERIC(14,6)`). Nunca como número JSON, para que el cliente no los lea como coma flotante (RN-18).
+  - Las peticiones los aceptan como texto o número.
+  - Más decimales que los de la columna → `422` ("Admite como máximo 4 decimales."). No se redondea en silencio.
+- **Cuerpos de escritura estrictos:** un campo desconocido → `422` ("Este dato no se puede enviar aquí."). Por ejemplo, `existencias` en un `PATCH` de producto (RN-02).
+- **`PATCH` parcial:** solo se aplican los campos presentes.
+  - Los opcionales se vacían con `null`.
+  - Los obligatorios (nombre, código, unidad, punto de reorden, `activo`) responden `422` "Este dato es obligatorio." si llegan como `null`.
+- **Desactivar** es `PATCH {"activo": false}` y **reactivar** es `PATCH {"activo": true}`. Nada se borra (RN-08).
+- **Colecciones paginadas** (`Pagina[T]`): `{elementos, total, pagina, por_pagina, total_paginas}`. Parámetros `pagina` (≥ 1, por defecto 1) y `por_pagina` (1–100, por defecto 20).
+- **Búsqueda de texto:** sin distinguir mayúsculas y sin comodines (`%` y `_` se buscan literalmente).
+- **Errores ligados a un campo:** un error de negocio que corresponde a un campo también trae `errores`, igual que un `422`, para que el formulario lo muestre junto a él (`api/errores.error_en_campo`):
+  - código interno repetido (`409`, campo `codigo_interno`);
+  - categoría no válida (`422`, `categoria_id`);
+  - unidad no válida o no modificable (`422` o `409`, `unidad_base_id`).
+
+  Por ejemplo: `{"detail": "Ya existe un producto con el código interno «P-001».", "errores": [{"campo": "codigo_interno", "mensaje": "…"}]}`.
+- **Nombres de campo en `errores`:** sin el origen (`body`, `query`) ni la etiqueta de una unión discriminada. Una salida con cantidad negativa da `campo: "cantidad"`, no `SALIDA.cantidad`. Las filas de una lista llevan su índice: `codigos_proveedor.1.codigo`.
+- **Auditoría:** cada alta, modificación, desactivación, reactivación, salida y ajuste escribe un evento en `auditoria` en la misma transacción. Guarda el actor, la acción, la entidad y los valores anteriores y posteriores, con los decimales como texto. La consulta de auditoría es de la issue 09.
+
+### Catálogos (RF-10)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /categorias?solo_activas=` | — | `CategoriaSalida[]` (`id`, `nombre`, `activo`), por nombre | — |
+| `POST /categorias` | `{nombre}` (1–100) | `201` `CategoriaSalida` | `409` "Ya existe la categoría «…»." (sin distinguir mayúsculas) |
+| `PATCH /categorias/{id}` | `{nombre?, activo?}` | `CategoriaSalida` | `404`, `409` |
+| `GET /unidades?solo_activas=` | — | `UnidadSalida[]` (`id`, `nombre`, `abreviatura`, `activo`) | — |
+| `POST /unidades` | `{nombre (1–50), abreviatura (1–20)}` | `201` `UnidadSalida` | `409` "Ya existe una unidad con ese nombre o esa abreviatura." |
+| `PATCH /unidades/{id}` | `{nombre?, abreviatura?, activo?}` | `UnidadSalida` | `404`, `409` |
+
+### Proveedores (RF-17, RF-18)
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /proveedores?busqueda=&activo=&pagina=&por_pagina=` | `Pagina[ProveedorSalida]`. `busqueda` compara con el nombre comercial o el RUC. Sin `activo`, incluye activos e inactivos. Orden: activos primero y luego por nombre |
+| `POST /proveedores` | `{nombre_comercial (1–200), ruc?, telefono?, correo?, direccion?}` → `201`. El correo se valida por su forma |
+| `GET /proveedores/{id}` | `ProveedorSalida` o `404` "El proveedor no existe." |
+| `PATCH /proveedores/{id}` | Edición parcial, desactivación y reactivación |
+
+`ProveedorSalida`: `id`, `nombre_comercial`, `ruc`, `telefono`, `correo`, `direccion` y `activo`.
+
+No hay rutas de "productos del proveedor" ni de "facturas del proveedor" (PRD §5.4). Esas consultas usan el filtro `proveedor_id` de `GET /productos` y, en la issue 06, el de `GET /facturas` (CP-17).
+
+### Productos (RF-09, RF-11, RF-12, RF-14 a RF-16)
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /productos` | `Pagina[ProductoResumen]` con filtros **combinables** (todos se aplican a la vez, RF-16). Orden: activos primero y luego por nombre |
+| `POST /productos` | Alta (`ProductoEntrada`) → `201` `ProductoDetalle` |
+| `GET /productos/{id}` | `ProductoDetalle` o `404` "El producto no existe." |
+| `PATCH /productos/{id}` | Edición parcial (`ProductoActualizar`), desactivación y reactivación |
+
+Filtros de `GET /productos`:
+
+| Parámetro | Efecto |
+|---|---|
+| `busqueda` | Nombre, código interno o código de proveedor (contiene) |
+| `categoria_id` | Productos de esa categoría |
+| `proveedor_id` | Productos con al menos un código de ese proveedor |
+| `activo` | `true` / `false`; sin valor, todos |
+| `estado_existencias` | `AGOTADO` \| `REABASTECER` \| `DISPONIBLE` \| `INACTIVO`. La condición SQL sale de `services/reorden.condicion`, la misma regla que calcula el estado de cada fila |
+
+`ProductoEntrada`:
+
+```json
+{
+  "codigo_interno": "p-001",
+  "nombre": "Cemento gris 42.5 kg",
+  "descripcion": null,
+  "categoria_id": 1,
+  "unidad_base_id": 1,
+  "punto_reorden": "20",
+  "existencias_iniciales": "21",
+  "codigos_proveedor": [{ "proveedor_id": 1, "codigo": "cem-50", "factor_conversion": null }]
+}
+```
+
+- **`codigo_interno`:**
+  - se normaliza a mayúsculas y sin espacios en los extremos (`"p-001"` → `"P-001"`);
+  - es único: si se repite → `409` "Ya existe un producto con el código interno «P-001».".
+- **`codigos_proveedor`:** el código también se guarda en mayúsculas.
+  - Una pareja proveedor + código no apunta a dos productos (RF-11): `409` con el nombre del producto que ya lo usa.
+  - Repetida en la misma solicitud → `422`.
+  - El proveedor de un código **nuevo** debe estar activo (`422`). Un código que el producto ya tenía se conserva aunque su proveedor se haya desactivado después.
+  - En `PATCH`, la lista reemplaza por completo a la anterior. Los códigos que siguen se conservan (solo cambia su factor) y los retirados se borran antes de insertar los nuevos.
+- **Categoría y unidad:** deben existir y estar activas al asignarlas (`422`). La categoría actual de un producto se conserva aunque se desactive.
+- **Unidad base:** no se cambia si el producto ya tiene movimientos → `409` (RN-05).
+- **`existencias_iniciales`** (≥ 0): genera el movimiento `INICIAL` en la misma transacción que el alta (RF-12). Con `0` no se genera movimiento.
+- **`punto_reorden`** (≥ 0, por defecto 0, RN-21): al modificarlo se recalcula el estado, porque este se calcula en cada consulta.
+
+`ProductoResumen`:
+
+- `id`, `codigo_interno` y `nombre`;
+- `categoria` (`{id, nombre, activo}` o `null`) y `unidad_base` (`{id, nombre, abreviatura, activo}`);
+- `existencias` y `punto_reorden`;
+- `costo_habitual` (`null` hasta la issue 07, RN-15);
+- `activo` y `estado_existencias`, calculado por el backend.
+
+`ProductoDetalle` añade:
+
+- `descripcion`;
+- `codigos_proveedor` (`[{proveedor: {id, nombre_comercial, activo}, codigo, factor_conversion}]`);
+- `creado_en` y `actualizado_en`.
+
+### Movimientos de inventario (RF-12, RF-13, RF-15)
+
+**`GET /productos/{id}/movimientos?pagina=&por_pagina=`** devuelve `Pagina[MovimientoSalida]`, del más reciente al más antiguo:
+
+- `id`, `tipo`, `motivo` y `fecha`;
+- `cantidad`, con signo y en la unidad base;
+- `existencias_anterior` y `existencias_posterior`.
+
+El proveedor y la factura de origen se añadirán con las entradas de la issue 06. En esta issue solo hay movimientos `INICIAL`, `SALIDA` y `AJUSTE`.
+
+**`POST /productos/{id}/movimientos`** registra una salida manual o un ajuste por conteo físico (PRD §7.2):
+
+```json
+{ "tipo": "SALIDA", "cantidad": "5", "motivo": "Consumo en obra" }
+{ "tipo": "AJUSTE", "conteo_fisico": "18", "motivo": "Conteo mensual" }
+```
+
+- **`cantidad`** (salida): mayor que 0. Se resta de las existencias.
+- **`conteo_fisico`** (ajuste): 0 o más. Se registra la diferencia con las existencias registradas (RN-03). Un conteo igual deja constancia con una diferencia de 0.
+- **`motivo`:** de 3 a 500 caracteres, obligatorio (RF-13).
+- **Respuesta `201`:** `ResultadoMovimientoSalida`, con `movimiento_id`, `producto_id`, `tipo`, `cantidad`, `existencias_anterior`, `existencias_posterior` y `estado_existencias`.
+- **Errores:**
+  - `409` "La salida supera las existencias registradas (N). No se aplicó ningún cambio." (RN-04, CP-15);
+  - `409` si el producto está desactivado;
+  - `404` si no existe;
+  - `422` si los datos no son válidos. El discriminador `tipo` elige el esquema, así que el `422` de una salida solo habla de los campos de la salida.
+
+**Concurrencia:**
+
+- El servicio de inventario bloquea la fila del producto (`SELECT … FOR UPDATE`) antes de calcular. Dos salidas simultáneas se aplican una tras otra, y la segunda ve el saldo actualizado.
+- `PATCH /productos/{id}` toma el mismo bloqueo. Un cambio de unidad base que coincide con un movimiento espera a que este termine, y entonces se rechaza con `409`.
+
+**Pendiente (issue 07):** `GET /productos/{id}/costos` (historial de costos, RF-15 y RF-43). La tabla `historial_costo` se llena al confirmar entradas (issues 06 y 07), así que en esta issue no habría datos que mostrar.

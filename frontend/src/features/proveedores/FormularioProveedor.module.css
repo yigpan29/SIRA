@@ -1,0 +1,29 @@
+/* Formularios de los módulos de catálogo (proveedores y productos comparten esta forma). */
+.formulario {
+  display: grid;
+  gap: var(--e-4);
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--e-4);
+}
+
+/* Las acciones cierran el formulario como el pie del modal: mismo filo y fondo. */
+.acciones {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--e-2);
+  margin: var(--e-2) calc(var(--e-5) * -1) calc(var(--e-4) * -1);
+  padding: var(--e-3) var(--e-5);
+  border-top: 1px solid var(--linea-suave);
+  background: var(--papel-tenue);
+}
+
+@media (max-width: 600px) {
+  .acciones > * {
+    flex: 1 1 100%;
+  }
+}

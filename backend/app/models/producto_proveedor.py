@@ -1,9 +1,14 @@
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, FactorConversion, IdPk, MarcasTiempo
+
+if TYPE_CHECKING:
+    from app.models.producto import Producto
+    from app.models.proveedor import Proveedor
 
 
 class ProductoProveedor(MarcasTiempo, Base):
@@ -26,3 +31,6 @@ class ProductoProveedor(MarcasTiempo, Base):
     codigo_proveedor: Mapped[str] = mapped_column(String(100), nullable=False)
     # Unidades base por unidad del proveedor; nulo si no aplica (RN-05).
     factor_conversion: Mapped[Decimal | None] = mapped_column(FactorConversion)
+
+    producto: Mapped["Producto"] = relationship(back_populates="codigos_proveedor")
+    proveedor: Mapped["Proveedor"] = relationship()

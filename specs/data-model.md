@@ -1,6 +1,6 @@
 # Modelo de datos — SIRA
 
-Estado: implementado en la migración `c22c215cf9d6` (issue 01). Fuente: PRD §9. Los modelos SQLAlchemy están en `backend/app/models/` (uno por archivo). La prueba `test_modelos_y_migraciones_no_tienen_diferencias` impide que modelos y migraciones se desincronicen.
+Estado: implementado en las migraciones `c22c215cf9d6` (issue 01), `b1f1d149bb63` (issue 03) y `4a33f3ae224e` (issue 04). Fuente: PRD §9. Los modelos SQLAlchemy están en `backend/app/models/` (uno por archivo). La prueba `test_modelos_y_migraciones_no_tienen_diferencias` impide que modelos y migraciones se desincronicen.
 
 ## Tipos y precisión
 
@@ -47,12 +47,20 @@ Las sesiones expiradas hace más de un día se borran al iniciar una sesión nue
 Registro de intentos para limitar los fallidos (RNF-02). `identificador_hash` (varchar(64): SHA-256 en hexadecimal del identificador normalizado, exista o no la cuenta), `ip` (par directo), `exitoso` y `fecha`. Índices `ix_intento_inicio_sesion_identificador_hash_ip_fecha` y `ix_intento_inicio_sesion_fecha`. Nunca guarda la contraseña ni el identificador en claro, por si alguien teclea su contraseña en el campo de usuario. El SHA-256 no lleva sal, así que un identificador de diccionario se puede recuperar; se acepta por la retención de un día (decisión pendiente de la dirección, ver `AI_DEVELOPMENT_LOG.md`). Los registros de más de un día se borran al registrar un intento nuevo.
 
 ### categoria · unidad_medida
-`nombre`, `activo`; `unidad_medida` también tiene `abreviatura`. El PRD no exige unicidad de nombres. Se decidirá en la issue 04 si hace falta.
+`nombre`, `activo`; `unidad_medida` también tiene `abreviatura`. Se desactivan, nunca se borran (RN-08).
+
+**Unicidad sin distinguir mayúsculas (issue 04, migración `4a33f3ae224e`).** El PRD no la exige, pero "Cemento" y "cemento" como dos categorías distintas romperían los filtros de RF-16 y los reportes de RF-45. Hay tres índices únicos de expresión:
+
+- `uq_categoria_nombre_normalizado` sobre `lower(nombre)`;
+- `uq_unidad_medida_nombre_normalizado` sobre `lower(nombre)`;
+- `uq_unidad_medida_abreviatura_normalizada` sobre `lower(abreviatura)`.
+
+El servicio responde `409` antes de llegar a la base de datos. Los índices cubren las peticiones simultáneas: `services/integridad.py` traduce la violación al mismo `409`.
 
 ### producto
 | Campo | Tipo | Notas |
 |---|---|---|
-| `codigo_interno` | varchar(50) | **Único** (`uq_producto_codigo_interno`), RF-09 |
+| `codigo_interno` | varchar(50) | **Único** (`uq_producto_codigo_interno`), RF-09. El servicio lo guarda en mayúsculas y sin espacios en los extremos, así que `p-001` y `P-001` son el mismo código |
 | `nombre`, `descripcion` | varchar(200), text | |
 | `categoria_id` | FK → categoria, nullable | RF-10 ("puede asociarse") |
 | `unidad_base_id` | FK → unidad_medida, obligatorio | RF-10, RN-05 |
@@ -66,6 +74,9 @@ Registro de intentos para limitar los fallidos (RNF-02). `identificador_hash` (v
 
 ### producto_proveedor
 `producto_id`, `proveedor_id`, `codigo_proveedor` y `factor_conversion` (nullable, `CHECK > 0`). **Único (`proveedor_id`, `codigo_proveedor`)**: un código de proveedor no apunta a dos productos (RF-11). Un producto admite códigos de distintos proveedores.
+
+- El código se guarda en mayúsculas (lo normaliza el servicio de productos).
+- Es la relación que usa el filtro `proveedor_id` de `GET /productos` (CP-17) en esta issue. Desde la issue 06, las entradas confirmadas también vincularán producto y proveedor.
 
 ### entrada
 | Campo | Notas |
@@ -125,7 +136,13 @@ Restricciones:
 - `ck_movimiento_inventario_motivo_obligatorio` (RF-13, RF-35): `SALIDA`, `AJUSTE` y `REVERSION` exigen un `motivo` no vacío.
 - `ck_movimiento_inventario_reversion_con_referencia`: un movimiento `REVERSION` siempre tiene `movimiento_revertido_id`, y solo una reversión puede tenerlo.
 
-La conciliación `producto.existencias` = saldo del libro mayor la garantiza el servicio de inventario dentro de una transacción (issue 04) y se verificará con una prueba de reconciliación.
+La conciliación `producto.existencias` = saldo del libro mayor la garantiza el servicio único de inventario (`services/inventario.py`, issue 04):
+
+- bloquea la fila del producto (`SELECT … FOR UPDATE`);
+- escribe el movimiento;
+- actualiza `producto.existencias` y registra la auditoría, todo en la misma transacción.
+
+Las pruebas de reconciliación comprueban que `existencias` = Σ `cantidad`, y que cada movimiento parte del saldo posterior del anterior, también con salidas simultáneas.
 
 ### historial_costo
 `producto_id`, `proveedor_id` (nullable), `entrada_detalle_id` (nullable), `costo_anterior` (nullable: sin costo previo la variación es N/D, RN-13), `costo_nuevo` (`>= 0`; una bonificación puede costar 0, RN-14), `moneda`, `tipo` (`NORMAL` \| `PROMOCIONAL`), `fecha` y `estado` (`VIGENTE` \| `REVERTIDO`, def. `VIGENTE`, RN-19).
