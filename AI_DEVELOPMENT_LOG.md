@@ -629,3 +629,51 @@ Durante la ejecución, una prueba antigua del detalle (título del documento) fa
 10. La descripción del módulo Proveedores en el menú pasa a "Datos comerciales, de contacto e identificación fiscal.".
 
 **Revisión humana:** pendiente. Los commits y el PR los hace la responsable del proyecto.
+
+## 2026-12-08 — Issue 04: usabilidad de Productos y Proveedores (skill `frontend-design`, quinta pasada)
+
+**Rama:** `issue-04-productos-proveedores`, sobre el trabajo de la issue 04 aún sin commit. **Sin commits, push, PR ni merge:** los cambios quedan pendientes para la revisión de la responsable del proyecto.
+
+**Skill usada:** `frontend-design`. Se usó para el análisis de los flujos, el plan de la pasada y su revisión frente a los valores por defecto (pestañas de archivador en lugar de chips con contador, acciones visibles en lugar de menú kebab o acciones al pasar el puntero, rango de registros en lugar de círculos numerados, orden de dos estados). Todo está documentado en `specs/interfaz.md`, "Quinta pasada". Se conservó la identidad visual existente ("albarán de almacén", tinta azul calco, DIN). **No se usaron subagentes** en esta pasada.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Sonnet 5.5), sesión iniciada desde la sesión principal del proyecto | Análisis | Recorrido de los flujos de Productos y Proveedores en el navegador y en el código: filtros con botón, dos selectores con combinaciones imposibles, sin orden ni total, salidas solo desde la ficha, desbordamiento horizontal, "Desactivar" en rojo y formularios sin agrupar | Problemas listados en `specs/interfaz.md` | Pendiente |
+| 2 | Claude Code, la misma sesión | Desarrollo | Backend: parámetro `orden` (`StrEnum` cerrado) en `GET /productos` y `GET /proveedores`, y `reorden.orden_de_atencion`. Frontend: `CampoBusqueda`, `PestanasFiltro`, `FiltrosAplicados`, `EnlaceIcono`, `lib/ordenListado.ts`; `Tabla` y `Paginacion` ampliadas; páginas de listado, ficha y formularios reorganizados | Código y pruebas (ver "Resultados") | Pendiente |
+| 3 | Claude Code, la misma sesión | Pruebas / QA | Verificación en el navegador integrado (`localhost:8080`, contenedor del frontend reconstruido) a 1366, 1280, 1024, 768 y 375 px, y mutaciones | 4 defectos encontrados y corregidos (abajo) | Pendiente |
+
+### Defectos encontrados en la verificación en el navegador
+
+| Defecto | Resolución |
+|---|---|
+| El tooltip de la última fila, abierto hacia abajo, creaba una barra de desplazamiento vertical dentro del contenedor de la tabla y ocultaba el encabezado al cerrar el diálogo | Los tooltips de las acciones de fila se abren a la izquierda. Comprobado: `scrollHeight` igual a `clientHeight` |
+| A 375 px la tabla de productos necesitaba desplazamiento horizontal (551 px de contenido en 326 px) | Vista en tarjetas por debajo de 600 px. Comprobado en Productos, Proveedores y movimientos: `scrollWidth` igual a `clientWidth` (326) |
+| En la vista en tarjetas, el título de la tabla de movimientos se partía en una columna estrecha | `caption` en bloque |
+| A 768 px, y a 1024 px con el menú lateral abierto, la tabla de productos se desbordaba 25 px y cortaba "Acciones" | Las columnas secundarias se ocultan con una consulta de contenedor (≤ 46 rem) en lugar de con el ancho de la ventana. Comprobado: sin desborde a 768, 1024 y 1280 px; a 1280 px se ven todas las columnas |
+
+### Mutaciones (salidas reales; cada original se restauró y su prueba volvió a pasar)
+
+| Mutación | Resultado |
+|---|---|
+| Intercambiar AGOTADO y REABASTECER en `ORDEN_DE_ATENCION` | Detectada: 3 pruebas fallan |
+| Quitar `nulls_last()` del orden por RUC | Detectada: 1 prueba falla |
+| `CampoBusqueda` sin espera (`espera = 0`) | Detectada: 2 pruebas fallan |
+| Vista "Inactivos" sin `activo=false` en la consulta | Detectada: 2 pruebas fallan |
+
+### Resultados (salidas reales)
+
+- **Backend:** `pytest -q` (script del scratchpad que carga `.env` sin imprimirlo): `346 passed, 1 warning`. `docker compose exec backend alembic check`: "No new upgrade operations detected." (sin cambios de esquema).
+- **Frontend:** `npx vitest run`: `Test Files 34 passed (34)`, `Tests 375 passed (375)`. `tsc -b` sin errores. `oxlint`: código de salida 0. `npm run build`: JS de 367,66 kB (113,20 kB con gzip) y CSS de 46,58 kB (9,20 kB con gzip).
+- **Datos de la verificación:** en la base de desarrollo se sembraron datos ficticios con un script del scratchpad (unidades, categorías, 3 proveedores y 22 productos de prueba). Desde la interfaz se registró una salida de 6 unidades de HER-004 "Llave ajustable 10 pulgadas" (9 → 3, motivo "Venta de mostrador (prueba UX)"). FON-005 quedó desactivado. Nada de esto está en el repositorio.
+- **Sesión:** abierta con un script que lee `.env` sin imprimir la contraseña. Se cerró con "Cerrar sesión" al terminar; la cookie antigua responde `401` y el archivo de la cookie se borró.
+
+### Decisiones para validar por la dirección
+
+1. Una sola dimensión "vista" (pestañas) sustituye a los filtros de estado del producto y de existencias.
+2. Búsqueda automática a los 300 ms, sin botón "Aplicar filtros".
+3. "Desactivar" deja de ser un botón rojo, porque no borra y se revierte.
+4. El orden se calcula en el servidor (parámetro `orden`), no solo sobre la página visible.
+5. En teléfono, cada fila es una tarjeta, y las columnas secundarias se ocultan cuando la tabla es estrecha.
+6. Tamaños de página 20, 50 y 100.
+
+**Revisión humana:** pendiente.

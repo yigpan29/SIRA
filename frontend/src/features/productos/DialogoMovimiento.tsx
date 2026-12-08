@@ -6,7 +6,7 @@ import { AreaTexto, Campo, EntradaTexto } from '../../components/ui/Campo'
 import { Modal } from '../../components/ui/Modal'
 import { conUnidad, errorCantidad, esNegativa, normalizarDecimal, restar } from '../../lib/cantidades'
 import { erroresPorCampo, mensajeDeError } from '../../lib/erroresFormulario'
-import type { ProductoDetalle, ResultadoMovimiento } from '../../types/inventario'
+import type { ProductoResumen, ResultadoMovimiento } from '../../types/inventario'
 import formulario from '../proveedores/FormularioProveedor.module.css'
 import estilos from './DialogoMovimiento.module.css'
 
@@ -30,7 +30,7 @@ const TEXTOS: Record<TipoOperacion, { titulo: string; boton: string; campo: stri
 interface PropsDialogoMovimiento {
   abierto: boolean
   tipo: TipoOperacion
-  producto: ProductoDetalle
+  producto: ProductoResumen
   alCerrar: () => void
   alRegistrar: (resultado: ResultadoMovimiento) => void
 }

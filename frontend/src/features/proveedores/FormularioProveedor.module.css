@@ -10,6 +10,38 @@
   gap: var(--e-4);
 }
 
+/* Grupo de campos relacionados (identificación, contacto, inventario): un rótulo con su filo. */
+.grupo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* El rótulo flota para comportarse como un bloque normal dentro del fieldset. */
+.leyenda {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--e-3);
+  padding: 0 0 var(--e-1);
+  border-bottom: 1px solid var(--linea-suave);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.campos {
+  clear: both;
+  display: grid;
+  gap: var(--e-4);
+}
+
+/* Nombre comercial ancho y RUC estrecho, en la misma fila. */
+.identificacion {
+  grid-template-columns: minmax(0, 2fr) minmax(10rem, 1fr);
+}
+
 /* Las acciones cierran el formulario como el pie del modal: mismo filo y fondo. */
 .acciones {
   display: flex;
@@ -23,6 +55,10 @@
 }
 
 @media (max-width: 600px) {
+  .identificacion {
+    grid-template-columns: 1fr;
+  }
+
   .acciones > * {
     flex: 1 1 100%;
   }

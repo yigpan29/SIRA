@@ -8,7 +8,7 @@ export interface PropsBotonIcono extends Omit<ComponentPropsWithRef<'button'>, '
   etiqueta: string
   icono: ReactNode
   /** Dónde aparece el tooltip respecto al botón. */
-  ladoTooltip?: 'abajo' | 'abajoInicio' | 'abajoFin' | 'derecha'
+  ladoTooltip?: 'abajo' | 'abajoInicio' | 'abajoFin' | 'derecha' | 'izquierda'
 }
 
 /** Botón solo con icono. Su nombre se anuncia y se muestra como tooltip al pasar o enfocar. */

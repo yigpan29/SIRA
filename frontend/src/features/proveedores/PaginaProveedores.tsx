@@ -1,67 +1,56 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Package, Pencil, Plus, RotateCcw, UserX } from 'lucide-react'
+import { CircleCheck, CircleSlash, Package, Pencil, Plus, RotateCcw, UserX } from 'lucide-react'
 import { actualizarProveedor, listarProveedores } from '../../api/inventario'
-import { BarraFiltros } from '../../components/ui/BarraFiltros'
 import { Boton } from '../../components/ui/Boton'
 import { BotonIcono } from '../../components/ui/BotonIcono'
-import { Campo, EntradaTexto, Selector } from '../../components/ui/Campo'
+import { CampoBusqueda } from '../../components/ui/CampoBusqueda'
 import { DialogoConfirmacion } from '../../components/ui/DialogoConfirmacion'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EnlaceBoton } from '../../components/ui/EnlaceBoton'
+import { FiltrosAplicados, type FiltroAplicado } from '../../components/ui/FiltrosAplicados'
 import { Paginacion } from '../../components/ui/Paginacion'
+import { PestanasFiltro, type OpcionPestana } from '../../components/ui/PestanasFiltro'
 import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
 import { useAvisos } from '../../components/ui/contextoAvisos'
 import { useConsulta } from '../../hooks/useConsulta'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
+import { siguienteOrden } from '../../lib/ordenListado'
 import { moduloDe } from '../../routes/modulos'
 import type { Proveedor } from '../../types/inventario'
 import { InsigniaActivo } from '../productos/InsigniaEstado'
 import { FormularioProveedor } from './FormularioProveedor'
+import {
+  consultaProveedores,
+  escribirFiltrosProveedores,
+  leerFiltrosProveedores,
+  ORDEN_PROVEEDORES_POR_DEFECTO,
+  type FiltrosUrlProveedores,
+  type VistaProveedores,
+} from './filtrosProveedores'
 import estilos from './PaginaProveedores.module.css'
 
-type FiltroEstado = 'activos' | 'inactivos' | 'todos'
-
-const OPCIONES_ESTADO = [
-  { valor: 'activos', etiqueta: 'Activos' },
-  { valor: 'inactivos', etiqueta: 'Inactivos' },
-  { valor: 'todos', etiqueta: 'Activos e inactivos' },
+const VISTAS: readonly OpcionPestana<VistaProveedores>[] = [
+  { valor: 'activos', etiqueta: 'Activos', icono: <CircleCheck />, tono: 'exito' },
+  { valor: 'inactivos', etiqueta: 'Inactivos', icono: <CircleSlash />, tono: 'neutro' },
+  { valor: 'todos', etiqueta: 'Todos' },
 ]
 
-function leerEstado(valor: string | null): FiltroEstado {
-  return valor === 'inactivos' || valor === 'todos' ? valor : 'activos'
-}
-
-function activoDe(estado: FiltroEstado): boolean | undefined {
-  return estado === 'todos' ? undefined : estado === 'activos'
-}
+const NOMBRES = { singular: 'proveedor', plural: 'proveedores' }
 
 const MODULO = moduloDe('/proveedores')
 
 /**
- * Proveedores (RF-17, RF-18): búsqueda por nombre o RUC, filtro por estado, alta, edición y
- * desactivación. Sus productos se consultan en Productos con el filtro de proveedor (PRD §5.4):
- * aquí no se listan.
+ * Proveedores (RF-17, RF-18): búsqueda por nombre o RUC que se aplica sola, vistas por estado,
+ * orden por nombre o RUC, alta, edición y desactivación. Sus productos se consultan en
+ * Productos con el filtro de proveedor (PRD §5.4): aquí no se listan.
  */
 export function PaginaProveedores() {
   useTituloDocumento(MODULO.titulo)
   const { avisar } = useAvisos()
   const [parametros, setParametros] = useSearchParams()
-  const busqueda = parametros.get('busqueda') ?? ''
-  const estado = leerEstado(parametros.get('estado'))
-  const pagina = Math.max(1, Number.parseInt(parametros.get('pagina') ?? '1', 10) || 1)
-
-  // Borrador de los filtros: se aplican con "Aplicar filtros" (o Enter).
-  const [borradorBusqueda, setBorradorBusqueda] = useState(busqueda)
-  const [borradorEstado, setBorradorEstado] = useState<FiltroEstado>(estado)
-  // Si la URL cambia por fuera de la barra (Atrás, un enlace), el borrador la sigue.
+  const filtros = leerFiltrosProveedores(parametros)
   const clave = parametros.toString()
-  const [claveBorrador, setClaveBorrador] = useState(clave)
-  if (claveBorrador !== clave) {
-    setClaveBorrador(clave)
-    setBorradorBusqueda(busqueda)
-    setBorradorEstado(estado)
-  }
 
   const [formulario, setFormulario] = useState<{ abierto: boolean; proveedor: Proveedor | null }>({
     abierto: false,
@@ -70,23 +59,15 @@ export function PaginaProveedores() {
   const [porCambiarEstado, setPorCambiarEstado] = useState<Proveedor | null>(null)
 
   const consulta = useConsulta(
-    (senal) => listarProveedores({ busqueda, activo: activoDe(estado), pagina }, senal),
-    [busqueda, estado, pagina],
+    (senal) => listarProveedores(consultaProveedores(leerFiltrosProveedores(parametros)), senal),
+    [clave],
   )
 
-  const aplicar = (cambios: { busqueda: string; estado: FiltroEstado; pagina?: number }) => {
-    const siguientes = new URLSearchParams()
-    if (cambios.busqueda.trim()) siguientes.set('busqueda', cambios.busqueda.trim())
-    if (cambios.estado !== 'activos') siguientes.set('estado', cambios.estado)
-    if (cambios.pagina && cambios.pagina > 1) siguientes.set('pagina', String(cambios.pagina))
-    setParametros(siguientes)
-  }
-
-  const limpiar = () => {
-    setBorradorBusqueda('')
-    setBorradorEstado('activos')
-    aplicar({ busqueda: '', estado: 'activos' })
-  }
+  // Cambiar la búsqueda, la vista, el orden o las filas por página vuelve a la primera página.
+  const aplicar = (cambios: Partial<FiltrosUrlProveedores>) =>
+    setParametros(escribirFiltrosProveedores({ ...filtros, pagina: 1, ...cambios }))
+  const limpiar = () => aplicar({ busqueda: '', vista: 'activos' })
+  const abrirAlta = () => setFormulario({ abierto: true, proveedor: null })
 
   const alGuardar = (guardado: Proveedor) => {
     const eraAlta = formulario.proveedor === null
@@ -112,6 +93,7 @@ export function PaginaProveedores() {
     {
       clave: 'nombre',
       encabezado: 'Proveedor',
+      orden: 'nombre',
       celda: (p) => (
         <div className={estilos.nombre}>
           <span className={estilos.principal}>{p.nombre_comercial}</span>
@@ -119,14 +101,20 @@ export function PaginaProveedores() {
         </div>
       ),
     },
-    { clave: 'ruc', encabezado: 'RUC', celda: (p) => p.ruc ?? <span className={estilos.sinDato}>Sin RUC</span> },
+    {
+      clave: 'ruc',
+      encabezado: 'RUC',
+      orden: 'ruc',
+      celda: (p) => (p.ruc ? <span className={estilos.ruc}>{p.ruc}</span> : <span className={estilos.sinDato}>Sin RUC</span>),
+    },
     {
       clave: 'contacto',
       encabezado: 'Contacto',
+      prioridad: 'secundaria',
       celda: (p) =>
         p.telefono || p.correo ? (
           <div className={estilos.nombre}>
-            {p.telefono && <span>{p.telefono}</span>}
+            {p.telefono && <a href={`tel:${p.telefono}`}>{p.telefono}</a>}
             {p.correo && <a href={`mailto:${p.correo}`}>{p.correo}</a>}
           </div>
         ) : (
@@ -151,13 +139,13 @@ export function PaginaProveedores() {
           <BotonIcono
             etiqueta={`Editar ${p.nombre_comercial}`}
             icono={<Pencil aria-hidden="true" size={16} />}
-            ladoTooltip="abajoFin"
+            ladoTooltip="izquierda"
             onClick={() => setFormulario({ abierto: true, proveedor: p })}
           />
           <BotonIcono
             etiqueta={p.activo ? `Desactivar ${p.nombre_comercial}` : `Reactivar ${p.nombre_comercial}`}
             icono={p.activo ? <UserX aria-hidden="true" size={16} /> : <RotateCcw aria-hidden="true" size={16} />}
-            ladoTooltip="abajoFin"
+            ladoTooltip="izquierda"
             onClick={() => setPorCambiarEstado(p)}
           />
         </div>
@@ -165,8 +153,42 @@ export function PaginaProveedores() {
     },
   ]
 
-  const hayFiltros = busqueda !== '' || estado !== 'activos'
+  const hayFiltros = filtros.busqueda !== '' || filtros.vista !== 'activos'
   const datos = consulta.datos
+  const aplicados: FiltroAplicado[] = filtros.busqueda
+    ? [{ clave: 'busqueda', nombre: 'Búsqueda', valor: filtros.busqueda, alQuitar: () => aplicar({ busqueda: '' }) }]
+    : []
+
+  const vacio =
+    datos && datos.total > 0
+      ? {
+          // Página fuera de rango (p. ej. un enlace viejo con ?pagina=99).
+          titulo: 'Esta página no tiene proveedores',
+          descripcion: `La lista tiene ${datos.total_paginas === 1 ? '1 página' : `${datos.total_paginas} páginas`}.`,
+          accion: <Boton onClick={() => aplicar({})}>Ir a la primera página</Boton>,
+        }
+      : filtros.busqueda !== ''
+        ? {
+            titulo: 'Ningún proveedor coincide con la búsqueda',
+            descripcion:
+              filtros.vista === 'todos'
+                ? 'Prueba con otro nombre o RUC.'
+                : 'Prueba con otro nombre o RUC, o búscalo en la pestaña Todos.',
+            accion: <Boton onClick={limpiar}>Limpiar filtros</Boton>,
+          }
+        : filtros.vista === 'inactivos'
+          ? { titulo: 'No hay proveedores desactivados', descripcion: 'Los proveedores que desactives aparecerán aquí.' }
+          : {
+              // La vista inicial solo muestra activos: puede haber proveedores desactivados.
+              titulo: filtros.vista === 'todos' ? 'Aún no hay proveedores' : 'No hay proveedores activos',
+              descripcion:
+                'Registra a quienes te venden mercancía para asociarlos a productos y facturas. Los desactivados están en la pestaña Inactivos.',
+              accion: (
+                <Boton variante="primario" onClick={abrirAlta}>
+                  Registrar proveedor
+                </Boton>
+              ),
+            }
 
   return (
     <>
@@ -175,81 +197,70 @@ export function PaginaProveedores() {
         descripcion={MODULO.descripcion}
         icono={<MODULO.icono strokeWidth={1.75} />}
         acciones={
-          <Boton
-            variante="primario"
-            icono={<Plus aria-hidden="true" size={16} />}
-            onClick={() => setFormulario({ abierto: true, proveedor: null })}
-          >
+          <Boton variante="primario" icono={<Plus aria-hidden="true" size={16} />} onClick={abrirAlta}>
             Registrar proveedor
           </Boton>
         }
       />
 
-      <BarraFiltros
-        etiqueta="Filtrar proveedores"
-        alAplicar={() => aplicar({ busqueda: borradorBusqueda, estado: borradorEstado })}
-        alLimpiar={limpiar}
+      <form
+        className={estilos.herramientas}
+        role="search"
+        aria-label="Buscar proveedores"
+        onSubmit={(evento) => evento.preventDefault()}
       >
-        <Campo etiqueta="Buscar">
-          <EntradaTexto
-            type="search"
-            placeholder="Nombre comercial o RUC"
-            value={borradorBusqueda}
-            onChange={(e) => setBorradorBusqueda(e.target.value)}
-            maxLength={200}
-          />
-        </Campo>
-        <Campo etiqueta="Estado">
-          <Selector
-            value={borradorEstado}
-            onChange={(e) => setBorradorEstado(leerEstado(e.target.value))}
-            opciones={OPCIONES_ESTADO}
-          />
-        </Campo>
-      </BarraFiltros>
+        <CampoBusqueda
+          etiqueta="Buscar"
+          placeholder="Nombre comercial o RUC"
+          valor={filtros.busqueda}
+          alBuscar={(busqueda) => aplicar({ busqueda })}
+        />
+      </form>
 
       <Tabla
-        titulo={datos ? `Proveedores (${datos.total})` : 'Proveedores'}
+        titulo="Proveedores"
+        tituloVisible={false}
         columnas={columnas}
         filas={datos?.elementos ?? []}
         claveFila={(p) => p.id}
         cargando={consulta.cargando && !datos}
         error={consulta.error}
         alReintentar={consulta.recargar}
-        vacio={
-          datos && datos.total > 0
-            ? {
-                // Página fuera de rango (p. ej. un enlace viejo con ?pagina=99).
-                titulo: 'Esta página no tiene proveedores',
-                descripcion: `La lista tiene ${datos.total_paginas === 1 ? '1 página' : `${datos.total_paginas} páginas`}.`,
-                accion: <Boton onClick={() => aplicar({ busqueda, estado })}>Ir a la primera página</Boton>,
-              }
-            : hayFiltros
-            ? {
-                titulo: 'Ningún proveedor coincide con los filtros',
-                descripcion: 'Prueba con otro nombre o RUC, o incluye los proveedores inactivos.',
-                accion: <Boton onClick={limpiar}>Limpiar filtros</Boton>,
-              }
-            : {
-                // La vista inicial solo muestra activos: puede haber proveedores desactivados.
-                titulo: 'No hay proveedores activos',
-                descripcion:
-                  'Registra a quienes te venden mercancía para asociarlos a productos y facturas. Los desactivados se consultan con el filtro Estado.',
-                accion: (
-                  <Boton variante="primario" onClick={() => setFormulario({ abierto: true, proveedor: null })}>
-                    Registrar proveedor
-                  </Boton>
-                ),
-              }
+        orden={filtros.orden ?? ORDEN_PROVEEDORES_POR_DEFECTO}
+        alOrdenar={(campo) => aplicar({ orden: siguienteOrden(filtros.orden ?? ORDEN_PROVEEDORES_POR_DEFECTO, campo) })}
+        filaAtenuada={(p) => !p.activo}
+        pestanas={
+          <PestanasFiltro
+            etiqueta="Estado de los proveedores"
+            opciones={VISTAS}
+            valor={filtros.vista}
+            alCambiar={(vista) => aplicar({ vista })}
+          />
         }
+        barra={
+          <FiltrosAplicados
+            total={datos ? datos.total : null}
+            nombres={NOMBRES}
+            filtros={aplicados}
+            hayFiltros={hayFiltros}
+            alLimpiar={limpiar}
+          />
+        }
+        pie={
+          datos && (
+            <Paginacion
+              pagina={datos.pagina}
+              totalPaginas={datos.total_paginas}
+              total={datos.total}
+              porPagina={filtros.porPagina}
+              nombres={NOMBRES}
+              alCambiar={(pagina) => aplicar({ pagina })}
+              alCambiarPorPagina={(porPagina) => aplicar({ porPagina })}
+            />
+          )
+        }
+        vacio={vacio}
       />
-      {datos && (
-        <Paginacion
-          pagina={datos.pagina}
-          totalPaginas={datos.total_paginas}
-          alCambiar={(nueva) => aplicar({ busqueda, estado, pagina: nueva })}
-        />
-      )}
 
       <FormularioProveedor
         abierto={formulario.abierto}

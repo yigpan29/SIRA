@@ -5,8 +5,10 @@ históricos siguen apuntando a él (RN-08). No se listan sus productos ni sus fa
 desde aquí; esas consultas se hacen con el filtro de proveedor de cada módulo (PRD §5.4)."""
 
 from collections.abc import Mapping
+from enum import StrEnum
 from typing import Any
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.models.proveedor import Proveedor
@@ -29,17 +31,43 @@ def _retrato(proveedor: Proveedor) -> dict[str, Any]:
     return {campo: getattr(proveedor, campo) for campo in CAMPOS_AUDITADOS}
 
 
+class OrdenProveedores(StrEnum):
+    """Columnas por las que se puede ordenar el listado; con «-» delante, descendente."""
+
+    NOMBRE = "nombre"
+    NOMBRE_DESC = "-nombre"
+    RUC = "ruc"
+    RUC_DESC = "-ruc"
+
+
+def _criterios_de_orden(orden: OrdenProveedores | None) -> list[ColumnElement[Any]]:
+    """Sin orden elegido: activos primero y por nombre. Los proveedores sin RUC van al final
+    en los dos sentidos. Empates: nombre e id, para que la paginación sea estable."""
+    nombre = Proveedor.nombre_comercial
+    if orden is None:
+        return [Proveedor.activo.desc(), nombre, Proveedor.id]
+    if orden is OrdenProveedores.NOMBRE:
+        return [nombre.asc(), Proveedor.id]
+    if orden is OrdenProveedores.NOMBRE_DESC:
+        return [nombre.desc(), Proveedor.id]
+    ruc = Proveedor.ruc.asc() if orden is OrdenProveedores.RUC else Proveedor.ruc.desc()
+    return [ruc.nulls_last(), nombre, Proveedor.id]
+
+
 def listar(
     bd: Session,
     *,
     busqueda: str | None = None,
     activo: bool | None = None,
+    orden: OrdenProveedores | None = None,
     pagina: int,
     por_pagina: int,
 ) -> tuple[list[Proveedor], int]:
     """Búsqueda por nombre comercial o RUC y filtro por estado activo (RF-18)."""
     filtros = FiltrosProveedor(busqueda=(busqueda or "").strip() or None, activo=activo)
-    return proveedores.listar(bd, filtros, pagina=pagina, por_pagina=por_pagina)
+    return proveedores.listar(
+        bd, filtros, orden=_criterios_de_orden(orden), pagina=pagina, por_pagina=por_pagina
+    )
 
 
 def obtener(bd: Session, proveedor_id: int) -> Proveedor:

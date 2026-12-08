@@ -24,12 +24,17 @@ ERRORES = {404: {"model": ErrorRespuesta}, 422: {"model": ErrorRespuesta}}
 def listar(
     busqueda: str | None = Query(None, max_length=200, description="Nombre comercial o RUC"),
     activo: bool | None = Query(None, description="Sin valor: activos e inactivos"),
+    orden: proveedores.OrdenProveedores | None = Query(
+        None,
+        description="Columna de orden; con «-» delante, descendente. Sin valor: activos "
+        "primero, por nombre. Los proveedores sin RUC van al final.",
+    ),
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(20, ge=1, le=100),
     bd: Session = Depends(obtener_sesion),
 ) -> Pagina[ProveedorSalida]:
     elementos, total = proveedores.listar(
-        bd, busqueda=busqueda, activo=activo, pagina=pagina, por_pagina=por_pagina
+        bd, busqueda=busqueda, activo=activo, orden=orden, pagina=pagina, por_pagina=por_pagina
     )
     return Pagina.de(
         [ProveedorSalida.model_validate(p) for p in elementos], total, pagina, por_pagina

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { ChevronLeft, ClipboardCheck, PackageMinus, Pencil, Power, RotateCcw, SearchX } from 'lucide-react'
 import { actualizarProducto, consultarProducto, listarMovimientos } from '../../api/inventario'
 import { Alerta } from '../../components/ui/Alerta'
@@ -149,7 +149,11 @@ export function PaginaDetalleProducto() {
           <>
             {datos.activo && (
               <>
-                <Boton icono={<PackageMinus aria-hidden="true" size={16} />} onClick={() => setOperacion('SALIDA')}>
+                <Boton
+                  variante="primario"
+                  icono={<PackageMinus aria-hidden="true" size={16} />}
+                  onClick={() => setOperacion('SALIDA')}
+                >
                   Registrar salida
                 </Boton>
                 <Boton icono={<ClipboardCheck aria-hidden="true" size={16} />} onClick={() => setOperacion('AJUSTE')}>
@@ -160,8 +164,10 @@ export function PaginaDetalleProducto() {
             <Boton icono={<Pencil aria-hidden="true" size={16} />} onClick={() => setEdicionAbierta(true)}>
               Editar
             </Boton>
+            {/* Desactivar es ocasional: no compite en color con las operaciones diarias; el
+                diálogo de confirmación es el que advierte en rojo. */}
             <Boton
-              variante={datos.activo ? 'peligro' : 'secundario'}
+              variante={datos.activo ? 'secundario' : 'primario'}
               icono={datos.activo ? <Power aria-hidden="true" size={16} /> : <RotateCcw aria-hidden="true" size={16} />}
               onClick={() => setConfirmarEstado(true)}
             >
@@ -278,14 +284,19 @@ export function PaginaDetalleProducto() {
             titulo: 'Sin movimientos',
             descripcion: 'Este producto se registró sin existencias iniciales. Las salidas, ajustes y entradas aparecerán aquí.',
           }}
+          pie={
+            movimientos.datos && (
+              <Paginacion
+                pagina={movimientos.datos.pagina}
+                totalPaginas={movimientos.datos.total_paginas}
+                total={movimientos.datos.total}
+                porPagina={movimientos.datos.por_pagina}
+                nombres={{ singular: 'movimiento', plural: 'movimientos' }}
+                alCambiar={setPaginaMovimientos}
+              />
+            )
+          }
         />
-        {movimientos.datos && (
-          <Paginacion
-            pagina={movimientos.datos.pagina}
-            totalPaginas={movimientos.datos.total_paginas}
-            alCambiar={setPaginaMovimientos}
-          />
-        )}
       </div>
 
       {operacion && (
@@ -331,9 +342,13 @@ export function PaginaDetalleProducto() {
   )
 }
 
+/** Vuelve al listado tal como se dejó (búsqueda, filtros, orden y página) si se llegó desde él. */
 function EnlaceVolver() {
+  const { state } = useLocation()
+  const desde = (state as { desdeListado?: unknown } | null)?.desdeListado
+  const consulta = typeof desde === 'string' && desde.startsWith('?') ? desde : ''
   return (
-    <Link to="/productos" className={estilos.volver}>
+    <Link to={`/productos${consulta}`} className={estilos.volver}>
       <ChevronLeft aria-hidden="true" size={16} />
       Productos
     </Link>

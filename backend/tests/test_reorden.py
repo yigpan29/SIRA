@@ -96,3 +96,29 @@ def test_condicion_sql_coincide_con_estado_de_en_postgresql(bd: Session, motor: 
         vistos.extend(por_sql)
     # Partición: cada producto aparece en exactamente un estado.
     assert sorted(vistos) == sorted(p.id for p in productos)
+
+
+def test_orden_de_atencion_sql_sigue_el_estado_de_cada_producto(bd: Session, motor: Engine) -> None:  # noqa: F811
+    """Ordenar por estado (SQL) da la posición de `estado_de` en `ORDEN_DE_ATENCION`: agotado,
+    por reabastecer, disponible e inactivo, también en los límites del punto de reorden."""
+    with motor.begin() as con:
+        unidad = con.execute(
+            insert(UnidadMedida).values(nombre="Unidad", abreviatura="und").returning(UnidadMedida.id)
+        ).scalar_one()
+        for i, (existencias, punto, activo, _) in enumerate(CASOS):
+            con.execute(
+                insert(Producto).values(
+                    codigo_interno=f"O-{i:02d}",
+                    nombre=f"Producto {i}",
+                    unidad_base_id=unidad,
+                    existencias=existencias,
+                    punto_reorden=punto,
+                    activo=activo,
+                )
+            )
+
+    filas = bd.execute(select(Producto, reorden.orden_de_atencion())).all()
+    assert len(filas) == len(CASOS)
+    for producto, posicion in filas:
+        assert posicion == reorden.ORDEN_DE_ATENCION.index(reorden.estado_de_producto(producto))
+    assert reorden.ORDEN_DE_ATENCION == (AGOTADO, REABASTECER, DISPONIBLE, INACTIVO)

@@ -1,8 +1,10 @@
 """Consultas de proveedores (RF-17, RF-18)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.proveedor import Proveedor
@@ -32,13 +34,18 @@ def _aplicar(consulta: Select, filtros: FiltrosProveedor) -> Select:
 
 
 def listar(
-    bd: Session, filtros: FiltrosProveedor, *, pagina: int, por_pagina: int
+    bd: Session,
+    filtros: FiltrosProveedor,
+    *,
+    orden: Sequence[ColumnElement[Any]],
+    pagina: int,
+    por_pagina: int,
 ) -> tuple[list[Proveedor], int]:
-    """Página de proveedores y total de coincidencias. Los activos primero, por nombre."""
+    """Página de proveedores y total de coincidencias, en el orden que decide el servicio."""
     total = bd.scalar(_aplicar(select(func.count()).select_from(Proveedor), filtros)) or 0
     consulta = (
         _aplicar(select(Proveedor), filtros)
-        .order_by(Proveedor.activo.desc(), Proveedor.nombre_comercial, Proveedor.id)
+        .order_by(*orden)
         .offset((pagina - 1) * por_pagina)
         .limit(por_pagina)
     )

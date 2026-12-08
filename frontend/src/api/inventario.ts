@@ -61,6 +61,8 @@ export interface FiltrosProveedores {
   busqueda?: string
   /** `undefined`: activos e inactivos. */
   activo?: boolean
+  /** Columna de orden; con «-» delante, descendente (`nombre`, `ruc`). */
+  orden?: string
   pagina?: number
   por_pagina?: number
 }
@@ -88,6 +90,8 @@ export interface FiltrosProductos {
   proveedor_id?: number
   activo?: boolean
   estado_existencias?: EstadoExistencias
+  /** Columna de orden; con «-» delante, descendente (`codigo`, `nombre`, `estado`, `existencias`, `punto_reorden`). */
+  orden?: string
   pagina?: number
   por_pagina?: number
 }

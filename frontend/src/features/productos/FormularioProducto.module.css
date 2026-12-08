@@ -1,7 +1,11 @@
-.rejilla {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--e-4);
+/* Código estrecho y nombre ancho; debajo, categoría y descripción. */
+.identificacion {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+/* Unidad base, punto de reorden y existencias iniciales: las tres cifras en una fila. */
+.inventario {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
 .mayusculas {
@@ -15,20 +19,12 @@
 }
 
 .codigos {
-  display: grid;
   gap: var(--e-3);
-  margin: 0;
-  padding: var(--e-3) var(--e-4) var(--e-4);
-  border: 1px solid var(--linea-suave);
-  border-radius: var(--radio-tarjeta);
-  background: var(--papel-tenue);
+  justify-items: start;
 }
 
-.leyenda {
-  padding: 0 var(--e-1);
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
-  font-weight: 600;
+.codigos > ul {
+  justify-self: stretch;
 }
 
 .explicacion {
@@ -60,7 +56,7 @@
 }
 
 @media (max-width: 720px) {
-  .rejilla {
+  .identificacion {
     grid-template-columns: 1fr;
   }
 

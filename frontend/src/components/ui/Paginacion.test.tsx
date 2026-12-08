@@ -56,4 +56,37 @@ describe('Paginacion', () => {
     const { container } = render(<Paginacion pagina={1} totalPaginas={1} alCambiar={vi.fn()} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('con el total, muestra el tramo visible de registros', () => {
+    render(
+      <Paginacion pagina={3} totalPaginas={3} total={45} porPagina={20} nombres={{ singular: 'producto', plural: 'productos' }} alCambiar={vi.fn()} />,
+    )
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent('41–45 de 45 productos')
+  })
+
+  it('ofrece elegir las filas por página y avisa del cambio', async () => {
+    const alCambiarPorPagina = vi.fn()
+    render(
+      <Paginacion pagina={1} totalPaginas={3} total={45} porPagina={20} alCambiar={vi.fn()} alCambiarPorPagina={alCambiarPorPagina} />,
+    )
+    const selector = screen.getByLabelText('Filas por página')
+    expect(selector).toHaveValue('20')
+    expect(Array.from((selector as HTMLSelectElement).options).map((o) => o.value)).toEqual(['20', '50', '100'])
+    await userEvent.selectOptions(selector, '100')
+    expect(alCambiarPorPagina).toHaveBeenCalledWith(100)
+  })
+
+  it('con todo en una página sigue ofreciendo volver a menos filas, sin Anterior ni Siguiente', () => {
+    render(<Paginacion pagina={1} totalPaginas={1} total={45} porPagina={50} alCambiar={vi.fn()} alCambiarPorPagina={vi.fn()} />)
+    expect(screen.getByLabelText('Filas por página')).toHaveValue('50')
+    expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent('45 registros')
+  })
+
+  it('no se muestra si todo cabe en una página y no hay más filas que elegir', () => {
+    const { container } = render(
+      <Paginacion pagina={1} totalPaginas={1} total={12} alCambiar={vi.fn()} alCambiarPorPagina={vi.fn()} />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
 })

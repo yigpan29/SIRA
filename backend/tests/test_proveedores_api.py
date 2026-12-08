@@ -150,6 +150,27 @@ def test_filtro_activo_y_combinado(api: TestClient, proveedores: dict[str, int])
     assert _nombres(api, busqueda="a", activo=False) == ["Beta Ferretería"]
 
 
+@pytest.mark.parametrize(
+    ("orden", "esperado"),
+    [
+        ("nombre", ["Alfa Materiales", "Beta Ferretería", "Gamma 100% Hierro"]),
+        ("-nombre", ["Gamma 100% Hierro", "Beta Ferretería", "Alfa Materiales"]),
+        # Sin RUC, al final en los dos sentidos.
+        ("ruc", ["Beta Ferretería", "Alfa Materiales", "Gamma 100% Hierro"]),
+        ("-ruc", ["Alfa Materiales", "Beta Ferretería", "Gamma 100% Hierro"]),
+    ],
+)
+def test_ordenar_proveedores(
+    api: TestClient, proveedores: dict[str, int], orden: str, esperado: list[str]  # noqa: F811
+) -> None:
+    assert _nombres(api, orden=orden) == esperado
+    assert _nombres(api, orden=orden, activo=True) == [n for n in esperado if n != "Beta Ferretería"]
+
+
+def test_orden_de_proveedores_invalido_responde_422(api: TestClient) -> None:  # noqa: F811
+    assert api.get(URL, params={"orden": "telefono"}).status_code == 422
+
+
 def test_paginacion_de_proveedores(api: TestClient, proveedores: dict[str, int]) -> None:  # noqa: F811
     pagina = api.get(URL, params={"por_pagina": 2, "pagina": 2}).json()
     assert (pagina["total"], pagina["total_paginas"], len(pagina["elementos"])) == (3, 2, 1)

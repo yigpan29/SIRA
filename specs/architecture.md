@@ -153,11 +153,13 @@ api/v1/{productos,proveedores,catalogos}.py   router privado; traducen excepcion
 - **Función única de reorden** (`services/reorden.py`):
   - `estado_de` es una función pura (inactivo → `INACTIVO`; ≤ 0 → `AGOTADO`; ≤ punto de reorden → `REABASTECER`; si no, `DISPONIBLE`).
   - `condicion` expresa la misma regla en SQL para el filtro de existencias. Una prueba recorre todos los estados y comprueba que ambas coinciden.
+  - `orden_de_atencion` construye con esas mismas `condicion` un `CASE` SQL (AGOTADO, REABASTECER, DISPONIBLE, INACTIVO) para ordenar el listado por estado. No hay una segunda copia del umbral.
   - El frontend recibe `estado_existencias` ya calculado y no conoce el umbral.
 - **Auditoría** (`services/auditoria.py`): acciones con nombre fijo y valores serializables (`Decimal` como texto, sin contraseñas ni contenidos de archivos), en la misma sesión que la operación.
 - **Unicidad con dos defensas.** El servicio comprueba antes de escribir y responde `409` con un mensaje claro. `services/integridad.py` captura el `IntegrityError` de una petición simultánea, identifica la restricción por su nombre (convención de nombres) y lanza la misma excepción de negocio.
 - **La edición también bloquea.** `productos.actualizar` toma el mismo `FOR UPDATE` que el inventario: un cambio de unidad base no puede cruzarse con un movimiento simultáneo (RN-05).
 - **Errores ligados a un campo.** `api/errores.error_en_campo` añade `errores` a un `409` o `422` de negocio, como el código repetido o la unidad no modificable, para que el formulario lo muestre junto al campo.
+- **Orden en el servidor.** `GET /productos` y `GET /proveedores` aceptan `orden` con un `StrEnum` cerrado (`-` para descendente). El servicio traduce el campo a expresiones SQL y añade nombre e id como desempate, para que la paginación no repita ni pierda filas; el repositorio solo aplica `order_by`. Ordenar en el cliente solo ordenaría la página visible.
 - **Búsqueda con `ILIKE`.** `repositories/busqueda.py` escapa `%`, `_` y `\`, así que buscar "50%" no se convierte en un comodín.
 - **Contrato estricto de entrada.** Los esquemas de entrada rechazan campos desconocidos (`extra="forbid"`) y `null` en campos obligatorios de un `PATCH`, para que nunca lleguen a la base de datos como `500`.
 - **Salida decimal con escala fija.** `CantidadSalida` y `CostoSalida` tienen 4 decimales, y `FactorSalida` tiene 6. El frontend calcula con `BigInt` escalado, nunca con `float` (RN-18).

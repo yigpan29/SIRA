@@ -1,3 +1,12 @@
+/* Búsqueda ancha y los dos filtros de catálogo en una fila, sin botón "Aplicar": se aplican solos. */
+.herramientas {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) repeat(2, minmax(11rem, 1fr));
+  align-items: end;
+  gap: var(--e-3) var(--e-4);
+  margin-bottom: var(--e-5);
+}
+
 .codigo {
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -31,6 +40,24 @@
   font-weight: 600;
 }
 
+/* Las acciones de cada fila, siempre visibles (no aparecen solo al pasar el puntero). */
+.acciones {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
 .aviso {
   margin-bottom: var(--e-4);
+}
+
+@media (max-width: 720px) {
+  .herramientas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .herramientas > :first-child {
+    grid-column: 1 / -1;
+  }
 }

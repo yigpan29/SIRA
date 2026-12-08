@@ -1,3 +1,9 @@
+/* Búsqueda de proveedores: un solo campo, limitado a un ancho de lectura cómodo. */
+.herramientas {
+  max-width: 36rem;
+  margin-bottom: var(--e-5);
+}
+
 .nombre {
   display: grid;
   gap: 1px;
@@ -29,4 +35,9 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--e-1);
+}
+
+.ruc {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

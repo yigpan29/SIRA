@@ -13,16 +13,25 @@ recibe el estado ya calculado (AGENTS §5).
 
 `estado_de` resuelve el estado de un producto ya cargado y `condicion` expresa la misma
 regla en SQL, para filtrar sin traer todas las filas. Las dos salen de la tabla de arriba
-y se comparan entre sí en `tests/test_reorden.py`."""
+y se comparan entre sí en `tests/test_reorden.py`. `orden_de_atencion` reutiliza
+`condicion` para ordenar el listado por estado, de lo más urgente a lo inactivo."""
 
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, and_
+from sqlalchemy import ColumnElement, and_, case
 
 from app.models.enums import EstadoExistencias
 from app.models.producto import Producto
 
 CERO = Decimal(0)
+
+# Del estado que más atención pide al que menos: así ordena el listado la columna Estado.
+ORDEN_DE_ATENCION = (
+    EstadoExistencias.AGOTADO,
+    EstadoExistencias.REABASTECER,
+    EstadoExistencias.DISPONIBLE,
+    EstadoExistencias.INACTIVO,
+)
 
 
 def estado_de(existencias: Decimal, punto_reorden: Decimal, activo: bool) -> EstadoExistencias:
@@ -58,3 +67,12 @@ def condicion(estado: EstadoExistencias) -> ColumnElement[bool]:
             Producto.existencias <= Producto.punto_reorden,
         )
     return and_(activo, Producto.existencias > Producto.punto_reorden)
+
+
+def orden_de_atencion() -> ColumnElement[int]:
+    """Posición del estado en `ORDEN_DE_ATENCION` como expresión SQL, para ordenar (RF-16).
+    Se construye con `condicion`: no repite los umbrales."""
+    return case(
+        *((condicion(estado), posicion) for posicion, estado in enumerate(ORDEN_DE_ATENCION)),
+        else_=len(ORDEN_DE_ATENCION),
+    )

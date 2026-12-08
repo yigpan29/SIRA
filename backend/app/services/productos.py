@@ -17,9 +17,10 @@ Reglas que se aplican aquí:
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import EstadoExistencias
@@ -140,6 +141,45 @@ def _codigos_auditables(producto: Producto) -> list[dict[str, Any]]:
 # ---------- consultas ----------
 
 
+class OrdenProductos(StrEnum):
+    """Columnas por las que se puede ordenar el listado; con «-» delante, descendente."""
+
+    CODIGO = "codigo"
+    CODIGO_DESC = "-codigo"
+    NOMBRE = "nombre"
+    NOMBRE_DESC = "-nombre"
+    ESTADO = "estado"
+    ESTADO_DESC = "-estado"
+    EXISTENCIAS = "existencias"
+    EXISTENCIAS_DESC = "-existencias"
+    PUNTO_REORDEN = "punto_reorden"
+    PUNTO_REORDEN_DESC = "-punto_reorden"
+
+
+def _expresion_de_orden(campo: str) -> ColumnElement[Any]:
+    if campo == "codigo":
+        return Producto.codigo_interno
+    if campo == "nombre":
+        return Producto.nombre
+    if campo == "estado":
+        # La misma regla del estado (RN-25): de agotado a inactivo, sin repetir umbrales.
+        return reorden.orden_de_atencion()
+    if campo == "existencias":
+        return Producto.existencias
+    return Producto.punto_reorden
+
+
+def _criterios_de_orden(orden: OrdenProductos | None) -> list[ColumnElement[Any]]:
+    """Sin orden elegido: activos primero y por nombre. Con orden: esa columna y, en caso de
+    empate, el nombre y el id, para que la paginación sea estable."""
+    if orden is None:
+        return [Producto.activo.desc(), Producto.nombre, Producto.id]
+    campo = orden.value.removeprefix("-")
+    expresion = _expresion_de_orden(campo)
+    principal = expresion.desc() if orden.value.startswith("-") else expresion.asc()
+    return [principal, Producto.nombre, Producto.id]
+
+
 def listar(
     bd: Session,
     *,
@@ -148,11 +188,12 @@ def listar(
     proveedor_id: int | None = None,
     activo: bool | None = None,
     estado_existencias: EstadoExistencias | None = None,
+    orden: OrdenProductos | None = None,
     pagina: int,
     por_pagina: int,
 ) -> tuple[list[Producto], int]:
-    """Listado con los filtros de RF-16 combinados. El filtro por estado de existencias
-    usa la condición de `services/reorden`, no una copia de la regla."""
+    """Listado con los filtros de RF-16 combinados. El filtro y el orden por estado de
+    existencias usan las expresiones de `services/reorden`, no una copia de la regla."""
     filtros = FiltrosProducto(
         busqueda=busqueda.strip() if busqueda else None,
         categoria_id=categoria_id,
@@ -160,7 +201,9 @@ def listar(
         activo=activo,
         condicion_estado=reorden.condicion(estado_existencias) if estado_existencias else None,
     )
-    return productos.listar(bd, filtros, pagina=pagina, por_pagina=por_pagina)
+    return productos.listar(
+        bd, filtros, orden=_criterios_de_orden(orden), pagina=pagina, por_pagina=por_pagina
+    )
 
 
 def obtener(bd: Session, producto_id: int) -> Producto:

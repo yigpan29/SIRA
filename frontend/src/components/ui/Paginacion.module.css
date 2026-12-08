@@ -1,10 +1,54 @@
+/* Pie del listado (va en el `pie` de la Tabla, que ya la separa): el tramo visible a la izquierda; filas por página y páginas a la derecha. */
 .paginacion {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-4);
+}
+
+.tramo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito);
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--e-2) var(--e-4);
+  margin-left: auto;
+}
+
+.filas {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.selector {
+  height: 2rem;
+  padding: 0 var(--e-2);
+  border: 1px solid var(--borde-control);
+  border-radius: var(--radio-control);
+  background: var(--papel);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito);
+}
+
+.paginas {
+  display: flex;
+  align-items: center;
   gap: var(--e-3);
-  margin-top: var(--e-3);
 }
 
 .texto {
@@ -12,4 +56,5 @@
   font-size: var(--texto-xs);
   font-variant-numeric: tabular-nums;
   color: var(--grafito-suave);
+  white-space: nowrap;
 }

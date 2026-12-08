@@ -58,6 +58,41 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
   - los filtros siguen a la URL al usar Atrás o el menú;
   - los diálogos no se cierran mientras se guarda.
 
+### Cambiado — Issue 04: usabilidad de Productos y Proveedores (quinta pasada con la skill `frontend-design`)
+
+- **Orden en el servidor:**
+  - parámetro `orden` en `GET /productos` (`codigo`, `nombre`, `estado`, `existencias`, `punto_reorden`) y `GET /proveedores` (`nombre`, `ruc`), con `-` para descendente;
+  - un valor no admitido responde `422`;
+  - "estado" ordena por urgencia con `reorden.orden_de_atencion`, construido sobre la misma `condicion` (RN-25);
+  - los proveedores sin RUC van al final;
+  - desempate por nombre e id para una paginación estable.
+- **Listados:**
+  - búsqueda automática (300 ms; Intro inmediato; Esc o "Borrar búsqueda" la vacían);
+  - categoría y proveedor se aplican al elegirlos; ya no hay botón "Aplicar filtros";
+  - pestañas de vista: Activos, Agotados, Por reabastecer, Disponibles, Inactivos y Todos en Productos; Activos, Inactivos y Todos en Proveedores. En Productos sustituyen a los dos selectores de estado y existencias, que admitían combinaciones imposibles; la URL conserva los parámetros `estado` y `existencias`;
+  - total de registros, un chip por filtro aplicado (cada uno con su botón para quitarlo) y "Limpiar filtros";
+  - columnas ordenables con `aria-sort`;
+  - filas inactivas atenuadas;
+  - paginación con rango ("21–40 de 45 productos") y "Filas por página" (20, 50, 100);
+  - cambiar un filtro, el orden o el tamaño de página vuelve a la página 1;
+  - estados vacíos propios de cada vista.
+- **Acciones de fila siempre visibles en Productos:** "Registrar salida" y "Ajustar por conteo" abren el diálogo sin salir del listado, y "Abrir ficha" lleva al detalle. En Proveedores: "Productos", editar, y desactivar o reactivar. Los tooltips se abren a la izquierda.
+- **Ficha de producto:**
+  - "Registrar salida" es la acción principal y "Desactivar" pasa a secundaria (no borra y se revierte);
+  - la paginación de movimientos muestra el total;
+  - volver al listado conserva búsqueda, filtros, orden y página.
+- **Formularios agrupados:**
+  - producto: Identificación, Inventario y Códigos de proveedor;
+  - proveedor: Identificación y Contacto.
+- **Sin desplazamiento horizontal:**
+  - las columnas secundarias (punto de reorden, contacto) se ocultan cuando la tabla mide 46 rem o menos (consulta de contenedor, que tiene en cuenta el menú lateral abierto);
+  - por debajo de 600 px cada fila es una tarjeta con etiquetas;
+  - antes, la tabla de productos se desbordaba en móvil, en tableta y en 1024 px.
+- **Componentes nuevos:** `CampoBusqueda`, `PestanasFiltro`, `FiltrosAplicados`, `EnlaceIcono` y `lib/ordenListado.ts`. `Tabla` admite `orden`, `prioridad`, `pestanas`, `barra`, `pie` y `filaAtenuada`. `Paginacion` admite total y tamaño de página. El tooltip admite la posición `izquierda`.
+- **Pruebas:**
+  - backend: de 327 a 346 (orden de cada columna, combinación con filtros y paginación sin repetir filas, `422` con valores no válidos, y orden de atención en SQL);
+  - frontend: de 327 a 375 en 34 archivos.
+
 ### Añadido — Issue 03: Autenticación y seguridad
 
 - **Cuenta administrativa única** sembrada al arrancar el contenedor (`python -m app.sembrar_cuenta`) desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA`:

@@ -1,0 +1,73 @@
+.total {
+  margin-right: var(--e-2);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  color: var(--grafito-suave);
+  white-space: nowrap;
+}
+
+.cifra {
+  font-size: var(--texto-m);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito);
+}
+
+.lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Etiqueta de filtro: rectángulo de control, el nombre del filtro en gris y el valor en tinta. */
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding: 0 0 0 var(--e-2);
+  border: 1px solid var(--azul-calco-borde);
+  border-radius: var(--radio-control);
+  background: var(--azul-calco-tenue);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+}
+
+.nombre {
+  color: var(--grafito-suave);
+}
+
+.valor {
+  overflow: hidden;
+  max-width: 22ch;
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quitar {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--azul-calco-borde);
+  border-radius: 0 var(--radio-control) var(--radio-control) 0;
+  background: none;
+  color: var(--azul-calco-hundido);
+  cursor: pointer;
+}
+
+.quitar:hover {
+  background: var(--azul-calco-borde);
+}
+
+.limpiar {
+  margin-left: auto;
+}

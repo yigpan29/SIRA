@@ -4,7 +4,9 @@ La condición del estado de existencias no se escribe aquí: la construye
 `app.services.reorden`, única fuente de esa regla (AGENTS §5), y llega en
 `FiltrosProducto.condicion_estado`."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import ColumnElement, Select, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -60,15 +62,20 @@ def _aplicar(consulta: Select, filtros: FiltrosProducto) -> Select:
 
 
 def listar(
-    bd: Session, filtros: FiltrosProducto, *, pagina: int, por_pagina: int
+    bd: Session,
+    filtros: FiltrosProducto,
+    *,
+    orden: Sequence[ColumnElement[Any]],
+    pagina: int,
+    por_pagina: int,
 ) -> tuple[list[Producto], int]:
-    """Página de productos y total de coincidencias. Activos primero, luego por nombre.
+    """Página de productos y total de coincidencias, en el orden que decide el servicio.
     Carga categoría y unidad en la misma consulta para no repetir consultas por fila."""
     total = bd.scalar(_aplicar(select(func.count()).select_from(Producto), filtros)) or 0
     consulta = (
         _aplicar(select(Producto), filtros)
         .options(selectinload(Producto.categoria), selectinload(Producto.unidad_base))
-        .order_by(Producto.activo.desc(), Producto.nombre, Producto.id)
+        .order_by(*orden)
         .offset((pagina - 1) * por_pagina)
         .limit(por_pagina)
     )

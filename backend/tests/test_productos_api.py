@@ -607,9 +607,50 @@ def test_paginacion(api: TestClient, catalogo: dict[str, int]) -> None:  # noqa:
     assert (vacio["total"], vacio["total_paginas"], vacio["elementos"]) == (0, 1, [])
 
 
+# El catálogo: CEM-001 gris (0, agotado), CEM-002 blanco (3, por reabastecer), HER_001 martillo
+# (10, disponible) y, inactivos, CEM-003 rojo (10) y HERX001 cinta (10, punto 0).
+@pytest.mark.parametrize(
+    ("orden", "esperado"),
+    [
+        ("nombre", ["CEM-002", "CEM-001", "CEM-003", "HERX001", "HER_001"]),
+        ("-nombre", ["HER_001", "HERX001", "CEM-003", "CEM-001", "CEM-002"]),
+        # Estado: de lo más urgente a lo inactivo; empates por nombre.
+        ("estado", ["CEM-001", "CEM-002", "HER_001", "CEM-003", "HERX001"]),
+        ("-estado", ["CEM-003", "HERX001", "HER_001", "CEM-002", "CEM-001"]),
+        ("existencias", ["CEM-001", "CEM-002", "CEM-003", "HERX001", "HER_001"]),
+        ("-existencias", ["CEM-003", "HERX001", "HER_001", "CEM-002", "CEM-001"]),
+        ("punto_reorden", ["HERX001", "CEM-002", "CEM-001", "CEM-003", "HER_001"]),
+        ("-punto_reorden", ["CEM-002", "CEM-001", "CEM-003", "HER_001", "HERX001"]),
+    ],
+)
+def test_ordenar_por_columna(
+    api: TestClient, catalogo: dict[str, int], orden: str, esperado: list[str]  # noqa: F811
+) -> None:
+    assert _codigos(api, orden=orden) == esperado
+
+
+def test_ordenar_por_codigo_interno(api: TestClient, catalogo: dict[str, int]) -> None:  # noqa: F811
+    ascendente = _codigos(api, orden="codigo")
+    assert ascendente[:3] == ["CEM-001", "CEM-002", "CEM-003"]
+    assert _codigos(api, orden="-codigo") == list(reversed(ascendente))
+
+
+def test_el_orden_se_combina_con_filtros_y_pagina_sin_repetir_filas(
+    api: TestClient, catalogo: dict[str, int]  # noqa: F811
+) -> None:
+    assert _codigos(api, orden="-existencias", activo=True) == ["HER_001", "CEM-002", "CEM-001"]
+    paginas = [
+        api.get(URL, params={"orden": "existencias", "por_pagina": 2, "pagina": n}).json()["elementos"]
+        for n in (1, 2, 3)
+    ]
+    codigos = [p["codigo_interno"] for pagina in paginas for p in pagina]
+    assert codigos == _codigos(api, orden="existencias")
+
+
 @pytest.mark.parametrize(
     "parametros",
-    [{"pagina": 0}, {"por_pagina": 0}, {"por_pagina": 101}, {"estado_existencias": "CRITICO"}, {"activo": "quizá"}, {"categoria_id": "abc"}],
+    [{"pagina": 0}, {"por_pagina": 0}, {"por_pagina": 101}, {"estado_existencias": "CRITICO"}, {"activo": "quizá"},
+     {"categoria_id": "abc"}, {"orden": "precio"}, {"orden": "existencias;drop"}, {"orden": "--nombre"}],
 )
 def test_parametros_de_listado_invalidos_responden_422(api: TestClient, parametros: dict) -> None:  # noqa: F811
     assert api.get(URL, params=parametros).status_code == 422

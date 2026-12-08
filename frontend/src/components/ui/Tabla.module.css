@@ -1,10 +1,50 @@
-/* Tabla con contorno propio: cabecera en azul calco tenue, renglones separados por líneas finas. */
-.contenedor {
-  max-width: 100%;
-  overflow-x: auto;
+/*
+ * Tabla con marco propio: cabecera en azul calco tenue, renglones separados por líneas finas.
+ * Dentro del marco pueden ir una franja superior (total y filtros aplicados) y un pie
+ * (paginación); encima, pestañas de archivador unidas al borde (specs/interfaz.md).
+ */
+.bloque {
+  min-width: 0;
+}
+
+.marco {
   border: 1px solid var(--linea);
   border-radius: var(--radio-tarjeta);
   background: var(--papel);
+}
+
+/* La pestaña activa se apoya en el borde: la esquina superior izquierda queda recta. */
+.conPestanas {
+  border-top-left-radius: 0;
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-3);
+  min-height: 2.75rem;
+  padding: var(--e-2) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.pie {
+  padding: var(--e-2) var(--e-4);
+  border-top: 1px solid var(--linea-suave);
+}
+
+/* Sin páginas que recorrer, la paginación no se pinta y el pie desaparece. */
+.pie:empty {
+  display: none;
+}
+
+.contenedor {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radio-tarjeta);
+  /* Las columnas secundarias dependen del ancho real de la tabla, no de la ventana:
+     con el menú lateral abierto la tabla dispone de menos espacio. */
+  container: tabla / inline-size;
 }
 
 .tabla {
@@ -37,6 +77,39 @@
   white-space: nowrap;
 }
 
+/* Encabezado ordenable: todo el rótulo es el botón; la flecha dice el sentido. */
+.ordenar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin: 0 calc(-1 * var(--e-1));
+  padding: var(--e-1);
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ordenar:hover {
+  background: var(--azul-calco-borde);
+}
+
+.iconoOrden {
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.ordenActivo {
+  color: var(--tinta);
+}
+
+.ordenActivo .iconoOrden {
+  opacity: 1;
+}
+
 .tabla td {
   height: 2.75rem;
   padding: var(--e-2) var(--e-4);
@@ -56,6 +129,12 @@
   background: var(--papel-tenue);
 }
 
+/* Registro desactivado: fondo de papel tenue y texto secundario; la insignia dice "Inactivo". */
+.tabla tbody tr.atenuada {
+  background: var(--papel-tenue);
+  color: var(--grafito-suave);
+}
+
 .tabla .fin {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -68,4 +147,106 @@
   font-family: var(--fuente-texto);
   font-stretch: 100%;
   font-size: var(--texto-m);
+}
+
+@container tabla (max-width: 50rem) {
+  .tabla th,
+  .tabla td {
+    padding-inline: var(--e-3);
+  }
+}
+
+/* Antes que obligar a desplazar en horizontal, se ocultan las columnas secundarias. */
+@container tabla (max-width: 46rem) {
+  .tabla .secundaria {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .barra,
+  .pie {
+    padding-inline: var(--e-3);
+  }
+}
+
+/*
+ * Teléfono: cada fila pasa a ser una ficha (rótulo de la columna a la izquierda, valor a la
+ * derecha) y no hace falta desplazarse en horizontal. Los encabezados ordenables quedan como
+ * una fila de botones "ordenar por"; los demás se ocultan.
+ */
+@media (max-width: 600px) {
+  .tabla,
+  .tabla caption,
+  .tabla tbody,
+  .tabla tr,
+  .tabla td {
+    display: block;
+  }
+
+  .tabla thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--e-1) var(--e-3);
+    padding: var(--e-2) var(--e-3);
+    border-bottom: 1px solid var(--linea);
+    background: var(--azul-calco-tenue);
+  }
+
+  .tabla thead tr:not(:has(th[aria-sort])) {
+    display: none;
+  }
+
+  .tabla th {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .tabla th:not([aria-sort]) {
+    display: none;
+  }
+
+  .tabla tbody tr:not(.filaEstado) {
+    display: grid;
+    gap: var(--e-1);
+    padding: var(--e-3);
+    border-bottom: 1px solid var(--linea-suave);
+  }
+
+  .tabla tbody tr:not(.filaEstado):last-child {
+    border-bottom: none;
+  }
+
+  .tabla tbody tr:not(.filaEstado) td,
+  .tabla tbody tr:not(.filaEstado) td.secundaria {
+    display: grid;
+    grid-template-columns: minmax(7rem, 2fr) 3fr;
+    align-items: center;
+    gap: var(--e-3);
+    height: auto;
+    min-height: 1.75rem;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .tabla tbody tr:not(.filaEstado) td::before {
+    content: attr(data-etiqueta);
+    font-size: var(--texto-xs);
+    font-weight: 600;
+    color: var(--grafito-suave);
+  }
+
+  /* Las acciones, alineadas al inicio de su columna como el resto de valores. */
+  .tabla tbody tr:not(.filaEstado) td > * {
+    justify-self: start;
+  }
+
+  .tabla .filaEstado td {
+    padding: var(--e-4) var(--e-3);
+  }
 }

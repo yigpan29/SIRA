@@ -96,49 +96,59 @@ function Contenido({
   return (
     <form className={estilos.formulario} onSubmit={enviarFormulario} noValidate aria-label="Datos del proveedor">
       {errorGeneral && <Alerta tono="error" titulo="No se guardó el proveedor">{errorGeneral}</Alerta>}
-      <Campo etiqueta="Nombre comercial" error={errores.nombre_comercial}>
-        <EntradaTexto
-          name="nombre_comercial"
-          value={valores.nombre_comercial}
-          onChange={(e) => cambiar('nombre_comercial')(e.target.value)}
-          maxLength={200}
-          autoComplete="organization"
-        />
-      </Campo>
-      <div className={estilos.fila}>
-        <Campo etiqueta="RUC" opcional error={errores.ruc} ayuda="Identificación fiscal, tal como aparece en sus facturas.">
-          <EntradaTexto name="ruc" value={valores.ruc} onChange={(e) => cambiar('ruc')(e.target.value)} maxLength={30} />
-        </Campo>
-        <Campo etiqueta="Teléfono" opcional error={errores.telefono}>
-          <EntradaTexto
-            name="telefono"
-            type="tel"
-            value={valores.telefono}
-            onChange={(e) => cambiar('telefono')(e.target.value)}
-            maxLength={30}
-            autoComplete="tel"
-          />
-        </Campo>
-      </div>
-      <Campo etiqueta="Correo" opcional error={errores.correo}>
-        <EntradaTexto
-          name="correo"
-          type="email"
-          value={valores.correo}
-          onChange={(e) => cambiar('correo')(e.target.value)}
-          maxLength={254}
-          autoComplete="email"
-        />
-      </Campo>
-      <Campo etiqueta="Dirección" opcional error={errores.direccion}>
-        <AreaTexto
-          name="direccion"
-          value={valores.direccion}
-          onChange={(e) => cambiar('direccion')(e.target.value)}
-          maxLength={500}
-          rows={2}
-        />
-      </Campo>
+      <fieldset className={estilos.grupo}>
+        <legend className={estilos.leyenda}>Identificación</legend>
+        <div className={`${estilos.campos} ${estilos.identificacion}`}>
+          <Campo etiqueta="Nombre comercial" error={errores.nombre_comercial}>
+            <EntradaTexto
+              name="nombre_comercial"
+              value={valores.nombre_comercial}
+              onChange={(e) => cambiar('nombre_comercial')(e.target.value)}
+              maxLength={200}
+              autoComplete="organization"
+            />
+          </Campo>
+          <Campo etiqueta="RUC" opcional error={errores.ruc} ayuda="Tal como aparece en sus facturas.">
+            <EntradaTexto name="ruc" value={valores.ruc} onChange={(e) => cambiar('ruc')(e.target.value)} maxLength={30} />
+          </Campo>
+        </div>
+      </fieldset>
+      <fieldset className={estilos.grupo}>
+        <legend className={estilos.leyenda}>Contacto</legend>
+        <div className={estilos.campos}>
+          <div className={estilos.fila}>
+            <Campo etiqueta="Teléfono" opcional error={errores.telefono}>
+              <EntradaTexto
+                name="telefono"
+                type="tel"
+                value={valores.telefono}
+                onChange={(e) => cambiar('telefono')(e.target.value)}
+                maxLength={30}
+                autoComplete="tel"
+              />
+            </Campo>
+            <Campo etiqueta="Correo" opcional error={errores.correo}>
+              <EntradaTexto
+                name="correo"
+                type="email"
+                value={valores.correo}
+                onChange={(e) => cambiar('correo')(e.target.value)}
+                maxLength={254}
+                autoComplete="email"
+              />
+            </Campo>
+          </div>
+          <Campo etiqueta="Dirección" opcional error={errores.direccion}>
+            <AreaTexto
+              name="direccion"
+              value={valores.direccion}
+              onChange={(e) => cambiar('direccion')(e.target.value)}
+              maxLength={500}
+              rows={2}
+            />
+          </Campo>
+        </div>
+      </fieldset>
       <div className={estilos.acciones}>
         <Boton variante="secundario" onClick={alCerrar} disabled={guardando}>
           Cancelar

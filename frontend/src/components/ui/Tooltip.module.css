@@ -60,6 +60,24 @@
   height: var(--e-1);
 }
 
+/*
+ * A la izquierda, centrado en vertical: para las acciones de una fila de tabla. Un tooltip debajo
+ * de la última fila, aunque esté oculto, alarga el área desplazable del contenedor de la tabla
+ * y le hace aparecer una barra vertical que tapa el encabezado.
+ */
+.izquierda {
+  top: 50%;
+  right: calc(100% + var(--e-2));
+  transform: translateY(-50%);
+}
+
+.izquierda::before {
+  top: 0;
+  bottom: 0;
+  right: calc(var(--e-2) * -1);
+  width: var(--e-2);
+}
+
 /* Alineado al borde izquierdo del anfitrión, para botones pegados al borde de la ventana. */
 .abajoInicio {
   top: calc(100% + var(--e-1));

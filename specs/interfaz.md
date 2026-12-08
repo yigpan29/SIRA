@@ -123,6 +123,26 @@ Cuarta pasada (módulos Productos y Proveedores, issue 04):
 | Formulario de salida que solo pide una cantidad | No muestra la consecuencia | Vista previa en forma de renglón de kárdex (saldo actual − salida = saldo resultante), calculada con `BigInt`. Si el resultado sería negativo, lo dice antes de enviar |
 | Página aparte para gestionar categorías y unidades | Pantalla nueva fuera del menú del PRD §11 | Un modal dentro de Productos, con el conmutador Categorías / Unidades y edición en línea |
 
+Quinta pasada (usabilidad de Productos y Proveedores, issue 04):
+
+Problemas encontrados al recorrer los flujos antes de cambiar nada:
+
+- Aplicar un filtro exigía escribir, elegir y pulsar "Aplicar filtros"; el estado del producto y el de existencias eran dos selectores que admitían combinaciones imposibles ("Activos" + "Inactivo").
+- No se podía ordenar ninguna columna, ni ver cuántos registros había ni qué filtros estaban aplicados.
+- Registrar una salida o un ajuste obligaba a abrir la ficha del producto (dos clics más y una carga de página) y al volver se perdían los filtros.
+- La tabla de productos necesitaba desplazamiento horizontal en móvil, tableta y en 1024 px con el menú abierto.
+- "Desactivar" era rojo en la ficha y competía con "Registrar salida", que es la tarea frecuente.
+- Los formularios eran una rejilla de campos sin agrupar.
+
+| Primera idea | Por qué era genérica | Decisión final |
+|---|---|---|
+| Fila de "chips" redondeados con contador por estado encima de la tabla | Rasgo del kit SaaS; el contador por estado necesitaba otra consulta y duplicaba la campana | **Pestañas de archivador** unidas al marco de la tabla, con el filo de tinta de 3 px de la ficha de kárdex en la activa y el icono del estado. Es el elemento con voz propia de esta pasada |
+| Menú de tres puntos (kebab) con las acciones de la fila | Esconde la tarea frecuente detrás de un clic | Tres iconos siempre visibles con tooltip y nombre accesible completo ("Registrar salida de Cemento gris") |
+| Acciones que solo aparecen al pasar el puntero | No funcionan con teclado ni en pantallas táctiles | Siempre visibles |
+| Paginación con círculos numerados | Ocupa espacio y no dice cuántos registros hay | Rango "21–40 de 45 productos" con anterior/siguiente y "Filas por página" (20, 50, 100) |
+| Orden de tres estados (asc, desc, sin orden) | El tercer estado es invisible | Dos estados; el orden por defecto vuelve al quitar los filtros |
+| Tabla con desplazamiento horizontal en pantallas estrechas | Obliga a perder de vista la primera columna | Las columnas secundarias se ocultan según el ancho real de la tabla (consulta de contenedor) y, en teléfono, cada fila es una tarjeta con etiquetas |
+
 ## Navegación y rutas
 
 Una sola fuente de verdad, `src/routes/modulos.ts`, alimenta el menú lateral, las rutas y el título del documento.
@@ -241,16 +261,22 @@ Verificado en el navegador a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 
 Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
 
 - **Listado de productos** (`/productos`):
-  - Filtros en la URL: búsqueda por nombre o código (interno o de proveedor), categoría, proveedor, estado del producto (activos por defecto, inactivos, todos) y estado de existencias.
-  - Tabla con código, nombre, categoría, existencias con unidad, punto de reorden e insignias de existencias y de estado.
-  - Acciones: "Nuevo producto" (al guardar, abre el detalle) y "Categorías y unidades" (modal de catálogos).
+  - Búsqueda por nombre o código (interno o de proveedor) que se aplica sola 300 ms después de dejar de escribir; Intro la aplica en el acto y Esc o "Borrar búsqueda" la vacía. Categoría y proveedor se aplican al elegirlos.
+  - **Vista** en pestañas: Activos (por defecto), Agotados, Por reabastecer, Disponibles, Inactivos y Todos. Sustituye a los dos selectores anteriores (estado del producto y estado de existencias) y elimina sus combinaciones imposibles. Se escribe en los mismos parámetros de URL (`estado`, `existencias`), así que los enlaces antiguos como `/productos?proveedor=7&estado=todos` siguen funcionando.
+  - Franja con el total ("23 productos"), un chip por filtro aplicado con su botón "Quitar filtro…" y "Limpiar filtros".
+  - Columnas Código, Producto (nombre y categoría), Estado, Existencias y Punto de reorden, ordenables en el servidor (`orden`). "Estado" ordena por urgencia. Los inactivos se atenúan.
+  - Acciones de fila siempre visibles: "Registrar salida" y "Ajustar por conteo" (solo activos, abren `DialogoMovimiento` sin salir del listado y lo recargan al guardar) y "Abrir ficha".
+  - Pie con el rango ("21–40 de 45 productos"), anterior/siguiente y "Filas por página".
+  - Cualquier cambio de filtro, orden o tamaño de página vuelve a la página 1. Todo vive en la URL.
+  - Acciones de la página: "Registrar producto" (principal; al guardar, abre el detalle) y "Categorías y unidades" (modal de catálogos).
 - **Detalle de producto** (`/productos/:id`):
   - Ficha de kárdex, datos generales y códigos de proveedor con su factor de conversión.
   - Historial de movimientos paginado.
-  - Acciones: editar, registrar salida, registrar ajuste por conteo, desactivar o reactivar (con `DialogoConfirmacion`).
+  - Acciones: "Registrar salida" (principal), ajuste por conteo, editar, y desactivar (secundario, ya no rojo: no borra nada y se revierte) o reactivar (con `DialogoConfirmacion`).
+  - El enlace "Productos" de la ficha regresa al listado con los mismos filtros, orden y página desde los que se abrió la ficha.
   - Un producto inexistente muestra un estado "no encontrado" con enlace al listado.
 - **Formulario de producto:**
-  - Campos: código interno, nombre, descripción, categoría, unidad base, punto de reorden, existencias iniciales (solo al crear) y filas de códigos de proveedor.
+  - Campos agrupados en tres secciones: **Identificación** (código interno, nombre, categoría, descripción), **Inventario** (unidad base, punto de reorden, existencias iniciales, estas solo al crear) y **Códigos de proveedor** (filas).
   - Los selectores ofrecen solo opciones activas, más el valor actual si ya está desactivado.
   - Los errores del backend (`409`, `422`) se muestran junto al campo. Los de `codigos_proveedor.N.*` van a su fila.
   - Reorden y existencias iniciales empiezan vacíos y son obligatorios. Con un "0" ya escrito, teclear "10" dejaba "100".
@@ -260,8 +286,9 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
   - El backend sigue siendo la autoridad: un `409` por existencias insuficientes se muestra en el diálogo.
   - Mientras se guarda, Esc y el clic en el fondo no cierran el diálogo, porque cerrarlo no cancelaría la operación. Lo mismo vale para los formularios de producto y proveedor.
 - **Proveedores** (`/proveedores`):
-  - Búsqueda por nombre comercial o RUC, y filtro de estado.
-  - Formulario modal con datos comerciales y de contacto.
+  - Búsqueda automática por nombre comercial o RUC y pestañas Activos / Inactivos / Todos, con el mismo total, chips y paginación que Productos.
+  - Columnas Proveedor y RUC ordenables (los que no tienen RUC van al final); Contacto con enlaces `tel:` y `mailto:` es secundaria.
+  - Formulario modal agrupado en **Identificación** (nombre comercial, RUC) y **Contacto** (teléfono, correo, dirección).
   - Desactivar o reactivar con confirmación.
   - "Productos" abre el listado de productos filtrado por ese proveedor. Las facturas del proveedor se consultarán en el módulo Facturas (issue 06).
 - **Cantidades y costos:** `lib/cantidades.ts` formatea con coma de miles y punto decimal ("1,250.5"). Valida con las mismas reglas que el backend: no negativas, hasta 4 decimales, y factor mayor que cero con hasta 6. Los costos se muestran con la moneda fija "USD" mientras el PRD no defina otra.
@@ -271,7 +298,9 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
   - La vista inicial muestra solo los activos, así que un listado vacío dice "No hay productos activos" o "No hay proveedores activos" y explica cómo ver los desactivados.
   - Una página fuera de rango ofrece "Ir a la primera página".
   - Si la URL cambia por fuera de la barra (Atrás, el menú), los filtros la siguen.
-  - Elegir existencias "Inactivo" con "Activos" pasa el estado del producto a "Activos e inactivos", porque la combinación saldría siempre vacía.
+  - Cada vista vacía explica su caso ("Ningún producto agotado", "No hay proveedores desactivados") y, si hay búsqueda o filtros, ofrece "Limpiar filtros".
+  - Responsivo sin desplazamiento horizontal: las columnas `prioridad: 'secundaria'` se ocultan cuando la tabla mide 46 rem o menos (consulta de contenedor, así cuenta el menú lateral abierto). Por debajo de 600 px de ventana cada fila es una tarjeta con la etiqueta de cada dato, y los encabezados ordenables quedan como una barra de botones.
+  - Los tooltips de las acciones de fila se abren a la izquierda: abiertos hacia abajo, el de la última fila creaba una barra de desplazamiento vertical dentro de la tabla.
 
 
 ## Componentes reutilizables (`src/components/ui/`)
@@ -280,9 +309,13 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
 |---|---|---|
 | `Boton` | Variantes `primario`, `secundario`, `peligro`, `sutil`; estados `cargando` y `noDisponible` | `aria-busy`; mientras carga o no está disponible usa `aria-disabled` e ignora los clics, así el botón no pierde el foco del teclado |
 | `EncabezadoPagina` | Título, descripción, acciones y, opcionalmente, el sello del módulo (su icono del menú sobre tinta) | `h1` único por página; el sello es decorativo (`aria-hidden`) y no cambia el nombre del título |
-| `Tabla` | Columnas tipadas, estados de carga, vacío y error | `caption`, `scope="col"`, alineación numérica a la derecha |
-| `Paginacion` | Página anterior y siguiente, "Página X de Y" | `nav` con etiqueta; en los límites, `aria-disabled` (el foco no se pierde al llegar a la última página) |
-| `BarraFiltros` | Agrupa filtros, con "Aplicar filtros" y "Limpiar" | `role="search"` |
+| `Tabla` | Columnas tipadas con `orden` y `prioridad`; estados de carga, vacío y error; `pestanas`, `barra` y `pie` dentro de un mismo marco; filas atenuadas; tarjetas en teléfono | `caption`, `scope="col"`, alineación numérica a la derecha; encabezados ordenables como botón con `aria-sort`; cada celda lleva `data-etiqueta` para la vista en tarjetas |
+| `Paginacion` | Rango "21–40 de 45 productos", anterior y siguiente, "Filas por página" (20, 50, 100; `lib/ordenListado.ts`) | `nav` con etiqueta; rango en `aria-live`; en los límites, `aria-disabled` (el foco no se pierde al llegar a la última página) |
+| `CampoBusqueda` | Búsqueda con espera de 300 ms, Intro inmediato, Esc o botón para borrar | `input type="search"` con etiqueta; "Borrar búsqueda" con nombre accesible |
+| `PestanasFiltro` | Pestañas de archivador para una dimensión de filtro, con icono y tono por opción | `role="group"` con etiqueta y botones `aria-pressed`; en móvil se desplazan en horizontal |
+| `FiltrosAplicados` | Total de registros, un chip por filtro y "Limpiar filtros" | Lista "Filtros aplicados"; cada chip se quita con "Quitar filtro Categoría: Pinturas" |
+| `EnlaceIcono` | Enlace con aspecto de `BotonIcono` y tooltip | Igual que `BotonIcono` |
+| `BarraFiltros` | Agrupa filtros, con "Aplicar filtros" y "Limpiar". Productos y Proveedores ya no la usan (aplican al escribir o elegir) | `role="search"` |
 | `Campo` + `EntradaTexto`, `Selector`, `AreaTexto` | Etiqueta, ayuda, error y marca de opcional | `label` asociado, `aria-invalid`, `aria-describedby` |
 | `Modal` | Diálogo nativo `<dialog>`; `ancho="amplio"` (48 rem) para formularios con varias columnas (issue 04) | Foco atrapado, Esc cierra, el foco vuelve al disparador. Si el navegador lo cierra por su cuenta (Chrome, segundo Esc), se resincroniza: bloqueado se vuelve a mostrar |
 | `DialogoConfirmacion` | Confirmar operaciones que alteran existencias o desactivan (PRD §11) | El botón nombra la acción ("Desactivar producto") |
@@ -294,7 +327,7 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
 | `Campana` | Botón con contador y panel de alertas. Tipo `AlertaExistencias` en `types/alertas.ts`, provisional hasta el contrato de `GET /alertas` (issue 08) | `aria-expanded`, `aria-controls`; Esc, un clic fuera o salir con Tab cierran |
 | `BotonIcono` | Botón solo con icono (barra superior, menú, acciones de tabla) | La etiqueta es el nombre accesible (`aria-label`) y el texto del tooltip, que lleva `aria-hidden` para no anunciarse dos veces |
 | `Tarjeta` | Superficie de contenido con título, descripción, acciones y pie opcionales. Borde de 1 px, radio de 6 px y sin sombra | Con título es una región con nombre (`section` + `aria-labelledby`); el título puede ser `h2` o `h3` |
-| `Tooltip.module.css` + `useTooltipDescartable` | Tooltip de texto a la derecha o debajo del anfitrión, al pasar el puntero o al enfocar con el teclado | Se puede recorrer con el puntero sin que desaparezca y se oculta con Esc (WCAG 1.4.13). No sustituye al nombre accesible |
+| `Tooltip.module.css` + `useTooltipDescartable` | Tooltip de texto a la derecha, a la izquierda o debajo del anfitrión, al pasar el puntero o al enfocar con el teclado | Se puede recorrer con el puntero sin que desaparezca y se oculta con Esc (WCAG 1.4.13). No sustituye al nombre accesible |
 
 Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
@@ -307,7 +340,7 @@ Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
 ## Pruebas
 
-Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red. Con la issue 04 son 327 pruebas en 31 archivos, que cubren productos, proveedores, catálogos, movimientos, filtros en la URL y cantidades. `src/test/simularApi.ts` simula la API con una tabla de rutas y `src/test/datosInventario.ts` tiene datos ficticios con la forma de los esquemas.
+Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red. Con la issue 04 son 375 pruebas en 34 archivos, que cubren productos, proveedores, catálogos, movimientos, filtros en la URL, orden, búsqueda automática, pestañas, chips de filtros, paginación con tamaño de página y cantidades. `src/test/simularApi.ts` simula la API con una tabla de rutas y `src/test/datosInventario.ts` tiene datos ficticios con la forma de los esquemas.
 
 Accesibilidad adicional:
 

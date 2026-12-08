@@ -186,6 +186,11 @@ def listar(
     proveedor_id: int | None = Query(None, description="Productos con códigos de ese proveedor"),
     activo: bool | None = Query(None, description="Sin valor: activos e inactivos"),
     estado_existencias: EstadoExistencias | None = None,
+    orden: productos.OrdenProductos | None = Query(
+        None,
+        description="Columna de orden; con «-» delante, descendente. "
+        "«estado» va de agotado a inactivo. Sin valor: activos primero, por nombre.",
+    ),
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(20, ge=1, le=100),
     bd: Session = Depends(obtener_sesion),
@@ -198,6 +203,7 @@ def listar(
         proveedor_id=proveedor_id,
         activo=activo,
         estado_existencias=estado_existencias,
+        orden=orden,
         pagina=pagina,
         por_pagina=por_pagina,
     )

@@ -159,7 +159,7 @@ Todas las rutas son privadas: exigen sesión, y las de escritura exigen además 
 
 | Método y ruta | Descripción |
 |---|---|
-| `GET /proveedores?busqueda=&activo=&pagina=&por_pagina=` | `Pagina[ProveedorSalida]`. `busqueda` compara con el nombre comercial o el RUC. Sin `activo`, incluye activos e inactivos. Orden: activos primero y luego por nombre |
+| `GET /proveedores?busqueda=&activo=&orden=&pagina=&por_pagina=` | `Pagina[ProveedorSalida]`. `busqueda` compara con el nombre comercial o el RUC. Sin `activo`, incluye activos e inactivos. Sin `orden`: activos primero y luego por nombre. `orden` admite `nombre`, `-nombre`, `ruc` y `-ruc` (el `-` invierte el sentido); por RUC, los proveedores sin RUC van al final en los dos sentidos. Empates por nombre e id, para que la paginación no repita filas. Otro valor → `422` |
 | `POST /proveedores` | `{nombre_comercial (1–200), ruc?, telefono?, correo?, direccion?}` → `201`. El correo se valida por su forma |
 | `GET /proveedores/{id}` | `ProveedorSalida` o `404` "El proveedor no existe." |
 | `PATCH /proveedores/{id}` | Edición parcial, desactivación y reactivación |
@@ -172,7 +172,7 @@ No hay rutas de "productos del proveedor" ni de "facturas del proveedor" (PRD §
 
 | Método y ruta | Descripción |
 |---|---|
-| `GET /productos` | `Pagina[ProductoResumen]` con filtros **combinables** (todos se aplican a la vez, RF-16). Orden: activos primero y luego por nombre |
+| `GET /productos` | `Pagina[ProductoResumen]` con filtros **combinables** (todos se aplican a la vez, RF-16). Sin `orden`: activos primero y luego por nombre |
 | `POST /productos` | Alta (`ProductoEntrada`) → `201` `ProductoDetalle` |
 | `GET /productos/{id}` | `ProductoDetalle` o `404` "El producto no existe." |
 | `PATCH /productos/{id}` | Edición parcial (`ProductoActualizar`), desactivación y reactivación |
@@ -186,6 +186,7 @@ Filtros de `GET /productos`:
 | `proveedor_id` | Productos con al menos un código de ese proveedor |
 | `activo` | `true` / `false`; sin valor, todos |
 | `estado_existencias` | `AGOTADO` \| `REABASTECER` \| `DISPONIBLE` \| `INACTIVO`. La condición SQL sale de `services/reorden.condicion`, la misma regla que calcula el estado de cada fila |
+| `orden` | `codigo`, `nombre`, `estado`, `existencias` o `punto_reorden`, con `-` delante para el sentido descendente (`-existencias`). `estado` ordena por urgencia (AGOTADO, REABASTECER, DISPONIBLE, INACTIVO) con `services/reorden.orden_de_atencion`, construido sobre la misma `condicion`: el frontend no repite el umbral (RN-25). Empates por nombre e id. Otro valor → `422` |
 
 `ProductoEntrada`:
 

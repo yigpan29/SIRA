@@ -17,8 +17,8 @@ export function respuestaSinSesion(): Response {
   return respuestaJson({ detail: DETALLE_SESION_NO_VALIDA }, 401)
 }
 
-/** Respuesta a una petición: puede inspeccionar las opciones de fetch, devolver o rechazar. */
-export type Manejador = (opciones: RequestInit | undefined) => Response | Promise<Response>
+/** Respuesta a una petición: puede inspeccionar las opciones de fetch y la consulta, devolver o rechazar. */
+export type Manejador = (opciones: RequestInit | undefined, consulta: URLSearchParams) => Response | Promise<Response>
 
 /** Clave de la tabla: "MÉTODO /api/v1/ruta", p. ej. "DELETE /api/v1/sesion". */
 export type TablaApi = Record<string, Manejador>
@@ -55,7 +55,7 @@ export function simularApi(rutas: TablaApi = {}) {
     const metodo = (opciones?.method ?? 'GET').toUpperCase()
     const manejador = tabla[`${metodo} ${rutaDe(entrada)}`]
     if (!manejador) return respuestaJson({ detail: 'No encontrado.' }, 404)
-    return manejador(opciones)
+    return manejador(opciones, consultaDe(entrada))
   })
 }
 

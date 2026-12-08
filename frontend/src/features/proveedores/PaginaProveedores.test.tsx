@@ -41,6 +41,10 @@ function simularProveedores(lista: () => Proveedor[], extra: Parameters<typeof s
 }
 
 const filaDe = (nombre: string) => screen.getByText(nombre).closest('tr')!
+const pestanas = () => screen.getByRole('group', { name: 'Estado de los proveedores' })
+const ultimaConsulta = (espia: ReturnType<typeof simularApi>) =>
+  Object.fromEntries(llamadasA(espia, 'GET /api/v1/proveedores').at(-1)!.consulta)
+const total = (texto: string) => screen.findByText((_, elemento) => elemento?.tagName === 'P' && elemento.textContent === texto)
 
 describe('Página de proveedores', () => {
   beforeEach(() => {
@@ -50,11 +54,12 @@ describe('Página de proveedores', () => {
   it('lista los proveedores con RUC, contacto y estado', async () => {
     const espia = simularProveedores(() => [EL_CLAVO, ISTMO])
     renderizarEn()
-    expect(await screen.findByRole('table', { name: 'Proveedores (2)' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Proveedores' })).toBeInTheDocument()
+    expect(await total('2 proveedores')).toBeInTheDocument()
 
     const clavo = filaDe('Ferretería El Clavo')
     expect(within(clavo).getByText('8-123-456')).toBeInTheDocument()
-    expect(within(clavo).getByText('6000-0000')).toBeInTheDocument()
+    expect(within(clavo).getByRole('link', { name: '6000-0000' })).toHaveAttribute('href', 'tel:6000-0000')
     expect(within(clavo).getByRole('link', { name: 'ventas@elclavo.test' })).toHaveAttribute('href', 'mailto:ventas@elclavo.test')
     expect(within(clavo).getByText('Activo')).toBeInTheDocument()
 
@@ -63,43 +68,62 @@ describe('Página de proveedores', () => {
     expect(within(istmo).getByText('Sin datos de contacto')).toBeInTheDocument()
     expect(within(istmo).getByText('Inactivo')).toBeInTheDocument()
     expect(within(istmo).getByRole('button', { name: 'Reactivar Pinturas del Istmo' })).toBeInTheDocument()
+    // El registro desactivado se distingue también por el fondo de la fila.
+    expect(istmo).toHaveClass('atenuada')
+    expect(clavo).not.toHaveClass('atenuada')
 
     // Por defecto, solo activos.
     expect(Object.fromEntries(llamadasA(espia, 'GET /api/v1/proveedores')[0].consulta)).toEqual({
       activo: 'true',
       pagina: '1',
+      por_pagina: '20',
     })
     expect(document.title).toBe('Proveedores | SIRA')
   })
 
-  it('la búsqueda por nombre o RUC y el filtro de estado van en la petición', async () => {
+  it('la búsqueda por nombre o RUC se aplica sola y las pestañas filtran por estado', async () => {
     const espia = simularProveedores(() => [])
     const usuario = renderizarEn()
     await screen.findByText('No hay proveedores activos')
-    const barra = screen.getByRole('search', { name: 'Filtrar proveedores' })
+    const barra = screen.getByRole('search', { name: 'Buscar proveedores' })
 
     await usuario.type(within(barra).getByLabelText('Buscar'), '  8-123  ')
-    await usuario.selectOptions(within(barra).getByLabelText('Estado'), 'Inactivos')
-    await usuario.click(within(barra).getByRole('button', { name: 'Aplicar filtros' }))
-    await screen.findByText('Ningún proveedor coincide con los filtros')
-    expect(Object.fromEntries(llamadasA(espia, 'GET /api/v1/proveedores').at(-1)!.consulta)).toEqual({
-      busqueda: '8-123',
-      activo: 'false',
-      pagina: '1',
-    })
+    await waitFor(() => expect(ultimaConsulta(espia)).toEqual({ busqueda: '8-123', activo: 'true', pagina: '1', por_pagina: '20' }))
+    await usuario.click(within(pestanas()).getByRole('button', { name: 'Inactivos' }))
+    await screen.findByText('Ningún proveedor coincide con la búsqueda')
+    expect(ultimaConsulta(espia)).toEqual({ busqueda: '8-123', activo: 'false', pagina: '1', por_pagina: '20' })
+    expect(screen.getByRole('button', { name: 'Quitar filtro Búsqueda: 8-123' })).toBeInTheDocument()
 
-    await usuario.selectOptions(within(barra).getByLabelText('Estado'), 'Activos e inactivos')
-    await usuario.click(within(barra).getByRole('button', { name: 'Aplicar filtros' }))
-    await waitFor(() =>
-      expect(Object.fromEntries(llamadasA(espia, 'GET /api/v1/proveedores').at(-1)!.consulta)).toEqual({
-        busqueda: '8-123',
-        pagina: '1',
-      }),
-    )
+    await usuario.click(within(pestanas()).getByRole('button', { name: 'Todos' }))
+    await waitFor(() => expect(ultimaConsulta(espia)).toEqual({ busqueda: '8-123', pagina: '1', por_pagina: '20' }))
+    expect(within(pestanas()).getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true')
 
-    await usuario.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    await usuario.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
     await screen.findByText('No hay proveedores activos')
     expect(within(barra).getByLabelText('Buscar')).toHaveValue('')
+    expect(ultimaConsulta(espia)).toEqual({ activo: 'true', pagina: '1', por_pagina: '20' })
+  })
+
+  it('ordena por nombre o por RUC desde los encabezados', async () => {
+    const espia = simularProveedores(() => [EL_CLAVO])
+    const usuario = renderizarEn()
+    await screen.findByText('Ferretería El Clavo')
+    expect(screen.getByRole('columnheader', { name: /Proveedor/ })).toHaveAttribute('aria-sort', 'ascending')
+
+    await usuario.click(screen.getByRole('button', { name: 'RUC' }))
+    await waitFor(() => expect(ultimaConsulta(espia).orden).toBe('ruc'))
+    await usuario.click(screen.getByRole('button', { name: 'Proveedor' }))
+    await waitFor(() => expect(ultimaConsulta(espia).orden).toBe('nombre'))
+    await usuario.click(screen.getByRole('button', { name: 'Proveedor' }))
+    await waitFor(() => expect(ultimaConsulta(espia).orden).toBe('-nombre'))
+    expect(screen.getByRole('columnheader', { name: /Proveedor/ })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Contacto' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('la vista de inactivos sin registros lo dice sin culpar a la búsqueda', async () => {
+    simularProveedores(() => [])
+    renderizarEn('/proveedores?estado=inactivos')
+    expect(await screen.findByText('No hay proveedores desactivados')).toBeInTheDocument()
   })
 
   it('el alta valida en el navegador y envía los opcionales vacíos como null', async () => {
@@ -134,7 +158,8 @@ describe('Página de proveedores', () => {
     expect(llamadasA(espia, 'POST /api/v1/proveedores').map((l) => l.cuerpo)).toEqual([
       { nombre_comercial: 'Maderas Chiriquí', ruc: null, telefono: null, correo: 'pedidos@maderas.test', direccion: null },
     ])
-    expect(await screen.findByRole('table', { name: 'Proveedores (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('cell', { name: 'Maderas Chiriquí' })).toBeInTheDocument()
+    expect(await total('1 proveedor')).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: 'Datos del proveedor' })).not.toBeInTheDocument()
   })
 
@@ -217,7 +242,7 @@ describe('Página de proveedores', () => {
     await screen.findByText('Ferretería El Clavo')
     const principal = screen.getByRole('main')
     expect(within(principal).getAllByRole('table')).toHaveLength(1)
-    expect(within(principal).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+    expect(within(principal).getAllByRole('columnheader').map((c) => c.textContent?.trim())).toEqual([
       'Proveedor',
       'RUC',
       'Contacto',

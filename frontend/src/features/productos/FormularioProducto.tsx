@@ -181,140 +181,151 @@ function Contenido({
         </Alerta>
       )}
 
-      <div className={estilos.rejilla}>
-        <Campo etiqueta="Código interno" error={errores.campos.codigo_interno} ayuda="Único. Se guarda en mayúsculas.">
-          <EntradaTexto
-            name="codigo_interno"
-            value={valores.codigo_interno}
-            onChange={(e) => cambiar('codigo_interno', e.target.value)}
-            maxLength={50}
-            autoComplete="off"
-            className={estilos.mayusculas}
-          />
-        </Campo>
-        <Campo etiqueta="Nombre" error={errores.campos.nombre}>
-          <EntradaTexto name="nombre" value={valores.nombre} onChange={(e) => cambiar('nombre', e.target.value)} maxLength={200} />
-        </Campo>
-        <Campo etiqueta="Categoría" opcional error={errores.campos.categoria_id}>
-          <Selector name="categoria_id" value={valores.categoria_id} onChange={(e) => cambiar('categoria_id', e.target.value)}>
-            <option value="">Sin categoría</option>
-            {categorias.map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                {etiquetaOpcion(c.nombre, c.activo)}
-              </option>
-            ))}
-          </Selector>
-        </Campo>
-        <Campo
-          etiqueta="Unidad base"
-          error={errores.campos.unidad_base_id}
-          ayuda={esAlta ? 'Existencias, salidas y reorden se cuentan en esta unidad.' : 'No se puede cambiar si el producto ya tiene movimientos.'}
-        >
-          <Selector name="unidad_base_id" value={valores.unidad_base_id} onChange={(e) => cambiar('unidad_base_id', e.target.value)}>
-            <option value="">Elige una unidad</option>
-            {unidades.map((u) => (
-              <option key={u.id} value={String(u.id)}>
-                {etiquetaOpcion(`${u.nombre} (${u.abreviatura})`, u.activo)}
-              </option>
-            ))}
-          </Selector>
-        </Campo>
-        <Campo
-          etiqueta={abreviatura ? `Punto de reorden (${abreviatura})` : 'Punto de reorden'}
-          error={errores.campos.punto_reorden}
-          ayuda="Con estas existencias o menos, el producto pasa a «por reabastecer». 0 si aún no lo defines."
-        >
-          <EntradaTexto
-            name="punto_reorden"
-            inputMode="decimal"
-            value={valores.punto_reorden}
-            onChange={(e) => cambiar('punto_reorden', e.target.value)}
-            className={estilos.cifra}
-          />
-        </Campo>
-        {esAlta && (
+      <fieldset className={formulario.grupo}>
+        <legend className={formulario.leyenda}>Identificación</legend>
+        <div className={`${formulario.campos} ${estilos.identificacion}`}>
+          <Campo etiqueta="Código interno" error={errores.campos.codigo_interno} ayuda="Único. Se guarda en mayúsculas.">
+            <EntradaTexto
+              name="codigo_interno"
+              value={valores.codigo_interno}
+              onChange={(e) => cambiar('codigo_interno', e.target.value)}
+              maxLength={50}
+              autoComplete="off"
+              className={estilos.mayusculas}
+            />
+          </Campo>
+          <Campo etiqueta="Nombre" error={errores.campos.nombre}>
+            <EntradaTexto name="nombre" value={valores.nombre} onChange={(e) => cambiar('nombre', e.target.value)} maxLength={200} />
+          </Campo>
+          <Campo etiqueta="Categoría" opcional error={errores.campos.categoria_id}>
+            <Selector name="categoria_id" value={valores.categoria_id} onChange={(e) => cambiar('categoria_id', e.target.value)}>
+              <option value="">Sin categoría</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {etiquetaOpcion(c.nombre, c.activo)}
+                </option>
+              ))}
+            </Selector>
+          </Campo>
+          <Campo etiqueta="Descripción" opcional error={errores.campos.descripcion}>
+            <AreaTexto
+              name="descripcion"
+              value={valores.descripcion}
+              onChange={(e) => cambiar('descripcion', e.target.value)}
+              maxLength={2000}
+              rows={2}
+            />
+          </Campo>
+        </div>
+      </fieldset>
+
+      <fieldset className={formulario.grupo}>
+        <legend className={formulario.leyenda}>Inventario</legend>
+        <div className={`${formulario.campos} ${estilos.inventario}`}>
           <Campo
-            etiqueta={abreviatura ? `Existencias iniciales (${abreviatura})` : 'Existencias iniciales'}
-            error={errores.campos.existencias_iniciales}
-            ayuda="Lo que hay hoy en el almacén; 0 si aún no hay. Genera el movimiento inicial."
+            etiqueta="Unidad base"
+            error={errores.campos.unidad_base_id}
+            ayuda={esAlta ? 'Existencias, salidas y reorden se cuentan en esta unidad.' : 'No se puede cambiar si el producto ya tiene movimientos.'}
+          >
+            <Selector name="unidad_base_id" value={valores.unidad_base_id} onChange={(e) => cambiar('unidad_base_id', e.target.value)}>
+              <option value="">Elige una unidad</option>
+              {unidades.map((u) => (
+                <option key={u.id} value={String(u.id)}>
+                  {etiquetaOpcion(`${u.nombre} (${u.abreviatura})`, u.activo)}
+                </option>
+              ))}
+            </Selector>
+          </Campo>
+          <Campo
+            etiqueta={abreviatura ? `Punto de reorden (${abreviatura})` : 'Punto de reorden'}
+            error={errores.campos.punto_reorden}
+            ayuda="Con estas existencias o menos, el producto pasa a «por reabastecer». 0 si aún no lo defines."
           >
             <EntradaTexto
-              name="existencias_iniciales"
+              name="punto_reorden"
               inputMode="decimal"
-              value={valores.existencias_iniciales}
-              onChange={(e) => cambiar('existencias_iniciales', e.target.value)}
+              value={valores.punto_reorden}
+              onChange={(e) => cambiar('punto_reorden', e.target.value)}
               className={estilos.cifra}
             />
           </Campo>
-        )}
-      </div>
-      <Campo etiqueta="Descripción" opcional error={errores.campos.descripcion}>
-        <AreaTexto
-          name="descripcion"
-          value={valores.descripcion}
-          onChange={(e) => cambiar('descripcion', e.target.value)}
-          maxLength={2000}
-          rows={2}
-        />
-      </Campo>
+          {esAlta && (
+            <Campo
+              etiqueta={abreviatura ? `Existencias iniciales (${abreviatura})` : 'Existencias iniciales'}
+              error={errores.campos.existencias_iniciales}
+              ayuda="Lo que hay hoy en el almacén; 0 si aún no hay. Genera el movimiento inicial."
+            >
+              <EntradaTexto
+                name="existencias_iniciales"
+                inputMode="decimal"
+                value={valores.existencias_iniciales}
+                onChange={(e) => cambiar('existencias_iniciales', e.target.value)}
+                className={estilos.cifra}
+              />
+            </Campo>
+          )}
+        </div>
+      </fieldset>
 
-      <fieldset className={estilos.codigos}>
-        <legend className={estilos.leyenda}>Códigos de proveedor</legend>
-        <p className={estilos.explicacion}>
-          El código con el que cada proveedor identifica este producto en sus facturas. El factor indica cuántas unidades
-          base trae una unidad del proveedor (por ejemplo, 12 si vende cajas de 12).
-        </p>
-        {valores.codigos.length > 0 && (
-          <ul className={estilos.listaCodigos}>
-            {valores.codigos.map((fila, indice) => {
-              const erroresFila = errores.codigos[fila.clave] ?? {}
-              return (
-                <li key={fila.clave} className={estilos.filaCodigo}>
-                  <Campo etiqueta={`Proveedor ${indice + 1}`} error={erroresFila.proveedor_id}>
-                    <Selector value={fila.proveedor_id} onChange={(e) => cambiarFila(fila.clave, 'proveedor_id', e.target.value)}>
-                      <option value="">Elige un proveedor</option>
-                      {proveedoresPara(fila.proveedor_id).map((p) => (
-                        <option key={p.id} value={String(p.id)}>
-                          {etiquetaOpcion(p.nombre_comercial, p.activo)}
-                        </option>
-                      ))}
-                    </Selector>
-                  </Campo>
-                  <Campo etiqueta={`Código ${indice + 1}`} error={erroresFila.codigo}>
-                    <EntradaTexto
-                      value={fila.codigo}
-                      onChange={(e) => cambiarFila(fila.clave, 'codigo', e.target.value)}
-                      maxLength={100}
-                      className={estilos.mayusculas}
+      <fieldset className={formulario.grupo}>
+        <legend className={formulario.leyenda}>Códigos de proveedor</legend>
+        <div className={`${formulario.campos} ${estilos.codigos}`}>
+          <p className={estilos.explicacion}>
+            El código con el que cada proveedor identifica este producto en sus facturas. El factor indica cuántas unidades
+            base trae una unidad del proveedor (por ejemplo, 12 si vende cajas de 12).
+          </p>
+          {valores.codigos.length > 0 && (
+            <ul className={estilos.listaCodigos}>
+              {valores.codigos.map((fila, indice) => {
+                const erroresFila = errores.codigos[fila.clave] ?? {}
+                return (
+                  <li key={fila.clave} className={estilos.filaCodigo}>
+                    <Campo etiqueta={`Proveedor ${indice + 1}`} error={erroresFila.proveedor_id}>
+                      <Selector value={fila.proveedor_id} onChange={(e) => cambiarFila(fila.clave, 'proveedor_id', e.target.value)}>
+                        <option value="">Elige un proveedor</option>
+                        {proveedoresPara(fila.proveedor_id).map((p) => (
+                          <option key={p.id} value={String(p.id)}>
+                            {etiquetaOpcion(p.nombre_comercial, p.activo)}
+                          </option>
+                        ))}
+                      </Selector>
+                    </Campo>
+                    <Campo etiqueta={`Código ${indice + 1}`} error={erroresFila.codigo}>
+                      <EntradaTexto
+                        value={fila.codigo}
+                        onChange={(e) => cambiarFila(fila.clave, 'codigo', e.target.value)}
+                        maxLength={100}
+                        className={estilos.mayusculas}
+                      />
+                    </Campo>
+                    <Campo etiqueta={`Factor ${indice + 1}`} opcional error={erroresFila.factor_conversion}>
+                      <EntradaTexto
+                        inputMode="decimal"
+                        value={fila.factor_conversion}
+                        onChange={(e) => cambiarFila(fila.clave, 'factor_conversion', e.target.value)}
+                        className={estilos.cifra}
+                      />
+                    </Campo>
+                    <BotonIcono
+                      etiqueta={`Quitar código ${indice + 1}`}
+                      icono={<Trash2 aria-hidden="true" size={16} />}
+                      ladoTooltip="abajoFin"
+                      className={estilos.quitar}
+                      onClick={() => quitarFila(fila.clave)}
                     />
-                  </Campo>
-                  <Campo etiqueta={`Factor ${indice + 1}`} opcional error={erroresFila.factor_conversion}>
-                    <EntradaTexto
-                      inputMode="decimal"
-                      value={fila.factor_conversion}
-                      onChange={(e) => cambiarFila(fila.clave, 'factor_conversion', e.target.value)}
-                      className={estilos.cifra}
-                    />
-                  </Campo>
-                  <BotonIcono
-                    etiqueta={`Quitar código ${indice + 1}`}
-                    icono={<Trash2 aria-hidden="true" size={16} />}
-                    ladoTooltip="abajoFin"
-                    className={estilos.quitar}
-                    onClick={() => quitarFila(fila.clave)}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <Boton
-          variante="sutil"
-          icono={<Plus aria-hidden="true" size={16} />}
-          onClick={() => setValores((previos) => ({ ...previos, codigos: [...previos.codigos, filaVacia()] }))}
-        >
-          Agregar código de proveedor
-        </Boton>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <Boton
+            variante="sutil"
+            icono={<Plus aria-hidden="true" size={16} />}
+            onClick={() => setValores((previos) => ({ ...previos, codigos: [...previos.codigos, filaVacia()] }))}
+          >
+            Agregar código de proveedor
+          </Boton>
+        </div>
       </fieldset>
 
       <div className={formulario.acciones}>

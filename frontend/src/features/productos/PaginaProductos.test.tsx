@@ -11,6 +11,7 @@ import {
   productoDetalle,
   productoResumen,
   proveedor,
+  resultadoMovimiento,
   UNIDAD_SACO,
   UNIDAD_UNIDAD,
 } from '../../test/datosInventario'
@@ -40,8 +41,13 @@ function renderizarEn(ruta: string) {
   return usuario
 }
 
-const barraFiltros = () => screen.getByRole('search', { name: 'Filtrar productos' })
+const barraFiltros = () => screen.getByRole('search', { name: 'Buscar y filtrar productos' })
+const pestanas = () => screen.getByRole('group', { name: 'Estado de los productos' })
 const filaDe = (nombre: string) => screen.getByRole('link', { name: nombre }).closest('tr')!
+const ultimaConsulta = (espia: ReturnType<typeof simularApi>) =>
+  Object.fromEntries(llamadasA(espia, 'GET /api/v1/productos').at(-1)!.consulta)
+/** El total de la franja superior: "2 productos". */
+const total = (texto: string) => screen.findByText((_, elemento) => elemento?.tagName === 'P' && elemento.textContent === texto)
 
 /** Espera a que los selectores de filtros tengan las opciones de los catálogos. */
 async function esperarCatalogos() {
@@ -78,7 +84,8 @@ describe('Página de productos: listado', () => {
     renderizarEn('/productos')
 
     expect(await screen.findByRole('link', { name: 'Cemento gris' })).toHaveAttribute('href', '/productos/1')
-    expect(screen.getByRole('table', { name: 'Productos (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Productos' })).toBeInTheDocument()
+    expect(await total('2 productos')).toBeInTheDocument()
 
     const cemento = filaDe('Cemento gris')
     expect(within(cemento).getByText('CEM-001')).toBeInTheDocument()
@@ -95,77 +102,138 @@ describe('Página de productos: listado', () => {
     expect(document.title).toBe('Productos | SIRA')
   })
 
-  it('por defecto pide solo los productos activos de la página 1', async () => {
+  it('por defecto pide los productos activos de la página 1, ordenados por nombre', async () => {
     const espia = simularApi(CATALOGOS)
     renderizarEn('/productos')
     await screen.findByText('No hay productos activos')
     const [primera] = llamadasA(espia, 'GET /api/v1/productos')
-    expect(Object.fromEntries(primera.consulta)).toEqual({ activo: 'true', pagina: '1' })
+    expect(Object.fromEntries(primera.consulta)).toEqual({ activo: 'true', pagina: '1', por_pagina: '20' })
+    expect(within(pestanas()).getByRole('button', { name: 'Activos' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('columnheader', { name: /Producto/ })).toHaveAttribute('aria-sort', 'ascending')
   })
 
-  it('aplicar los filtros combinados envía todos los parámetros en una sola petición', async () => {
+  it('la búsqueda se aplica sola al dejar de escribir y los filtros al elegirlos, sin botón "Aplicar"', async () => {
     const espia = simularApi(CATALOGOS)
     const usuario = renderizarEn('/productos')
     await screen.findByText('No hay productos activos')
     await esperarCatalogos()
+    expect(within(barraFiltros()).queryByRole('button', { name: 'Aplicar filtros' })).not.toBeInTheDocument()
 
     const barra = barraFiltros()
     await usuario.type(within(barra).getByLabelText('Buscar'), 'cemento')
+    await waitFor(() => expect(ultimaConsulta(espia).busqueda).toBe('cemento'))
+    // Una sola consulta con el texto completo: no una por tecla.
+    const busquedas = llamadasA(espia, 'GET /api/v1/productos').map((l) => l.consulta.get('busqueda'))
+    expect(busquedas.filter(Boolean)).toEqual(['cemento'])
+
     await usuario.selectOptions(within(barra).getByLabelText('Categoría'), 'Cementos')
     await usuario.selectOptions(within(barra).getByLabelText('Proveedor'), 'Pinturas del Istmo')
-    await usuario.selectOptions(within(barra).getByLabelText('Estado del producto'), 'Inactivos')
-    await usuario.selectOptions(within(barra).getByLabelText('Existencias'), 'Agotado')
-    // Cambiar los selectores no consulta todavía: se aplica con el botón.
-    const antes = llamadasA(espia, 'GET /api/v1/productos').length
-    await usuario.click(within(barra).getByRole('button', { name: 'Aplicar filtros' }))
+    await usuario.click(within(pestanas()).getByRole('button', { name: 'Agotados' }))
 
-    await screen.findByText('Ningún producto coincide con los filtros')
-    const llamadas = llamadasA(espia, 'GET /api/v1/productos')
-    expect(llamadas).toHaveLength(antes + 1)
-    expect(Object.fromEntries(llamadas.at(-1)!.consulta)).toEqual({
-      busqueda: 'cemento',
-      categoria_id: '1',
-      proveedor_id: '8',
-      activo: 'false',
-      estado_existencias: 'AGOTADO',
-      pagina: '1',
-    })
+    await waitFor(() =>
+      expect(ultimaConsulta(espia)).toEqual({
+        busqueda: 'cemento',
+        categoria_id: '1',
+        proveedor_id: '8',
+        estado_existencias: 'AGOTADO',
+        pagina: '1',
+        por_pagina: '20',
+      }),
+    )
+    expect(await screen.findByText('Ningún producto coincide')).toBeInTheDocument()
+    // Los filtros aplicados se ven en la franja de la tabla, cada uno con su ✕.
+    const aplicados = screen.getByRole('list', { name: 'Filtros aplicados' })
+    expect(within(aplicados).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Búsqueda:cemento',
+      'Categoría:Cementos',
+      'Proveedor:Pinturas del Istmo',
+    ])
+  })
+
+  it('Enter busca en el acto y la ✕ borra la búsqueda', async () => {
+    const espia = simularApi(CATALOGOS)
+    const usuario = renderizarEn('/productos')
+    await screen.findByText('No hay productos activos')
+    const buscar = within(barraFiltros()).getByLabelText('Buscar')
+    await usuario.type(buscar, 'saco{Enter}')
+    expect(ultimaConsulta(espia).busqueda).toBe('saco')
+
+    await usuario.click(within(barraFiltros()).getByRole('button', { name: 'Borrar búsqueda' }))
+    expect(buscar).toHaveValue('')
+    expect(buscar).toHaveFocus()
+    await waitFor(() => expect(ultimaConsulta(espia).busqueda).toBeUndefined())
+  })
+
+  it.each([
+    ['Agotados', { estado_existencias: 'AGOTADO' }],
+    ['Por reabastecer', { estado_existencias: 'REABASTECER' }],
+    ['Disponibles', { estado_existencias: 'DISPONIBLE' }],
+    ['Inactivos', { activo: 'false' }],
+    ['Todos', {}],
+  ])('la pestaña %s pide ese estado y queda marcada', async (pestana, esperado) => {
+    const espia = simularApi(CATALOGOS)
+    const usuario = renderizarEn('/productos')
+    await screen.findByText('No hay productos activos')
+    await usuario.click(within(pestanas()).getByRole('button', { name: pestana }))
+    await waitFor(() => expect(ultimaConsulta(espia)).toEqual({ ...esperado, pagina: '1', por_pagina: '20' }))
+    expect(within(pestanas()).getByRole('button', { name: pestana })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(pestanas()).getByRole('button', { name: 'Activos' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('una vista sin resultados dice qué significa, en lugar de culpar a los filtros', async () => {
+    simularApi(CATALOGOS)
+    renderizarEn('/productos?existencias=AGOTADO')
+    expect(await screen.findByText('Ningún producto agotado')).toBeInTheDocument()
+    expect(screen.getByText('Todos los productos activos tienen existencias.')).toBeInTheDocument()
   })
 
   it('un filtro en la URL inicial se envía al backend (CP-17)', async () => {
     const espia = simularApi(CATALOGOS)
     renderizarEn('/productos?proveedor=7&estado=todos')
-    await screen.findByText('Ningún producto coincide con los filtros')
+    await screen.findByText('Ningún producto coincide')
     const llamadas = llamadasA(espia, 'GET /api/v1/productos')
     expect(llamadas).toHaveLength(1)
     // "todos": sin el parámetro activo.
-    expect(Object.fromEntries(llamadas[0].consulta)).toEqual({ proveedor_id: '7', pagina: '1' })
+    expect(Object.fromEntries(llamadas[0].consulta)).toEqual({ proveedor_id: '7', pagina: '1', por_pagina: '20' })
 
     await esperarCatalogos()
     expect(within(barraFiltros()).getByLabelText('Proveedor')).toHaveValue('7')
-    expect(within(barraFiltros()).getByLabelText('Estado del producto')).toHaveValue('todos')
+    expect(within(pestanas()).getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Quitar filtro Proveedor: Ferretería El Clavo' })).toBeInTheDocument()
   })
 
   it('sin filtros y sin productos, invita a registrar el primero', async () => {
     simularApi(CATALOGOS)
     renderizarEn('/productos')
     expect(await screen.findByText('No hay productos activos')).toBeInTheDocument()
-    expect(screen.queryByText('Ningún producto coincide con los filtros')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ningún producto coincide')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Registrar producto' })).toHaveLength(2)
   })
 
   it('con filtros y sin resultados, ofrece limpiarlos y vuelve a consultar sin ellos', async () => {
     const espia = simularApi(CATALOGOS)
-    const usuario = renderizarEn('/productos?busqueda=inexistente')
-    expect(await screen.findByText('Ningún producto coincide con los filtros')).toBeInTheDocument()
+    const usuario = renderizarEn('/productos?busqueda=inexistente&estado=todos')
+    expect(await screen.findByText('Ningún producto coincide')).toBeInTheDocument()
     expect(screen.queryByText('No hay productos activos')).not.toBeInTheDocument()
 
-    await usuario.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    // Hay dos: el de la franja de filtros y el del estado vacío.
+    await usuario.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
     await screen.findByText('No hay productos activos')
-    expect(Object.fromEntries(llamadasA(espia, 'GET /api/v1/productos').at(-1)!.consulta)).toEqual({
-      activo: 'true',
-      pagina: '1',
-    })
+    expect(ultimaConsulta(espia)).toEqual({ activo: 'true', pagina: '1', por_pagina: '20' })
+    expect(within(barraFiltros()).getByLabelText('Buscar')).toHaveValue('')
+  })
+
+  it('quitar un filtro con su ✕ conserva los demás', async () => {
+    const espia = simularApi(CATALOGOS)
+    const usuario = renderizarEn('/productos?busqueda=gris&categoria=1&pagina=3')
+    await screen.findByRole('search', { name: 'Buscar y filtrar productos' })
+    await esperarCatalogos()
+    await usuario.click(await screen.findByRole('button', { name: 'Quitar filtro Categoría: Cementos' }))
+    await waitFor(() =>
+      expect(ultimaConsulta(espia)).toEqual({ busqueda: 'gris', activo: 'true', pagina: '1', por_pagina: '20' }),
+    )
+    expect(within(barraFiltros()).getByLabelText('Categoría')).toHaveValue('')
   })
 
   it('si la consulta falla, muestra el error del backend y "Reintentar" vuelve a pedir', async () => {
@@ -312,20 +380,68 @@ describe('Página de productos: catálogos que no cargan', () => {
   })
 })
 
-describe('Página de productos: URL y paginación', () => {
-  it('si la URL cambia por fuera de la barra (enlace del menú), los selectores la siguen', async () => {
+describe('Página de productos: orden, paginación y URL', () => {
+  it('pulsar un encabezado ordena por esa columna; pulsarlo de nuevo invierte el sentido', async () => {
+    const espia = simularApi({ ...CATALOGOS, 'GET /api/v1/productos': () => respuestaJson(pagina([productoResumen()])) })
+    const usuario = renderizarEn('/productos?pagina=2')
+    await screen.findByRole('link', { name: 'Cemento gris 42.5 kg' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Existencias' }))
+    await waitFor(() => expect(ultimaConsulta(espia)).toMatchObject({ orden: 'existencias', pagina: '1' }))
+    expect(screen.getByRole('columnheader', { name: /Existencias/ })).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.getByRole('columnheader', { name: /Producto/ })).toHaveAttribute('aria-sort', 'none')
+
+    await usuario.click(screen.getByRole('button', { name: 'Existencias' }))
+    await waitFor(() => expect(ultimaConsulta(espia).orden).toBe('-existencias'))
+    expect(screen.getByRole('columnheader', { name: /Existencias/ })).toHaveAttribute('aria-sort', 'descending')
+
+    // El nombre ya es el orden por defecto: pulsarlo lo invierte.
+    await usuario.click(screen.getByRole('button', { name: 'Estado' }))
+    await waitFor(() => expect(ultimaConsulta(espia).orden).toBe('estado'))
+    // Acciones no se ordena.
+    expect(screen.getByRole('columnheader', { name: 'Acciones' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('muestra el tramo visible y permite elegir cuántas filas ver por página', async () => {
+    const filas = Array.from({ length: 20 }, (_, i) => productoResumen({ id: i + 1, nombre: `Producto ${i + 1}` }))
+    const espia = simularApi({
+      ...CATALOGOS,
+      'GET /api/v1/productos': (_opciones, consulta) =>
+        respuestaJson(
+          consulta.get('por_pagina') === '50'
+            ? { elementos: filas, total: 45, pagina: 1, por_pagina: 50, total_paginas: 1 }
+            : { elementos: filas, total: 45, pagina: Number(consulta.get('pagina')), por_pagina: 20, total_paginas: 3 },
+        ),
+    })
+    const usuario = renderizarEn('/productos?pagina=2')
+    await screen.findByRole('link', { name: 'Producto 1' })
+    const paginacion = screen.getByRole('navigation', { name: 'Paginación' })
+    expect(paginacion).toHaveTextContent('21–40 de 45 productos')
+    expect(paginacion).toHaveTextContent('Página 2 de 3')
+    expect(await total('45 productos')).toBeInTheDocument()
+
+    await usuario.selectOptions(within(paginacion).getByLabelText('Filas por página'), '50')
+    await waitFor(() => expect(ultimaConsulta(espia)).toMatchObject({ por_pagina: '50', pagina: '1' }))
+    // Todo cabe en una página: sin "Anterior" ni "Siguiente", pero se puede volver a 20 filas.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument())
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent('45 productos')
+    expect(screen.getByLabelText('Filas por página')).toHaveValue('50')
+  })
+
+  it('si la URL cambia por fuera de la barra (enlace del menú), la búsqueda y los selectores la siguen', async () => {
     const espia = simularApi(CATALOGOS)
-    const usuario = renderizarEn('/productos?categoria=1')
-    await screen.findByRole('search', { name: 'Filtrar productos' })
+    const usuario = renderizarEn('/productos?categoria=1&busqueda=gris')
+    await screen.findByRole('search', { name: 'Buscar y filtrar productos' })
     await esperarCatalogos()
     expect(within(barraFiltros()).getByLabelText('Categoría')).toHaveValue('1')
+    expect(within(barraFiltros()).getByLabelText('Buscar')).toHaveValue('gris')
 
     await usuario.click(screen.getByRole('link', { name: 'Productos' }))
     await waitFor(() => expect(within(barraFiltros()).getByLabelText('Categoría')).toHaveValue(''))
-    // "Aplicar" ya no vuelve a poner la categoría que se quitó.
-    await usuario.click(within(barraFiltros()).getByRole('button', { name: 'Aplicar filtros' }))
-    const ultima = llamadasA(espia, 'GET /api/v1/productos').at(-1)!
-    expect(ultima.consulta.has('categoria_id')).toBe(false)
+    expect(within(barraFiltros()).getByLabelText('Buscar')).toHaveValue('')
+    // La búsqueda borrada no vuelve a aplicarse sola al pasar la espera.
+    await new Promise((resolver) => setTimeout(resolver, 400))
+    expect(ultimaConsulta(espia)).toEqual({ activo: 'true', pagina: '1', por_pagina: '20' })
   })
 
   it('una página fuera de rango no dice que no hay productos: ofrece volver a la primera', async () => {
@@ -342,23 +458,84 @@ describe('Página de productos: URL y paginación', () => {
     await waitFor(() => expect(llamadasA(espia, 'GET /api/v1/productos').at(-1)!.consulta.get('pagina')).not.toBe('99'))
   })
 
-  it('elegir existencias "Inactivo" con "Activos" incluye los inactivos (la combinación saldría siempre vacía)', async () => {
-    const espia = simularApi(CATALOGOS)
-    const usuario = renderizarEn('/productos')
-    await screen.findByRole('search', { name: 'Filtrar productos' })
-    await esperarCatalogos()
-    const barra = barraFiltros()
-    await usuario.selectOptions(within(barra).getByLabelText('Existencias'), 'INACTIVO')
-    expect(within(barra).getByLabelText('Estado del producto')).toHaveValue('todos')
-    await usuario.click(within(barra).getByRole('button', { name: 'Aplicar filtros' }))
-    await waitFor(() => {
-      const ultima = llamadasA(espia, 'GET /api/v1/productos').at(-1)!
-      expect(ultima.consulta.get('estado_existencias')).toBe('INACTIVO')
-      expect(ultima.consulta.has('activo')).toBe(false)
+  it('"Volver" desde la ficha conserva la búsqueda, los filtros y el orden del listado', async () => {
+    const producto = productoDetalle()
+    const espia = simularApi({
+      ...CATALOGOS,
+      'GET /api/v1/productos': () => respuestaJson(pagina([productoResumen()])),
+      'GET /api/v1/productos/5': () => respuestaJson(producto),
+      'GET /api/v1/productos/5/movimientos': () => respuestaJson(PAGINA_VACIA),
     })
+    const usuario = renderizarEn('/productos?busqueda=cemento&existencias=DISPONIBLE&orden=-codigo')
+    await usuario.click(await screen.findByRole('link', { name: 'Abrir ficha de Cemento gris 42.5 kg' }))
+    await screen.findByRole('heading', { level: 1, name: 'Cemento gris 42.5 kg' })
 
-    // Volver a "Activos" quita el filtro "Inactivo".
-    await usuario.selectOptions(within(barra).getByLabelText('Estado del producto'), 'activos')
-    expect(within(barra).getByLabelText('Existencias')).toHaveValue('')
+    const volver = within(screen.getByRole('main')).getByRole('link', { name: 'Productos' })
+    expect(volver).toHaveAttribute('href', '/productos?busqueda=cemento&existencias=DISPONIBLE&orden=-codigo')
+    await usuario.click(volver)
+    await waitFor(() =>
+      expect(ultimaConsulta(espia)).toEqual({
+        busqueda: 'cemento',
+        estado_existencias: 'DISPONIBLE',
+        orden: '-codigo',
+        pagina: '1',
+        por_pagina: '20',
+      }),
+    )
+  })
+})
+
+describe('Página de productos: operaciones desde la fila', () => {
+  it('registra una salida sin salir del listado y lo vuelve a consultar', async () => {
+    const espia = simularApi({
+      ...CATALOGOS,
+      'GET /api/v1/productos': () => respuestaJson(pagina([productoResumen()])),
+      'POST /api/v1/productos/5/movimientos': () =>
+        respuestaJson(resultadoMovimiento({ existencias_posterior: '19.5000' }), 201),
+    })
+    const usuario = renderizarEn('/productos')
+    await screen.findByRole('link', { name: 'Cemento gris 42.5 kg' })
+    const consultasAntes = llamadasA(espia, 'GET /api/v1/productos').length
+
+    await usuario.click(within(filaDe('Cemento gris 42.5 kg')).getByRole('button', { name: 'Registrar salida de Cemento gris 42.5 kg' }))
+    const formulario = await screen.findByRole('form', { name: 'Registrar salida' })
+    await usuario.type(within(formulario).getByLabelText('Cantidad que sale (sco)'), '1.5')
+    await usuario.type(within(formulario).getByLabelText('Motivo'), 'Consumo en obra')
+    await usuario.click(within(formulario).getByRole('button', { name: 'Registrar salida' }))
+
+    expect(await screen.findByText('Salida registrada')).toBeInTheDocument()
+    expect(screen.getByText('Cemento gris 42.5 kg: 19.5 sco. Estado: disponible.')).toBeInTheDocument()
+    expect(llamadasA(espia, 'POST /api/v1/productos/5/movimientos')[0].cuerpo).toEqual({
+      tipo: 'SALIDA',
+      cantidad: '1.5',
+      motivo: 'Consumo en obra',
+    })
+    await waitFor(() => expect(llamadasA(espia, 'GET /api/v1/productos').length).toBeGreaterThan(consultasAntes))
+    expect(screen.queryByRole('form', { name: 'Registrar salida' })).not.toBeInTheDocument()
+  })
+
+  it('un producto inactivo solo ofrece abrir su ficha, y su fila se distingue', async () => {
+    simularApi({
+      ...CATALOGOS,
+      'GET /api/v1/productos': () =>
+        respuestaJson(
+          pagina([
+            productoResumen(),
+            productoResumen({ id: 6, nombre: 'Cal hidratada', activo: false, estado_existencias: 'INACTIVO' }),
+          ]),
+        ),
+    })
+    renderizarEn('/productos?estado=todos')
+    await screen.findByRole('link', { name: 'Cal hidratada' })
+
+    const activo = filaDe('Cemento gris 42.5 kg')
+    expect(within(activo).getByRole('button', { name: 'Ajustar por conteo Cemento gris 42.5 kg' })).toBeInTheDocument()
+    expect(activo).not.toHaveClass('atenuada')
+
+    const inactivo = filaDe('Cal hidratada')
+    expect(inactivo).toHaveClass('atenuada')
+    expect(within(inactivo).getByText('Inactivo')).toBeInTheDocument()
+    expect(within(inactivo).queryByRole('button', { name: /Registrar salida|Ajustar por conteo/ })).not.toBeInTheDocument()
+    expect(within(inactivo).getByRole('link', { name: 'Abrir ficha de Cal hidratada' })).toHaveAttribute('href', '/productos/6')
   })
 })
