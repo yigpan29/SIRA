@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ProveedorAvisos } from '../components/ui/ProveedorAvisos'
-import { simularSalud } from '../test/simularSalud'
+import { ProveedorSesion } from '../features/autenticacion/ProveedorSesion'
+import { simularApi } from '../test/simularApi'
 import { MODULOS } from './modulos'
 import { RutasApp } from './RutasApp'
 
@@ -13,7 +14,9 @@ async function renderizarEn(ruta: string) {
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <ProveedorAvisos>
-        <RutasApp />
+        <ProveedorSesion>
+          <RutasApp />
+        </ProveedorSesion>
       </ProveedorAvisos>
     </MemoryRouter>,
   )
@@ -33,7 +36,7 @@ function enlacesActivos() {
 
 describe('Navegación de la aplicación', () => {
   beforeEach(() => {
-    simularSalud()
+    simularApi()
     document.title = ''
   })
 
@@ -55,7 +58,8 @@ describe('Navegación de la aplicación', () => {
 
   it('la raíz redirige al dashboard y solo su enlace queda activo', async () => {
     await renderizarEn('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    // La redirección de "/" ocurre tras verificar la sesión y montar el layout: se espera.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     const activos = enlacesActivos()
     expect(activos).toHaveLength(1)
     expect(activos[0]).toHaveTextContent('Dashboard')

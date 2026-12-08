@@ -8,20 +8,25 @@ import {
 } from './usePreferenciaMenu'
 
 describe('leerPreferenciaMenu', () => {
-  it('sin preferencia guardada devuelve el menú expandido y visible', () => {
-    expect(leerPreferenciaMenu()).toEqual({ contraido: false, oculto: false })
+  it('sin preferencia guardada devuelve el menú expandido', () => {
+    expect(leerPreferenciaMenu()).toEqual({ contraido: false })
   })
 
   it('lee una preferencia válida', () => {
-    window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido: true, oculto: false }))
-    expect(leerPreferenciaMenu()).toEqual({ contraido: true, oculto: false })
+    window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido: true }))
+    expect(leerPreferenciaMenu()).toEqual({ contraido: true })
+  })
+
+  it('de una preferencia anterior con "oculto" conserva solo "contraido"', () => {
+    window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, JSON.stringify({ contraido: true, oculto: true }))
+    expect(leerPreferenciaMenu()).toEqual({ contraido: true })
   })
 
   it.each([
     ['JSON inválido', '{contraido:'],
     ['un valor que no es objeto', '"contraido"'],
-    ['tipos incorrectos', JSON.stringify({ contraido: 'si', oculto: 0 })],
-    ['campos ausentes', JSON.stringify({ contraido: true })],
+    ['tipos incorrectos', JSON.stringify({ contraido: 'si' })],
+    ['campos ausentes', JSON.stringify({ oculto: true })],
   ])('con %s vuelve al valor inicial', (_caso, valor) => {
     window.localStorage.setItem(CLAVE_PREFERENCIA_MENU, valor)
     expect(leerPreferenciaMenu()).toEqual(PREFERENCIA_MENU_INICIAL)
@@ -36,13 +41,14 @@ describe('leerPreferenciaMenu', () => {
 })
 
 describe('usePreferenciaMenu', () => {
-  it('alterna contraído y oculto por separado y guarda cada cambio', () => {
+  it('alterna entre expandido y contraído y guarda cada cambio', () => {
     const { result } = renderHook(() => usePreferenciaMenu())
     act(() => result.current.alternarContraido())
-    expect(result.current).toMatchObject({ contraido: true, oculto: false })
-    act(() => result.current.alternarOculto())
-    expect(result.current).toMatchObject({ contraido: true, oculto: true })
-    expect(JSON.parse(window.localStorage.getItem(CLAVE_PREFERENCIA_MENU) ?? 'null')).toEqual({ contraido: true, oculto: true })
+    expect(result.current.contraido).toBe(true)
+    expect(JSON.parse(window.localStorage.getItem(CLAVE_PREFERENCIA_MENU) ?? 'null')).toEqual({ contraido: true })
+    act(() => result.current.alternarContraido())
+    expect(result.current.contraido).toBe(false)
+    expect(JSON.parse(window.localStorage.getItem(CLAVE_PREFERENCIA_MENU) ?? 'null')).toEqual({ contraido: false })
   })
 
   it('si no se puede guardar, sigue funcionando durante la sesión', () => {
@@ -50,7 +56,7 @@ describe('usePreferenciaMenu', () => {
       throw new DOMException('Cuota excedida', 'QuotaExceededError')
     })
     const { result } = renderHook(() => usePreferenciaMenu())
-    act(() => result.current.alternarOculto())
-    expect(result.current.oculto).toBe(true)
+    act(() => result.current.alternarContraido())
+    expect(result.current.contraido).toBe(true)
   })
 })

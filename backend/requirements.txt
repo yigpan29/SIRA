@@ -6,3 +6,5 @@ pydantic-settings==2.16.4
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.9
 alembic==1.20.1
+# Hash Argon2id de contraseñas (RNF-02; aprobada por la dirección, issue 03)
+argon2-cffi==25.1.0

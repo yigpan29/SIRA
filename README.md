@@ -33,7 +33,7 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
    Copy-Item .env.example .env
    ```
 
-   Edite `.env` y complete `POSTGRES_PASSWORD`. `.env` no se versiona.
+   Edite `.env` y complete `POSTGRES_PASSWORD` y `SIRA_ADMIN_CONTRASENA` (contraseña de la cuenta administrativa, mínimo 8 caracteres). `.env` no se versiona.
 
 2. Construya y levante los servicios:
 
@@ -41,13 +41,15 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
    docker compose up -d --build --wait
    ```
 
-   El backend ejecuta `alembic upgrade head` antes de arrancar, así que el esquema queda creado o actualizado.
+   Antes de arrancar, el backend ejecuta `alembic upgrade head`, que crea o actualiza el esquema. Después ejecuta `python -m app.sembrar_cuenta`, que crea la cuenta administrativa o la actualiza si cambiaron sus variables. La contraseña se guarda solo como hash Argon2id. Si cambia la contraseña en `.env` y vuelve a levantar el backend, las sesiones abiertas se cierran.
 
-3. Abra <http://127.0.0.1:8080>. La pantalla **Estado de los servicios** muestra la conexión real con el backend, PostgreSQL y el almacenamiento de archivos, y la versión del esquema aplicada.
+3. Abra <http://127.0.0.1:8080> e inicie sesión con `SIRA_ADMIN_IDENTIFICADOR` (por defecto `admin`) y `SIRA_ADMIN_CONTRASENA`. Todas las pantallas exigen sesión. La sesión expira tras 30 minutos sin actividad o a las 8 horas, y "Cerrar sesión" la invalida en el servidor. Tras 5 intentos fallidos en 15 minutos, el inicio de sesión queda bloqueado durante 15 minutos.
+
+   No hay registro público ni gestión de usuarios: el sistema tiene una única cuenta preconfigurada (PRD §3).
 
 Otros accesos:
 
-- Documentación OpenAPI: <http://127.0.0.1:8000/api/docs>
+- Documentación OpenAPI: <http://127.0.0.1:8000/api/docs> (solo por el puerto 8000: la política de seguridad de contenido de nginx, en el 8080, bloquea los recursos externos de Swagger UI)
 - Verificación de salud: <http://127.0.0.1:8000/api/v1/salud>
 
 ### Variables de entorno
@@ -57,6 +59,10 @@ Otros accesos:
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Base de datos. La contraseña es obligatoria y admite cualquier carácter, porque el backend construye la URL de conexión a partir de las partes |
 | `POSTGRES_PUERTO_HOST` | Puerto local para `psql` y pruebas (por defecto 5433) |
 | `BACKEND_PUERTO_HOST`, `FRONTEND_PUERTO_HOST` | Puertos locales del backend (8000) y del frontend (8080) |
+| `SIRA_ADMIN_IDENTIFICADOR`, `SIRA_ADMIN_CONTRASENA` | Cuenta administrativa preconfigurada. La contraseña es obligatoria, con un mínimo de 8 caracteres |
+| `SESION_INACTIVIDAD_MINUTOS`, `SESION_DURACION_MAXIMA_HORAS` | Expiración de la sesión (30 min y 8 h por defecto) |
+| `SESION_COOKIE_SEGURA` | `true` detrás de HTTPS; `false` para `http://127.0.0.1` |
+| `INTENTOS_MAXIMOS`, `INTENTOS_VENTANA_MINUTOS` | Límite de intentos fallidos de inicio de sesión (5 en 15 min por defecto) |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Solo para el servicio `mcp`; se usan a partir de la issue 05 |
 
 Todos los puertos se publican únicamente en `127.0.0.1`. Los servicios se reparten en tres redes internas: `datos` (db y backend), `ia` (backend y mcp) y `web` (frontend y backend). Así, el MCP y el frontend no pueden alcanzar PostgreSQL.

@@ -300,3 +300,252 @@ Sin cambios de funcionalidad, rutas ni datos, y sin dependencias nuevas.
 - `docker compose up -d --build --wait frontend` reconstruye el contenedor, que queda `healthy`.
 
 **Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.
+
+## 2026-12-07 — Issue 03: Autenticación y seguridad
+
+**Rama:** `issue-03-autenticacion-seguridad`, creada desde el commit `c3a2cde` (issue 02). La responsable del proyecto hace los commits; no se hizo ningún commit, push ni PR, y la issue sigue abierta.
+
+**Skills usadas** (instaladas en `.claude/skills/`, no versionadas):
+
+- **`architecture-patterns`:** diseño de la autenticación sobre las capas existentes (`core`, `models`, `repositories`, `services`, `api/v1`):
+  - reglas de tiempo como funciones puras (`normalizar_identificador`, `segundos_de_bloqueo`, `sesion_vigente`) con pruebas unitarias sin base de datos;
+  - el reloj como dependencia sustituible;
+  - protección por defecto con un router privado.
+  - Lo que no se adoptó está en `specs/architecture.md`: puerto abstracto de sesiones, middleware global y JWT.
+- **`frontend-design`:** pantalla "Iniciar sesión", coherente con el diseño aprobado "albarán de almacén, tinta azul calco". El elemento distintivo es la columna de tinta con la pestaña de papel "Iniciar sesión" unida a la hoja, como la pestaña activa del menú. Se revisó con capturas en escritorio y a 375 px. Detalle en `specs/interfaz.md`.
+
+**Decisiones de la dirección (2026-12-07), tomadas antes de implementar:**
+
+| Decisión | Resultado |
+|---|---|
+| Mecanismo de sesión (AGENTS §13.3) | Cookie con sesión en PostgreSQL y token CSRF |
+| Registro de intentos | Tabla en PostgreSQL (5 fallos en 15 min por identificador e IP → `429`) |
+| Expiración | 30 min de inactividad; 8 h como máximo |
+| Dependencia de hash | `argon2-cffi` (Argon2id) |
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Sonnet 5.5), sesión principal | Análisis y arquitectura | Lectura de `PRD_SIRA.md`, de la issue #3 y de las issues 01 y 02. Diseño con `architecture-patterns` | Cuatro decisiones escaladas a la directora (tabla de arriba). `specs/architecture.md`, `specs/api.md`, `specs/data-model.md` | La directora eligió las cuatro opciones recomendadas |
+| 2 | Claude Code, sesión principal | Desarrollo (backend) | Configuración, primitivas criptográficas, modelos, migración, repositorios, servicios, sembrado de la cuenta, endpoints, dependencia de sesión, errores en español, Docker y nginx | Código en `backend/` y 32 pruebas (reglas, API y cuenta administrativa) contra PostgreSQL | Pendiente: revisión del PR |
+| 3 | Subagente de Claude Code (general-purpose), "Frontend session layer for SIRA" | Desarrollo (frontend) | Cliente HTTP con CSRF en memoria, `ProveedorSesion`, `RutaProtegida`, primera versión del formulario, cierre de sesión en la barra superior y pruebas. Solo tocó `frontend/` | `npm test`: 21 archivos y 187 pruebas aprobadas (antes 117); typecheck, lint y build sin errores. En el navegador, sin sesión `/productos` lleva a `/iniciar-sesion` | La sesión principal revisó el código |
+| 4 | Claude Code, sesión principal | Diseño (frontend) | Rediseño de `PaginaInicioSesion` con `frontend-design` y botón para mostrar u ocultar la contraseña | 187 pruebas aprobadas, tras ajustar 3 consultas `getByRole('status')` que fallaban porque el estado de servicios añade un segundo `status` | — |
+| 5 | Subagente de Claude Code (general-purpose), solo lectura | Revisión de seguridad, 1.ª pasada | Revisión del backend: sesión, CSRF, Argon2, límite de intentos, errores, nginx | 0 bloqueantes, 2 importantes (I-1, I-2) y 9 menores (M-1 a M-9), más huecos de cobertura | — |
+| 6 | Claude Code, sesión principal | Desarrollo | Corrección de I-2, M-1, M-2, M-3, M-7, M-8 y M-9 (tabla de abajo) y comprobación por mutación | 90 pruebas de backend aprobadas. La mutación "router privado abierto" sobrevivía y se añadió una prueba que la detecta | — |
+| 7 | Subagente de Claude Code (general-purpose) | Pruebas / QA | Pruebas para los huecos de cobertura, sin tocar código de producción | 40 pruebas nuevas: 17 de backend en `test_autenticacion_seguridad.py` y 23 de frontend en `CriteriosAutenticacion.test.tsx`. Backend: 107 aprobadas. Frontend: 209 aprobadas y 1 `it.fails` que documentaba un defecto real (F-1). Observó que las respuestas de error de `/sesion` no llevan `no-store` | — |
+| 8 | Mismo subagente de seguridad, 2.ª pasada | Revisión de seguridad | Verificación de las correcciones y revisión del frontend | 6 de 7 correcciones verificadas. Residuales: R-1 (importante), R-2 a R-4 y F-1 a F-3 (menores). Sin bloqueantes | — |
+| 9 | Claude Code, sesión principal | Desarrollo y QA | Corrección de R-1, F-1 y F-2, más un defecto intermitente encontrado al repetir la suite, con pruebas y mutación. Documentación de R-2, R-4 y la observación de QA | Backend: 108 aprobadas. Frontend: 211 aprobadas, 8 de 8 ejecuciones completas seguidas en verde | Pendiente: revisión del PR |
+
+### Hallazgos de seguridad y su resolución
+
+| # | Hallazgo | Resolución |
+|---|---|---|
+| I-1 | Tras nginx todas las peticiones comparten la IP del proxy: el límite actúa por identificador y alguien puede bloquear la cuenta | **No aplicado; pendiente de decisión de la dirección.** Los puertos solo se publican en `127.0.0.1`, así que solo puede hacerlo alguien con acceso a la máquina. Una solución requeriría una IP fija para nginx y `--forwarded-allow-ips` |
+| I-2 | Argon2 (64 MiB) se calculaba con la conexión y el bloqueo retenidos: una ráfaga agotaba la memoria o el pool | Inicio de sesión en tres fases y semáforo de 4 cálculos. Pruebas de concurrencia (8 hilos → exactamente 5 fallos) y de bloqueo libre durante Argon2 |
+| R-1 | El semáforo bloqueaba en lugar de rechazar: se podían agotar los 40 hilos de la API | Espera de 1 s como máximo y luego `503` con `Retry-After: 2`; el intento se borra porque no se comprobó la contraseña. Prueba `test_sin_turno_para_argon2_responde_503_y_el_intento_no_cuenta`, que falla si no se borra el intento (mutación) |
+| M-1 | Los parámetros SQL podían aparecer en los errores | `hide_parameters=True`; el sembrado solo registra el tipo de error |
+| M-2 / R-2 | El identificador se guardaba en claro (puede ser una contraseña escrita en el campo equivocado) | Se guarda su SHA-256. **Residual R-2:** sin sal, un identificador de diccionario se recupera. Para resolverlo haría falta un HMAC con una clave nueva del servidor (otra variable de entorno). **Pendiente de decisión**; hoy se acepta por la retención de 1 día |
+| M-3 | nginx no enviaba cabeceras de seguridad y revelaba su versión | CSP estricta, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` y `server_tokens off`. **R-4:** la CSP bloquea Swagger UI por el puerto 8080; la documentación se usa por el 8000 (documentado en `README.md` y `specs/api.md`) |
+| M-4 | OpenAPI público y revisión de migración en `/salud` | **No aplicado; pendiente de decisión.** Aceptable con los puertos en `127.0.0.1` |
+| M-5 | `SESION_COOKIE_SEGURA` es `false` por defecto en Compose | **No aplicado; pendiente de decisión.** Hace falta para el acceso por `http://127.0.0.1`; debe ser `true` detrás de HTTPS |
+| M-6 | La contraseña de la cuenta queda en el entorno del proceso de la API | **No aplicado; pendiente de decisión.** Su impacto requiere acceso local |
+| M-7 | Iniciar sesión de nuevo dejaba viva la sesión anterior del navegador | Se revoca, solo si el nuevo inicio tiene éxito. Prueba de QA |
+| M-8 | Las respuestas con el token CSRF podían guardarse en caché | `Cache-Control: no-store` en las respuestas correctas de `/sesion`. Los errores no lo llevan (observación de QA), pero no contienen el token |
+| M-9 | Un JSON mal formado devolvía un campo vacío | `campo: "solicitud"` |
+| R-3 | La migración `b1f1d149bb63` se editó después de aplicarla en local | Se deshizo y se volvió a aplicar en `sira` y `sira_test`. Ninguna otra base la tiene: **no hay que aplicar la versión antigua en otro sitio** |
+| F-1 | `consultarSesion` guardaba el token CSRF aunque la respuesta fuera obsoleta. Lo detectaron QA y la revisión por separado | El token solo se guarda en `ProveedorSesion` si la respuesta es de la generación actual. La prueba `it.fails` de QA pasó a `it` y está en verde |
+| F-2 | Un `401` de una petición lanzada antes de iniciar sesión borraba el token nuevo y mostraba "sesión expirada" | El cliente solo trata un `401` como sesión no válida si el token no cambió desde que salió la petición. Prueba nueva en `cliente.test.ts`, que falla al revertir la corrección (mutación) |
+| F-3 | Al cerrar sesión, las demás pestañas lo notan al recuperar el foco o al hacer otra petición (el servidor ya responde `401`) | No aplicado: es opcional y añadiría `BroadcastChannel` sin requisito que lo pida |
+
+### Problemas encontrados durante el trabajo
+
+- **FastAPI 0.165** expone los routers incluidos como `_IncludedRouter`, así que la prueba que recorría `app.routes` no encontraba rutas. Ahora recorre `app.openapi()["paths"]`.
+- **Migración editada tras aplicarla:** el `downgrade` de `sira_test` falló. Se borraron las dos tablas y se restauró `alembic_version` a `c22c215cf9d6` en `sira` y `sira_test`; después se volvió a aplicar.
+- **Defecto intermitente** (2 fallos en unas 15 ejecuciones completas de la suite): `ProveedorSesion` sincronizaba la fase en un `useEffect` pasivo. Con carga, un `focus` justo después de mostrar la sesión veía la fase anterior y no revalidaba. Ahora se sincroniza en `useLayoutEffect`. Además, la ayuda de QA repite el foco hasta que el `GET` retenido está en curso. Resultado: 8 de 8 ejecuciones completas en verde.
+
+### Resultados (salidas reales)
+
+- **Backend** (`pytest -q` contra `sira_test`): `108 passed, 1 warning in 16.68s`.
+- **Frontend:**
+  - `npm test`: `Test Files 22 passed (22)` · `Tests 211 passed (211)`;
+  - `tsc -b` y `oxlint` sin errores;
+  - `npm run build`: JS de 299,61 kB (95,21 kB con gzip) y CSS de 26,85 kB (5,79 kB con gzip).
+- **Docker Compose** (`up -d --build`): backend `healthy`. curl a través de nginx (8080): sin sesión `401`, credenciales incorrectas `401`, inicio de sesión `200`, consulta `200`, cierre `204` y después `401`.
+- **PostgreSQL:**
+  - `cuenta_acceso.hash_contrasena` es `$argon2id$v=19$m=65536,t=3,p=4$…` (97 caracteres);
+  - `sesion`: `hash_token` de 64 caracteres, duración `08:00:00` y `revocada_en` informado tras cerrar sesión;
+  - `intento_inicio_sesion`: solo la huella y la IP de nginx.
+- **Navegador** (desarrollo y producción):
+  - redirección al inicio de sesión y vuelta a la ruta pedida;
+  - validación de campos vacíos y mensaje de `401`;
+  - cookie invisible para JavaScript;
+  - "Cerraste sesión." y ruta privada bloqueada después;
+  - sin violaciones de CSP; a 375 px, sin desbordamiento.
+
+### Revisión humana
+
+Pendiente. La responsable del proyecto revisa los cambios y hace los commits. Quedan para la dirección I-1, M-4, M-5, M-6 y R-2.
+
+## 2026-12-07 — Issue 03: pantalla de inicio de sesión independiente (skill `frontend-design`, segunda pasada)
+
+**Pedido de la dirección:**
+
+- convertir el inicio de sesión en una pantalla independiente a ventana completa, con un layout propio y sin menú lateral, encabezado, campana ni navegación;
+- mostrar el layout principal solo tras iniciar sesión;
+- que la pantalla sea premium, minimalista y responsive, sin diseño genérico de IA;
+- no tocar la lógica de autenticación salvo para separar los layouts.
+
+**Skill usada:** `frontend-design`. La ejecutó Claude Code (Claude Sonnet 5.5) en la sesión principal, sin subagentes, siguiendo su proceso:
+
+1. **Tema.** El mostrador de recepción de un negocio de materiales de construcción. Iniciar sesión es el "recibí conforme": identificarse antes de registrar lo recibido.
+2. **Plan de tokens.** Paleta existente: tinta `#14234A`, papel `#FCFCFB`, cemento `#E6E9EF`, azul calco `#2952C4`, amarillo señal `#F2C200` y rojo sello solo para errores. Bahnschrift para la marca, el título, las etiquetas y el botón; Segoe UI para el texto. Boceto ASCII en `specs/interfaz.md`.
+3. **Revisión del plan frente a los valores por defecto.**
+   - Una tarjeta centrada sobre gris es la pantalla de inicio de sesión genérica. Lo que la hace propia de SIRA es el troquel del talonario de albaranes: perforación y dos muescas entre el talón y la hoja. Es el único elemento llamativo.
+   - Se retiraron la pestaña con candado, que imitaba el menú lateral, los degradados y la sombra gris difusa.
+   - El estado de servicios se mantiene porque es un diagnóstico, no navegación.
+4. **Construcción y autocrítica con capturas** del navegador integrado a 1280 × 800, 768 × 1024, 731 px y 375 × 812. Correcciones que salieron de las capturas:
+   - a 731 px el albarán apilado se estiraba a todo el ancho: ahora se centra con 30 rem como máximo y solo en teléfonos va a todo el ancho;
+   - a 768 px el talón de 20 rem estrechaba la hoja: ahora mide de 16 a 20 rem según el ancho;
+   - el lema se partía mal: ahora usa `text-wrap: balance`.
+
+**Cambios:**
+
+- **`LayoutAutenticacion`** (`components/layout/`), con su CSS: mostrador, talón, troquel y hoja con `Outlet`.
+- **`RutasApp`:** `/iniciar-sesion` va dentro de `LayoutAutenticacion`. `LayoutPrincipal` sigue solo dentro de `RutaProtegida`.
+- **`PaginaInicioSesion`:**
+  - solo el contenido de la hoja, sin `main`, columna ni pestaña;
+  - campos y botón de 44 px;
+  - campos de solo lectura mientras se envía;
+  - aviso de Bloq Mayús (icono ámbar y descripción accesible).
+  - El botón conserva su texto durante la carga (`aria-busy`). Se descartó `aria-pressed` en "Mostrar contraseña" porque su nombre ya cambia.
+- **Sin cambios en la lógica de autenticación:** ni en `ProveedorSesion`, `RutaProtegida`, `cliente.ts` y `sesion.ts`, ni en el backend.
+- **Pruebas:**
+  - 4 nuevas: sin menú, barra, campana ni enlace de salto; el layout principal aparece al iniciar sesión; solo lectura al enviar; Bloq Mayús.
+  - 3 adaptadas: el estado de servicios ahora está en `.talon`, y hay dos `status` mientras se verifica la sesión.
+- **Documentación:** `specs/interfaz.md`, `specs/acceptance-criteria.md` y `CHANGELOG.md`.
+
+**Resultados (salidas reales):**
+
+- **Mutación:** con el inicio de sesión dentro de `LayoutPrincipal`, `Tests 2 failed | 19 passed (21)`; se restauró.
+- **Frontend:**
+  - `npm test`: `Tests 215 passed (215)` en 3 ejecuciones completas seguidas;
+  - `tsc -b` y `oxlint` sin errores;
+  - `npm run build`: JS de 299,86 kB (95,35 kB con gzip) y CSS de 27,93 kB (6,14 kB con gzip).
+- **Docker:** `docker compose up -d --build --wait frontend`, todos `healthy`.
+- **Navegador en producción** (`127.0.0.1:8080`, 1280 × 800):
+  - sin sesión, `/productos` lleva a `/iniciar-sesion` con `nav` y `header` ausentes y un solo `main`;
+  - con usuario ficticio y contraseña incorrecta: alerta "Usuario o contraseña incorrectos." (la prueba se hizo en desarrollo, en 5173);
+  - con la cuenta local: entra a `/productos` con el menú lateral, la barra y la campana;
+  - "Cerrar sesión" lleva a la pantalla independiente con "Cerraste sesión.", y `/auditoria` vuelve a pedir el inicio de sesión;
+  - consola: solo los `401` esperados de `GET /sesion` sin sesión.
+- **PostgreSQL:** la última fila de `sesion` (`id` 3) tiene `revocada_en` informado y un `hash_token` de 64 caracteres.
+
+**Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.
+
+## 2026-12-07 — Issue 03: inicio de sesión "portada institucional" (skill `frontend-design`, tercera pasada)
+
+**Revisión de la dirección sobre la pasada anterior:** "se ve raro el diseño y a la vez simple de fondo. Quiero algo más formal".
+
+**Proceso con la skill `frontend-design`** (Claude Code, Claude Sonnet 5.5, sesión principal, sin subagentes):
+
+1. **Tres direcciones formales**, presentadas a la dirección con bocetos ASCII:
+   - portada institucional;
+   - documento con membrete sobre fondo de tinta;
+   - formulario sobre blanco con una franja de tinta.
+
+   Las tres eliminaban el troquel y las muescas, que probablemente eran lo "raro", y daban presencia al fondo. **La dirección eligió "Portada institucional"**, la recomendada.
+2. **Plan:**
+   - Paleta existente: tinta `#14234A`, papel `#FCFCFB`, amarillo señal `#F2C200` y azul calco `#2952C4` para la acción.
+   - Bahnschrift para la marca, el titular, el título, las etiquetas y el botón; Segoe UI para el texto.
+   - Proporción 11 : 9.
+   - Revisión frente a los valores por defecto: se descartaron la foto o la ilustración, el degradado como decoración, la tarjeta con sombra sobre el panel de papel, la etiqueta en mayúsculas sobre el titular y el eslogan de marketing. La retícula técnica (papel de planos, el "calco" de la marca) es la única textura y se desvanece hacia los bordes. El titular es el nombre real del sistema.
+3. **Construcción y autocrítica con capturas** a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 y 375 × 812. En 1024 y 768 las capturas parecían cortar el formulario; medido en el DOM, el ancho de la página es igual al de la ventana y el formulario termina dentro (972/1024 y 730/768 px). Era el recorte de la captura escalada, no un defecto.
+
+**Cambios:**
+
+- **`LayoutAutenticacion`:** panel de marca (tinta con retícula, marca, nombre del sistema, frase, estado de servicios y "© año SIRA") y panel de acceso (`main` con `Outlet`). El año se calcula al cargar el módulo; `oxlint` avisó de `new Date()` en el renderizado y se corrigió.
+- **`PaginaInicioSesion`:**
+  - título de 32 px;
+  - la descripción pasa a ser "Ingresa con la cuenta administrativa de SIRA.";
+  - nota "Acceso restringido. Si no tienes las credenciales, solicítalas a la persona responsable del sistema.".
+- **Sin cambios en la lógica de autenticación** ni en el backend.
+- **Pruebas:**
+  - el ayudante de QA ahora busca `.panelMarca`;
+  - la prueba del layout comprueba además que el formulario está en el único `main`, que la marca queda fuera y que aparece la nota de acceso restringido.
+- **Documentación:** `specs/interfaz.md`, `specs/acceptance-criteria.md` y `CHANGELOG.md`.
+
+**Resultados (salidas reales):**
+
+- **Mutación:** con el inicio de sesión dentro de `LayoutPrincipal`, `Tests 2 failed | 19 passed (21)`; se restauró.
+- **Frontend:**
+  - `npm test`: `Tests 215 passed (215)` en 3 ejecuciones completas y una cuarta tras la corrección de lint;
+  - `tsc -b` y `oxlint` sin errores ni avisos;
+  - `npm run build`: JS de 300,16 kB (95,47 kB con gzip) y CSS de 27,59 kB (6,09 kB con gzip).
+- **Docker:** `docker compose up -d --build --wait frontend`, todos `healthy`.
+- **Navegador en producción** (`127.0.0.1:8080`, 1280 × 800):
+  - sin sesión, `/reportes` lleva a `/iniciar-sesion`, sin `nav` ni `header` y con un solo `main`;
+  - con un usuario ficticio aparece "Usuario o contraseña incorrectos." y el foco visible en la contraseña;
+  - con la cuenta local, entra a `/reportes` con el menú, la barra y la campana;
+  - "Cerrar sesión" muestra "Cerraste sesión." en la portada, y `/dashboard` vuelve a pedir el inicio de sesión;
+  - la consola solo muestra `401` esperados.
+- **PostgreSQL:** la sesión `id` 4 tiene `revocada_en` informado.
+
+**Revisión humana:** la dirección eligió la dirección visual. La revisión del resultado y los commits quedan a cargo de la responsable del proyecto.
+
+## 2026-12-07 — Issue 03: longitud mínima de la contraseña administrativa
+
+**Pedido de la dirección:** usar una contraseña propia de 9 caracteres para la cuenta `admin`, guardada en la base de datos, y bajar la longitud mínima a 8 caracteres. El PRD no fija una longitud; el mínimo de 12 lo había propuesto Claude Code en la issue 03.
+
+**Lo que hizo Claude Code (Claude Sonnet 5.5, sesión principal):**
+
+1. Guardó la contraseña en PostgreSQL como hash Argon2id con `hashear_contrasena` del backend y revocó las sesiones abiertas. Avisó de que, sin cambiar el `.env`, el sembrado la revertiría al reiniciar el backend.
+2. **A pedido de la dirección:**
+   - Bajó `LONGITUD_MINIMA_CONTRASENA` de 12 a 8 en `services/cuenta_administrativa.py`.
+   - Añadió la prueba de límite `test_la_contrasena_minima_es_de_8_caracteres`: 7 caracteres se rechazan y 8 se aceptan.
+   - Puso la contraseña en el `.env` local, que no se versiona.
+   - Actualizó `.env.example`, `README.md`, `CHANGELOG.md` y `specs/data-model.md`.
+
+**Resultados (salidas reales):**
+
+- **Backend:** `pytest -q` → `109 passed, 1 warning`.
+- **Docker:** `docker compose up -d --build --wait backend` → `healthy`; el sembrado registra "Cuenta administrativa sin cambios.", porque el hash de la base ya coincide con el `.env`.
+- **Base de datos:** `cuenta_acceso` contiene `admin` con un hash `$argon2id$v=19$m=65536,t=3,p=4$…` de 97 caracteres.
+- **Inicio de sesión:** `POST /api/v1/sesion` a través de nginx con las nuevas credenciales → `200`.
+
+**Riesgo aceptado por la dirección:** una contraseña de 8 o 9 caracteres es más fácil de adivinar. La mitigan el límite de 5 intentos en 15 minutos y que los puertos solo se publican en `127.0.0.1`. Conviene usar una más larga si el sistema se despliega fuera de la máquina local.
+
+## 2026-12-07 — Issue 03: un solo botón para el menú lateral, con los iconos visibles
+
+**Pedidos de la dirección:**
+
+1. "solo quiero un botón de ocultar sidebar".
+2. Tras ver el resultado: "pero mantén que se vean los iconos".
+
+**Primera interpretación (Claude Code, Claude Sonnet 5.5, sesión principal), descartada:** se dejó solo "Ocultar/Mostrar menú" y se retiró el modo de solo iconos. La dirección la corrigió con el segundo pedido; esos cambios no se conservaron.
+
+**Versión final:** un único botón en la barra superior que alterna entre el menú completo y solo iconos. Se partió del modo contraído del commit `d6e8335` (restaurado con `git restore --source=HEAD` en los 12 archivos del menú) y se adaptó:
+
+- **`LayoutPrincipal`:** el botón de la barra pasa a ser "Contraer menú" / "Expandir menú" (`aria-expanded`, `aria-controls`). `data-menu` vale `expandido`, `contraido` o `movil`. Contraído, la marca SIRA aparece en la barra.
+- **`MenuLateral`:** se retiró el botón "Contraer/Expandir" de su cabecera y la propiedad `oculto`. Solo queda inerte en móvil, con el panel cerrado. En móvil se mantiene "Cerrar menú".
+- **`usePreferenciaMenu`:** la preferencia es `{ contraido }`. Una preferencia anterior `{ contraido, oculto }` se acepta y se ignora `oculto`.
+- **Estilos:** se eliminaron las reglas del estado oculto (`.menu[data-oculto]`, `.marco[data-menu='oculto']`) y la del botón de la cabecera contraída. El modo contraído (tooltips, `EstadoServicios compacto`, `--ancho-menu-contraido: 4rem`) sigue como estaba en `d6e8335`.
+- **Pruebas:**
+  - se reescribió el bloque del menú lateral de `LayoutPrincipal.test.tsx`: un solo control y en la barra; contraer deja iconos visibles, sin `inert`, con tooltip y la marca en la barra; Esc en el tooltip; recarga; preferencia antigua con `oculto`; móvil;
+  - se actualizó `usePreferenciaMenu.test.ts` (incluye la lectura de la preferencia antigua).
+- **Documentación:** `specs/interfaz.md` y `CHANGELOG.md`.
+
+**Resultados (salidas reales):**
+
+- **Frontend:**
+  - `npx vitest run`: `Test Files 22 passed (22)` · `Tests 215 passed (215)`;
+  - `tsc -b` y `oxlint` sin errores;
+  - `npm run build`: JS de 299,35 kB (95,24 kB con gzip) y CSS de 27,27 kB (6,05 kB con gzip).
+- **Docker:** `docker compose up -d --build --wait frontend`, todos `healthy`.
+- **Navegador en producción** (`localhost:8080`, 1280 × 800, con sesión iniciada como `admin`):
+  - el único botón de menú es el de la barra;
+  - "Contraer menú" deja el menú en 64 px, con los 7 iconos visibles (20 px), sin `inert`, y con la marca SIRA en la barra;
+  - el tooltip "Reportes" aparece al pasar el puntero;
+  - al recargar en `/facturas` sigue contraído, con "Facturas" como enlace activo;
+  - "Expandir menú" lo devuelve a 240 px (preferencia `{"contraido":false}`);
+  - "Cerrar sesión" lleva a `/iniciar-sesion` con "Cerraste sesión.".
+
+**Revisión humana:** pendiente. Los commits los hace la responsable del proyecto.

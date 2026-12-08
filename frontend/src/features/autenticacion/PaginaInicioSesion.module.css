@@ -1,0 +1,105 @@
+/*
+ * Contenido del panel de papel de la portada (el marco lo pone LayoutAutenticacion).
+ * Campos y botón más altos que en los formularios de módulo (44 px): es la única tarea de la
+ * pantalla y se usa también en pantallas táctiles.
+ */
+.contenido {
+  display: grid;
+  gap: var(--e-5);
+  width: 100%;
+  max-width: 24rem;
+}
+
+.cargando {
+  display: grid;
+  place-items: center;
+  min-height: 16rem;
+}
+
+.encabezado {
+  display: grid;
+  gap: var(--e-2);
+}
+
+.titulo {
+  font-family: var(--fuente-rotulo);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.descripcion {
+  color: var(--grafito-suave);
+  font-size: var(--texto-m);
+}
+
+.formulario {
+  display: grid;
+  gap: var(--e-4);
+}
+
+/* Doble clase: gana a la altura base de Campo sin depender del orden de los estilos. */
+.formulario .control {
+  height: 2.75rem;
+  padding: 0 var(--e-3);
+  font-size: var(--texto-m);
+}
+
+.formulario .control[readonly] {
+  background: var(--papel-tenue);
+  color: var(--grafito-suave);
+}
+
+/* Contraseña: botón para mostrarla dentro del propio campo y, con Bloq Mayús, un icono de aviso. */
+.campoClave {
+  position: relative;
+}
+
+.formulario .campoClave .control {
+  padding-right: 2.75rem;
+}
+
+.formulario .campoClave[data-mayusculas] .control {
+  padding-right: 4.5rem;
+}
+
+.iconoMayusculas {
+  position: absolute;
+  top: 50%;
+  right: 3rem;
+  color: var(--ambar);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.verClave {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+
+.enviar {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--e-2);
+  font-size: var(--texto-m);
+}
+
+/* Pie formal del formulario, separado por una línea fina. */
+.nota {
+  padding-top: var(--e-4);
+  border-top: 1px solid var(--linea);
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+  line-height: 1.5;
+}
+
+@media (max-width: 767.98px) {
+  .contenido {
+    max-width: none;
+  }
+
+  .titulo {
+    font-size: var(--texto-xl);
+  }
+}

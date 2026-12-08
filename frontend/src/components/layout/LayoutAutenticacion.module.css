@@ -1,0 +1,185 @@
+/*
+ * Layout de autenticación: "portada institucional" a ventana completa (specs/interfaz.md).
+ * Panel de tinta con retícula técnica (papel de planos, el "calco" de la marca) | panel de papel.
+ * Lo formal sale de la proporción, la tipografía y el aire; la retícula es la única textura.
+ */
+.portada {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(26rem, 9fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--papel);
+}
+
+/* ---------- Panel de marca (tinta) ---------- */
+.panelMarca {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--e-7) clamp(var(--e-6), 5vw, 5rem) var(--e-5);
+  overflow: hidden;
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  /* Igual que en el menú lateral: los tokens neutros pasan a su versión sobre tinta. */
+  --grafito: var(--tinta-texto);
+  --grafito-suave: var(--tinta-texto-suave);
+  --cemento-oscuro: var(--tinta-elevada);
+  --linea: var(--tinta-linea);
+  --verde-conforme: #5cc98a;
+  --rojo-sello: #ff8a75;
+}
+
+/* Retícula técnica: líneas menores cada 24 px y mayores cada 120 px, que se desvanecen hacia
+   los bordes para no competir con el texto. */
+.panelMarca::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(169, 183, 217, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(169, 183, 217, 0.13) 1px, transparent 1px),
+    linear-gradient(rgba(169, 183, 217, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(169, 183, 217, 0.05) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+  background-position: -1px -1px;
+  mask-image: radial-gradient(ellipse 90% 80% at 70% 45%, #000 20%, transparent 85%);
+  pointer-events: none;
+}
+
+.panelMarca > * {
+  position: relative;
+}
+
+.panelMarca :focus-visible {
+  box-shadow: 0 0 0 2px var(--tinta), 0 0 0 4px var(--amarillo-senal);
+}
+
+.marca {
+  align-self: flex-start;
+  padding-left: var(--e-3);
+  border-left: 4px solid var(--amarillo-senal);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xl);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.presentacion {
+  display: grid;
+  gap: var(--e-5);
+  max-width: 30rem;
+  margin: auto 0;
+  padding: var(--e-7) 0;
+}
+
+/* El nombre completo del sistema es el titular de la portada. */
+.nombreSistema {
+  font-family: var(--fuente-rotulo);
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+/* Regla amarilla corta sobre la descripción: la cinta de señalización. */
+.resumen {
+  position: relative;
+  max-width: 26rem;
+  padding-top: var(--e-5);
+  color: var(--tinta-texto-suave);
+  font-size: var(--texto-l);
+  line-height: 1.55;
+}
+
+.resumen::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3rem;
+  height: 3px;
+  background: var(--amarillo-senal);
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-5);
+  padding-top: var(--e-4);
+  border-top: 1px solid var(--tinta-linea);
+}
+
+.derechos {
+  color: var(--tinta-texto-suave);
+  font-size: var(--texto-xs);
+}
+
+/* ---------- Panel de acceso (papel) ---------- */
+.panelAcceso {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: var(--e-7) clamp(var(--e-5), 5vw, 5rem);
+  background: var(--papel);
+}
+
+/* ---------- Tabletas: los dos paneles a partes iguales ---------- */
+@media (max-width: 1023.98px) {
+  .portada {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .panelMarca {
+    padding-inline: var(--e-6);
+  }
+
+  .resumen {
+    font-size: var(--texto-m);
+  }
+}
+
+/* ---------- Pantallas pequeñas: banda de tinta arriba y el formulario debajo ---------- */
+@media (max-width: 767.98px) {
+  .portada {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .panelMarca {
+    gap: var(--e-4);
+    padding: var(--e-5);
+  }
+
+  .presentacion {
+    margin: 0;
+    padding: 0;
+  }
+
+  .nombreSistema {
+    font-size: var(--texto-l);
+    font-weight: 500;
+    color: var(--tinta-texto-suave);
+  }
+
+  .resumen,
+  .derechos {
+    display: none;
+  }
+
+  .pie {
+    padding-top: var(--e-3);
+  }
+
+  .panelAcceso {
+    align-content: start;
+    padding: var(--e-6) var(--e-5) var(--e-7);
+  }
+}

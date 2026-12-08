@@ -4,15 +4,17 @@ import { useCallback, useEffect, useState } from 'react'
 export interface PreferenciaMenu {
   /** Solo iconos con tooltip (64 px) en lugar de iconos y nombres (240 px). */
   contraido: boolean
-  /** El menú no ocupa espacio; la hoja de trabajo usa todo el ancho. */
-  oculto: boolean
 }
 
 export const CLAVE_PREFERENCIA_MENU = 'sira.preferencias.menu'
 
-export const PREFERENCIA_MENU_INICIAL: PreferenciaMenu = { contraido: false, oculto: false }
+export const PREFERENCIA_MENU_INICIAL: PreferenciaMenu = { contraido: false }
 
-/** Lee la preferencia guardada. Un valor ausente, ilegible o de otra forma vuelve al inicial. */
+/**
+ * Lee la preferencia guardada. Un valor ausente, ilegible o de otra forma vuelve al inicial.
+ * Los valores de la versión anterior (`{ contraido, oculto }`) conservan `contraido`; el
+ * estado "oculto" ya no existe.
+ */
 export function leerPreferenciaMenu(): PreferenciaMenu {
   try {
     const guardado: unknown = JSON.parse(window.localStorage.getItem(CLAVE_PREFERENCIA_MENU) ?? 'null')
@@ -20,11 +22,9 @@ export function leerPreferenciaMenu(): PreferenciaMenu {
       typeof guardado === 'object' &&
       guardado !== null &&
       'contraido' in guardado &&
-      'oculto' in guardado &&
-      typeof guardado.contraido === 'boolean' &&
-      typeof guardado.oculto === 'boolean'
+      typeof guardado.contraido === 'boolean'
     ) {
-      return { contraido: guardado.contraido, oculto: guardado.oculto }
+      return { contraido: guardado.contraido }
     }
   } catch {
     // JSON inválido o almacenamiento no disponible (modo privado, cuota): se usa el inicial.
@@ -44,8 +44,7 @@ export function usePreferenciaMenu() {
     }
   }, [preferencia])
 
-  const alternarContraido = useCallback(() => setPreferencia((actual) => ({ ...actual, contraido: !actual.contraido })), [])
-  const alternarOculto = useCallback(() => setPreferencia((actual) => ({ ...actual, oculto: !actual.oculto })), [])
+  const alternarContraido = useCallback(() => setPreferencia((actual) => ({ contraido: !actual.contraido })), [])
 
-  return { ...preferencia, alternarContraido, alternarOculto }
+  return { ...preferencia, alternarContraido }
 }

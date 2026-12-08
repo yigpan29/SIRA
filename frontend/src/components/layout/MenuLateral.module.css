@@ -16,13 +16,6 @@
   --rojo-sello: #ff8a75;
 }
 
-/* Oculto (escritorio): la columna mide 0; se esconde al terminar la transición de ancho. */
-.menu[data-oculto] {
-  visibility: hidden;
-  overflow: hidden;
-  transition: visibility 0s linear var(--duracion-menu);
-}
-
 .cabecera {
   display: flex;
   align-items: center;
@@ -157,10 +150,6 @@
   justify-content: center;
   padding-left: var(--e-2);
   padding-right: 0;
-}
-
-.menu[data-contraido] .control {
-  margin-left: 0;
 }
 
 .menu[data-contraido] .navegacion {

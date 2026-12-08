@@ -24,7 +24,27 @@ Otros tipos:
 `creado_en` y `actualizado_en` (timestamptz) existen en `categoria`, `unidad_medida`, `producto`, `proveedor`, `producto_proveedor`, `entrada`, `factura` y `entrada_detalle`. Los registros de libro mayor (`movimiento_inventario`, `historial_costo`, `auditoria`) solo tienen `fecha`, porque no se editan.
 
 ### cuenta_acceso
-Cuenta preconfigurada del MVP, sin CRUD de usuarios. `identificador` es único (`uq_cuenta_acceso_identificador`). Además tiene `hash_contrasena` y `activo`. El sembrado se hace desde variables de entorno en la issue 03.
+Cuenta preconfigurada del MVP, sin CRUD de usuarios. `identificador` es único (`uq_cuenta_acceso_identificador`) y se guarda normalizado (sin espacios a los lados y en minúsculas). Además tiene `hash_contrasena` y `activo`.
+
+- `hash_contrasena` es siempre un hash Argon2id (`$argon2id$…`); la contraseña nunca se guarda en claro.
+- La cuenta se siembra al arrancar el backend con `python -m app.sembrar_cuenta`, desde `SIRA_ADMIN_IDENTIFICADOR` y `SIRA_ADMIN_CONTRASENA` (mínimo 8 caracteres, decisión de la dirección del 2026-12-07). Si cambian, se actualiza la única cuenta y se revocan sus sesiones (issue 03).
+
+### sesion (issue 03)
+Sesión con estado en el servidor (RF-01; decisión de la dirección, AGENTS §13.3). El PRD §9 no la enumera: se añade para que cerrar sesión invalide el acceso.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `cuenta_id` | FK → cuenta_acceso | Índice `ix_sesion_cuenta_id` |
+| `hash_token` | char(64) | SHA-256 del token de la cookie. **Único** (`uq_sesion_hash_token`). El token en claro nunca se guarda |
+| `token_csrf` | varchar(64) | Token sincronizador para `X-CSRF-Token`. Por sí solo no da acceso |
+| `creada_en`, `ultima_actividad_en` | timestamptz | La actividad se anota como máximo una vez por minuto. `CHECK ultima_actividad_en >= creada_en` |
+| `expira_en` | timestamptz | `creada_en` + duración máxima (8 h). `CHECK expira_en > creada_en` |
+| `revocada_en` | timestamptz, nullable | Se rellena al cerrar sesión o al cambiar la contraseña desde el entorno. Las filas no se borran al cerrar |
+
+Las sesiones expiradas hace más de un día se borran al iniciar una sesión nueva (sin tareas programadas, PRD §9).
+
+### intento_inicio_sesion (issue 03)
+Registro de intentos para limitar los fallidos (RNF-02). `identificador_hash` (varchar(64): SHA-256 en hexadecimal del identificador normalizado, exista o no la cuenta), `ip` (par directo), `exitoso` y `fecha`. Índices `ix_intento_inicio_sesion_identificador_hash_ip_fecha` y `ix_intento_inicio_sesion_fecha`. Nunca guarda la contraseña ni el identificador en claro, por si alguien teclea su contraseña en el campo de usuario. El SHA-256 no lleva sal, así que un identificador de diccionario se puede recuperar; se acepta por la retención de un día (decisión pendiente de la dirección, ver `AI_DEVELOPMENT_LOG.md`). Los registros de más de un día se borran al registrar un intento nuevo.
 
 ### categoria · unidad_medida
 `nombre`, `activo`; `unidad_medida` también tiene `abreviatura`. El PRD no exige unicidad de nombres. Se decidirá en la issue 04 si hace falta.
@@ -145,4 +165,4 @@ Todas las claves foráneas usan el comportamiento por defecto (`NO ACTION`): no 
 2. `archivo_factura` se asocia a `entrada` (borrador) o a `factura` (PRD: "factura_id o borrador asociado"). El diagrama del PRD solo muestra la relación con factura.
 3. La unicidad de facturas incluye las `REVERTIDA`: una factura revertida no puede volver a registrarse con el mismo proveedor y número. Si la dirección prefiere permitirlo, basta una migración que limite el índice a `CONFIRMADA`.
 4. RF-29 (crear un producto o proveedor nuevo durante la revisión, que se materializa al confirmar): hoy el borrador solo puede dejar `producto_id` o `proveedor_id` en nulo. Dónde se guardan los datos del alta pendiente se resolverá con una migración en la issue 06.
-5. Columnas añadidas que el PRD no enumera, pero que se necesitan para cumplir requisitos: `entrada_detalle.orden` (orden estable de las líneas), `entrada_detalle.datos_originales` ("datos de línea original y corregidos"), `cuenta_acceso.activo` y las marcas de tiempo.
+5. Columnas añadidas que el PRD no enumera, pero que se necesitan para cumplir requisitos: `entrada_detalle.orden` (orden estable de las líneas), `entrada_detalle.datos_originales` ("datos de línea original y corregidos"), `cuenta_acceso.activo` y las marcas de tiempo. En la issue 03 se añadieron las tablas `sesion` e `intento_inicio_sesion` (migración `b1f1d149bb63`), que el PRD §9 no enumera.
