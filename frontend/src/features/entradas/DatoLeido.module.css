@@ -1,0 +1,48 @@
+/* Datos leídos de la factura, en la retícula de rótulos del albarán. */
+
+.dato,
+.ancho {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ancho {
+  grid-column: 1 / -1;
+}
+
+/* Rótulo de campo: DIN en versalitas, como los encabezados impresos del talonario. */
+.rotulo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grafito-suave);
+}
+
+.valor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+  font-size: var(--texto-m);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dato que la factura no dejó leer. Nunca un cero: `null` no es 0 (PRD §8.1). */
+.ausente {
+  color: var(--grafito-suave);
+  font-style: italic;
+  font-variant-numeric: normal;
+}
+
+.insignia {
+  display: inline-flex;
+}
+
+/* Segunda línea del dato: el RUC bajo el nombre del proveedor. */
+.nota {
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+}

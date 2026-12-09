@@ -18,8 +18,9 @@ CONTRASENA = "clave-de-prueba-segura"
 
 # Tablas que se vacían antes de cada prueba de los módulos de catálogo e inventario.
 TABLAS = (
-    "auditoria, movimiento_inventario, producto_proveedor, producto, proveedor, categoria, "
-    "unidad_medida, sesion, intento_inicio_sesion, cuenta_acceso"
+    "auditoria, movimiento_inventario, archivo_factura, entrada_detalle, factura, entrada, "
+    "producto_proveedor, producto, proveedor, categoria, unidad_medida, sesion, "
+    "intento_inicio_sesion, cuenta_acceso"
 )
 
 

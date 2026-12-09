@@ -36,6 +36,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-sira}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
       ARCHIVOS_DIR: /var/lib/sira/archivos
+      # Límite de tamaño del archivo de factura (RNF-04); el MCP admite hasta 25 MB.
+      ARCHIVO_MAXIMO_MB: ${ARCHIVO_MAXIMO_MB:-20}
+      # Servidor MCP: única vía por la que el backend llega a la IA (PRD §8).
+      MCP_URL: ${MCP_URL:-http://mcp:8001/mcp}
+      MCP_TIMEOUT_SEGUNDOS: ${MCP_TIMEOUT_SEGUNDOS:-180}
       # Cuenta administrativa preconfigurada (issue 03). Se crea o actualiza al arrancar.
       SIRA_ADMIN_IDENTIFICADOR: ${SIRA_ADMIN_IDENTIFICADOR:-admin}
       SIRA_ADMIN_CONTRASENA: ${SIRA_ADMIN_CONTRASENA:?Defina SIRA_ADMIN_CONTRASENA en .env}
@@ -54,6 +59,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mcp:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/salud', timeout=3)"]
       interval: 10s
@@ -67,6 +74,11 @@ services:
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_TIMEOUT_SEGUNDOS: ${OPENAI_TIMEOUT_SEGUNDOS:-90}
+      OPENAI_MAXIMO_TOKENS_SALIDA: ${OPENAI_MAXIMO_TOKENS_SALIDA:-8000}
+      # Reintentos automáticos ante fallos pasajeros; cada intento cuesta (RNF-13).
+      OPENAI_REINTENTOS: ${OPENAI_REINTENTOS:-1}
     # Sin puertos publicados: solo el backend lo invoca por la red interna.
     # Sin acceso a la base de datos (PRD §8).
     networks: [ia]

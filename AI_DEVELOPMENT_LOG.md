@@ -677,3 +677,64 @@ Durante la ejecución, una prueba antigua del detalle (título del documento) fa
 6. Tamaños de página 20, 50 y 100.
 
 **Revisión humana:** pendiente.
+
+---
+
+## 2026-12-09 — Issue 05: Procesamiento inteligente de facturas
+
+**Agente:** Claude Opus 5 (Claude Code), con las skills `architecture-patterns` y `frontend-design` (sexta pasada).
+**Tarea:** cargar facturas, leerlas con OpenAI a través del MCP, identificar proveedor y productos contra el catálogo y presentar los resultados para revisión, sin tocar inventario ni costos (RF-19 a RF-26, más RF-27 en lo que toca a presentar el documento).
+
+### Decisiones técnicas
+
+1. **Puertos y adaptadores para la IA.** `services/extraccion.py` define el puerto (`ExtractorFacturas`), `services/extractor_mcp.py` el adaptador real y las pruebas inyectan un doble por una dependencia de FastAPI. La suite completa no llama nunca a OpenAI, ni con red disponible.
+2. **Capa anticorrupción** (`schemas/extraccion.py`): todo lo que devuelve la IA se revalida antes de tocar el dominio. Rechaza cifras ambiguas (una coma puede ser decimal o separador de miles), limita el número de líneas y de observaciones, recorta textos y convierte a `Decimal` con la escala de cada columna. `null` sigue siendo «desconocido», nunca 0.
+3. **Esquema JSON estricto escrito a mano**, no derivado de Pydantic: el modo estricto de OpenAI exige que *todas* las propiedades estén en `required` y `additionalProperties: false`, y lo opcional se expresa con tipos nulos.
+4. **`httpx` contra `/v1/responses`**, sin añadir el SDK de OpenAI: `httpx` ya estaba en el árbol y así el control de tiempos y reintentos es explícito (AGENTS §12: no se agregan dependencias sin un requisito que las exija).
+5. **No se asigna nada, ni con coincidencia exacta.** `factura.proveedor_id` y `entrada_detalle.producto_id` quedan nulos tras procesar. Las coincidencias se recalculan en cada consulta contra el catálogo del momento: así, registrar el producto que faltaba y recargar basta, sin pagar otra lectura (RN-01 + RNF-13).
+6. **La llamada a la IA ocurre fuera de la transacción.** Se marca `PROCESANDO` con la fila bloqueada, se suelta la transacción, se llama al MCP y se escribe después: PostgreSQL no espera a OpenAI.
+7. **Reintentos acotados.** Solo se reintenta lo pasajero (`408`, `409`, `429`, `5xx`), una vez. Un `401` de credenciales o un `400` de documento no se reintentan: cuesta y no cambia nada.
+8. **El documento es dato no confiable.** El prompt le dice al modelo que no obedezca instrucciones encontradas dentro del archivo y que las anote en `advertencias`.
+
+### Decisión pendiente resuelta (AGENTS §13.1)
+
+`gpt-5.4-mini` está disponible y **acepta PDF directamente**, sin conversión a imagen. Verificado con lecturas reales: PNG 3.5 s, PDF 3.9 s, PDF ilegible 2.1 s (todos los campos `null` y tres advertencias, que es el comportamiento de RF-24 y CP-03).
+
+### Interfaz (skill `frontend-design`, sexta pasada)
+
+- **Bandeja de recepción** en lugar del rectángulo de línea discontinua con una nube: una bandeja de papel con el filo de tinta del menú, que al arrastrar un archivo encima se vuelve cinta de señalización amarilla.
+- **«No legible», nunca un cero**, como regla de toda la pantalla de revisión: `null` significa que no se pudo leer, y escribirlo como `0.00` sería inventar un dato.
+- Documento original y datos leídos lado a lado; en pantallas estrechas, el documento primero.
+
+### Verificación real
+
+- **Pila completa en Docker** (`db`, `backend`, `mcp`, `frontend`) con llamadas reales a OpenAI.
+- **Lectura real:** `POST /api/v1/entradas/1/procesar` → `200` en 3.7 s. Extrajo `A-00123`, 2026-11-28, USD, subtotal 835.00, ITBMS 58.45, total 893.45 y las 5 líneas, con `promocion_sugerida: true` en la línea de promoción. Una errata de OCR ("BIQ-15" por "BLQ-15") quedó tal cual, que es lo correcto: no se corrige lo que dice el documento.
+- **PostgreSQL tras la lectura:** `factura.proveedor_id` nulo, los 5 `producto_id` nulos, `tipo_costo` nulo, **0 movimientos nuevos** (22 antes y después), 0 productos y 0 proveedores creados. Auditoría con `ENTRADA_CREADA`, `LECTURA_FALLIDA` y `FACTURA_PROCESADA`.
+- **Navegador:** sesión iniciada con la cuenta local; arrastrar y soltar un PDF creó la entrada y abrió su revisión; "Leer con IA" la procesó contra OpenAI de verdad. Un PDF casi vacío devolvió todo en `null` y la pantalla lo mostró como «No legible», sin ceros inventados.
+- **Fallo de credenciales reproducido de verdad:** con una clave inválida, `503` "El servicio de lectura rechazó las credenciales configuradas.", **sin reintentar** (un solo `POST` a OpenAI) y anotado en auditoría.
+
+### Resultados (salidas reales)
+
+- **Backend:** `pytest -q` → `489 passed` (47 de la API de entradas, 56 del contrato de extracción, 26 de archivos, 14 del adaptador MCP).
+- **MCP:** `pytest -q` → `21 passed`.
+- **Frontend:** `vitest run` → `Test Files 37 passed`, `Tests 410 passed`. `tsc -b --force` sin errores. `oxlint` con código de salida 0.
+
+### Defectos encontrados por la verificación y corregidos
+
+Siete, todos con su prueba: el aviso de datos incompletos dejaba un hueco con un solo dato faltante; la API no exponía el proveedor leído si no estaba en el catálogo; la "diferencia" se calculaba contra el total (con impuestos) en vez del subtotal; el campo del proveedor quedaba en blanco con solo la insignia; la anotación de la lectura se presentaba como error; el motivo de la coincidencia se mostraba crudo ("nombre"); y dos proveedores parecidos no se detectaban como ambiguos.
+
+**Defecto preexistente (issue 03) corregido:** `test_iniciar_sesion_de_nuevo_revoca_la_sesion_anterior` fallaba por cómo la prueba reponía la cookie revocada (dejaba dos en el tarro y el servidor atendía la válida). Se comprobó que la aplicación es correcta —la cookie revocada sola devuelve `401`— y se corrigió la prueba, no el código.
+
+### Nota de operación encontrada en la verificación
+
+Docker Compose da prioridad a las variables del entorno del sistema sobre las de `.env`. Una clave `OPENAI_API_KEY` definida en Windows ganaba sobre la del archivo y producía un `401` difícil de explicar. Queda documentado en el `README.md`, con el comando para comprobar qué clave recibió el contenedor.
+
+### Límites de lo entregado
+
+- No se implementó nada de la issue 06: no hay corrección de líneas, asignación de productos o proveedor, cancelación ni confirmación de entradas. Ninguna pantalla de esta issue guarda cambios.
+- `GET /api/v1/entradas/conteos` está implementado y probado, pero todavía no lo consume ninguna pantalla: es para el dashboard (RF-07, issue 08).
+- El visor incrusta los PDF con el visor del navegador. En navegadores que lo tienen desactivado se ve el enlace de respaldo, no el documento.
+- La base de desarrollo quedó con dos entradas de prueba (la factura ficticia y un PDF mínimo de prueba de arrastre). No se pueden descartar desde la interfaz porque cancelar un borrador es la issue 06.
+
+**Revisión humana:** pendiente.

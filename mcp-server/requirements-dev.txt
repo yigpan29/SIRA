@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest==9.2.0
-httpx==0.29.0
+# `respx` intercepta las llamadas HTTP: la suite completa no llama a OpenAI (AGENTS §10).
+respx==0.23.0

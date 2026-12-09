@@ -1,0 +1,681 @@
+"""Entradas de inventario leídas con IA (RF-19 a RF-26).
+
+Lo que este servicio **sí** hace: guardar el documento original, pedir su lectura al
+puerto de extracción, validar lo leído y dejarlo en un borrador junto a las coincidencias
+del catálogo y los avisos de duplicado.
+
+Lo que **no** hace, y es deliberado:
+
+- no toca `producto.existencias`, `movimiento_inventario` ni `historial_costo`: ningún
+  estado anterior a CONFIRMADA modifica inventario o costos (PRD §7.4);
+- no crea proveedores ni productos, ni asigna `producto_id` a una línea: las
+  coincidencias se calculan al consultar y las confirma una persona (RN-01, RF-23);
+- no confirma ni cancela nada: eso es la issue 06 (RF-27 a RF-35).
+
+Estados que recorre un borrador aquí: `BORRADOR → PROCESANDO → PENDIENTE_REVISION`, y
+de vuelta a `BORRADOR` si la lectura falla, para poder reintentar o capturar a mano."""
+
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, BinaryIO
+
+from sqlalchemy import ColumnElement
+from sqlalchemy.orm import Session
+
+from app.models.archivo_factura import ArchivoFactura
+from app.models.entrada import Entrada
+from app.models.entrada_detalle import EntradaDetalle
+from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada
+from app.models.factura import Factura
+from app.repositories import entradas as repositorio
+from app.repositories.entradas import FiltrosEntrada
+from app.schemas.extraccion import ExtraccionFactura, LineaExtraida
+from app.services import archivos, auditoria, coincidencias
+from app.services.archivos import ArchivoGuardado
+from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
+from app.services.extraccion import Documento, ExtractorFacturas, FalloExtraccion
+
+logger = logging.getLogger(__name__)
+
+# Estados desde los que se puede cargar o sustituir un documento y pedir la lectura.
+EDITABLES = frozenset({EstadoEntrada.BORRADOR, EstadoEntrada.PENDIENTE_REVISION})
+
+MENSAJE_SIN_ARCHIVO = "Esta entrada no tiene ningún documento cargado."
+MENSAJE_YA_PROCESANDO = "La factura se está procesando en este momento."
+MENSAJE_YA_PROCESADA = (
+    "Esta factura ya se procesó. Vuelve a procesarla solo si el resultado no sirve."
+)
+MENSAJE_NO_EDITABLE = "Esta entrada ya no admite cambios."
+
+
+# --- Errores del servicio ------------------------------------------------------------
+
+
+class NoEncontrada(Exception):
+    """La entrada no existe (404)."""
+
+
+class SinArchivo(Exception):
+    """La entrada no tiene documento que leer (409)."""
+
+
+class EstadoNoPermitido(Exception):
+    """La operación no corresponde al estado actual (409)."""
+
+    def __init__(self, mensaje: str) -> None:
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+class LecturaFallida(Exception):
+    """El servicio de IA no devolvió datos (502/503). Nada se registró (RF-26)."""
+
+    def __init__(self, fallo: FalloExtraccion, mensaje: str) -> None:
+        super().__init__(mensaje)
+        self.fallo = fallo
+        self.mensaje = mensaje
+
+
+# --- Normalización -------------------------------------------------------------------
+
+
+def normalizar_numero(numero: str | None) -> str | None:
+    """Número comparable de una factura: solo letras y dígitos, en mayúsculas.
+
+    «A-00123», «A 00123» y «a00123» son el mismo documento. Es la clave que usan la
+    restricción única de PostgreSQL y la detección de duplicados (RN-06, RF-25)."""
+    if not numero:
+        return None
+    limpio = re.sub(r"[^0-9A-Za-z]", "", numero).upper()
+    return limpio or None
+
+
+# --- Vista de revisión (calculada, nunca almacenada) ---------------------------------
+
+
+class TipoAviso(StrEnum):
+    DUPLICADO_REGISTRADO = "DUPLICADO_REGISTRADO"
+    """Ya existe una factura registrada con ese proveedor y número (RN-06)."""
+    DUPLICADO_BORRADOR = "DUPLICADO_BORRADOR"
+    """Otro borrador tiene el mismo número."""
+    ARCHIVO_REPETIDO = "ARCHIVO_REPETIDO"
+    """El mismo archivo se cargó antes en otra entrada."""
+    DATOS_INCOMPLETOS = "DATOS_INCOMPLETOS"
+    """Faltan datos generales que harán falta para confirmar (RF-24)."""
+    TOTALES_NO_CUADRAN = "TOTALES_NO_CUADRAN"
+    """La suma de las líneas no coincide con el subtotal leído (RN-18)."""
+    LECTURA = "LECTURA"
+    """Advertencia que informó el servicio de lectura sobre el documento."""
+    MONEDA = "MONEDA"
+    """La factura no está en la moneda operativa (RN-20)."""
+
+
+@dataclass(frozen=True)
+class Aviso:
+    tipo: TipoAviso
+    mensaje: str
+    # Identificadores a los que apunta el aviso (entrada o factura), si los hay.
+    entrada_id: int | None = None
+    factura_id: int | None = None
+
+
+@dataclass(frozen=True)
+class LineaRevisada:
+    detalle: EntradaDetalle
+    coincidencia: CoincidenciaProducto
+
+
+@dataclass(frozen=True)
+class Revision:
+    """Todo lo que la pantalla de revisión necesita, calculado sobre el catálogo actual."""
+
+    entrada: Entrada
+    factura: Factura | None
+    archivo: ArchivoFactura | None
+    proveedor: CoincidenciaProveedor
+    # Lo que la factura dice del proveedor, se haya reconocido o no: sin esto, una
+    # factura de un proveedor nuevo no mostraría a nombre de quién viene (RF-20).
+    proveedor_leido: str | None = None
+    ruc_leido: str | None = None
+    lineas: list[LineaRevisada] = field(default_factory=list)
+    avisos: list[Aviso] = field(default_factory=list)
+    # Suma de los importes de las líneas incluidas; `None` si alguna no se pudo leer.
+    suma_lineas: Decimal | None = None
+
+
+# Moneda operativa del MVP (RN-20).
+MONEDAS_OPERATIVAS = frozenset({"USD", "PAB"})
+# Diferencia que se tolera al conciliar la suma de líneas con el subtotal.
+TOLERANCIA_CONCILIACION = Decimal("0.05")
+
+
+def _suma_de_lineas(detalles: list[EntradaDetalle]) -> Decimal | None:
+    incluidas = [d for d in detalles if d.incluido]
+    if not incluidas or any(d.importe is None for d in incluidas):
+        return None
+    return sum((d.importe for d in incluidas), Decimal(0))
+
+
+def _avisos_de_datos(factura: Factura | None, proveedor: CoincidenciaProveedor) -> list[Aviso]:
+    faltantes: list[str] = []
+    if factura is None or not factura.numero_original:
+        faltantes.append("el número")
+    if factura is None or factura.fecha is None:
+        faltantes.append("la fecha")
+    if proveedor.tipo is not coincidencias.TipoCoincidencia.EXACTA:
+        faltantes.append("el proveedor")
+    if not faltantes:
+        return []
+    # "el número", "el número y la fecha", "el número, la fecha y el proveedor".
+    if len(faltantes) == 1:
+        lista, cierre = faltantes[0], "Complétalo"
+    else:
+        lista = ", ".join(faltantes[:-1]) + " y " + faltantes[-1]
+        cierre = "Complétalos"
+    return [
+        Aviso(
+            TipoAviso.DATOS_INCOMPLETOS,
+            f"No se pudo leer {lista}. {cierre} antes de confirmar la entrada.",
+        )
+    ]
+
+
+def _avisos_de_duplicado(bd: Session, entrada: Entrada, factura: Factura | None) -> list[Aviso]:
+    avisos: list[Aviso] = []
+    numero = factura.numero_normalizado if factura else None
+    if numero:
+        if factura is not None and factura.proveedor_id is not None:
+            registrada = repositorio.factura_registrada(
+                bd, factura.proveedor_id, numero, excepto_entrada_id=entrada.id
+            )
+            if registrada is not None:
+                avisos.append(
+                    Aviso(
+                        TipoAviso.DUPLICADO_REGISTRADO,
+                        f"La factura {registrada.numero_original} de este proveedor ya está "
+                        "registrada. No se puede confirmar dos veces.",
+                        entrada_id=registrada.entrada_id,
+                        factura_id=registrada.id,
+                    )
+                )
+        for borrador in repositorio.borradores_con_el_mismo_numero(
+            bd, numero, excepto_entrada_id=entrada.id
+        ):
+            avisos.append(
+                Aviso(
+                    TipoAviso.DUPLICADO_BORRADOR,
+                    f"Otro borrador tiene el mismo número ({borrador.numero_original}). "
+                    "Revisa cuál corresponde antes de continuar.",
+                    entrada_id=borrador.entrada_id,
+                    factura_id=borrador.id,
+                )
+            )
+    return avisos
+
+
+def _avisos_de_archivo(bd: Session, entrada: Entrada, archivo: ArchivoFactura | None) -> list[Aviso]:
+    if archivo is None:
+        return []
+    repetidas = repositorio.entradas_con_el_mismo_archivo(
+        bd, archivo.hash_sha256, excepto_entrada_id=entrada.id
+    )
+    return [
+        Aviso(
+            TipoAviso.ARCHIVO_REPETIDO,
+            f"Este mismo archivo ya se cargó en la entrada n.º {otra.id}.",
+            entrada_id=otra.id,
+        )
+        for otra in repetidas
+    ]
+
+
+def _avisos_de_conciliacion(factura: Factura | None, suma: Decimal | None) -> list[Aviso]:
+    if factura is None or factura.subtotal is None or suma is None:
+        return []
+    diferencia = suma - factura.subtotal
+    if abs(diferencia) <= TOLERANCIA_CONCILIACION:
+        return []
+    return [
+        Aviso(
+            TipoAviso.TOTALES_NO_CUADRAN,
+            f"La suma de las líneas ({suma}) no coincide con el subtotal leído "
+            f"({factura.subtotal}). Revisa las cantidades y los importes.",
+        )
+    ]
+
+
+def _avisos_de_lectura(entrada: Entrada, factura: Factura | None) -> list[Aviso]:
+    avisos = [
+        Aviso(TipoAviso.LECTURA, texto)
+        for texto in (entrada.extraccion or {}).get("advertencias", [])
+        if isinstance(texto, str)
+    ]
+    if factura is not None and factura.moneda and factura.moneda not in MONEDAS_OPERATIVAS:
+        avisos.append(
+            Aviso(
+                TipoAviso.MONEDA,
+                f"La factura está en {factura.moneda}. SIRA trabaja en USD/PAB y no "
+                "convierte importes: revisa los costos antes de confirmar.",
+            )
+        )
+    return avisos
+
+
+def revisar(bd: Session, entrada: Entrada) -> Revision:
+    """Construye la vista de revisión: coincidencias de catálogo, avisos y conciliación.
+
+    Se recalcula en cada consulta, contra el catálogo del momento. No escribe nada."""
+    factura = entrada.factura
+    archivo = repositorio.archivo_de_entrada(bd, entrada.id)
+    extraida = ExtraccionFactura.model_validate((entrada.extraccion or {}).get("datos") or {})
+    proveedor = coincidencias.identificar_proveedor(bd, extraida)
+    leido = extraida.proveedor
+    # El proveedor confirmado manda sobre el sugerido al buscar los códigos de producto.
+    proveedor_id = (
+        factura.proveedor_id
+        if factura is not None and factura.proveedor_id is not None
+        else (proveedor.proveedor.id if proveedor.proveedor is not None else None)
+    )
+
+    lineas = [
+        LineaRevisada(
+            detalle=detalle,
+            coincidencia=coincidencias.identificar_producto(
+                bd, _linea_de(detalle), proveedor_id
+            ),
+        )
+        for detalle in entrada.detalles
+    ]
+    suma = _suma_de_lineas(entrada.detalles)
+    avisos = [
+        *_avisos_de_lectura(entrada, factura),
+        *_avisos_de_datos(factura, proveedor),
+        *_avisos_de_duplicado(bd, entrada, factura),
+        *_avisos_de_archivo(bd, entrada, archivo),
+        *_avisos_de_conciliacion(factura, suma),
+    ]
+    return Revision(
+        entrada=entrada,
+        factura=factura,
+        archivo=archivo,
+        proveedor=proveedor,
+        proveedor_leido=leido.nombre if leido is not None else None,
+        ruc_leido=leido.ruc if leido is not None else None,
+        lineas=lineas,
+        avisos=avisos,
+        suma_lineas=suma,
+    )
+
+
+def _linea_de(detalle: EntradaDetalle) -> LineaExtraida:
+    """Línea en el formato que entiende el buscador de coincidencias. Usa los valores
+    vigentes del detalle, que son los leídos hasta que alguien los corrija."""
+    return LineaExtraida(codigo=detalle.codigo, descripcion=detalle.descripcion)
+
+
+# --- Listado -------------------------------------------------------------------------
+
+
+class OrdenEntradas(StrEnum):
+    FECHA = "fecha"
+    FECHA_DESC = "-fecha"
+
+
+def _criterios_de_orden(orden: OrdenEntradas | None) -> list[ColumnElement[Any]]:
+    """Por defecto, la más reciente primero: es la que se está revisando."""
+    if orden is OrdenEntradas.FECHA:
+        return [Entrada.fecha.asc(), Entrada.id.asc()]
+    return [Entrada.fecha.desc(), Entrada.id.desc()]
+
+
+def listar(
+    bd: Session,
+    *,
+    estado: EstadoEntrada | None = None,
+    origen: OrigenEntrada | None = None,
+    proveedor_id: int | None = None,
+    busqueda: str | None = None,
+    orden: OrdenEntradas | None = None,
+    pagina: int,
+    por_pagina: int,
+) -> tuple[list[Entrada], int]:
+    filtros = FiltrosEntrada(
+        estado=estado,
+        origen=origen,
+        proveedor_id=proveedor_id,
+        busqueda=(busqueda or "").strip() or None,
+    )
+    return repositorio.listar(
+        bd, filtros, orden=_criterios_de_orden(orden), pagina=pagina, por_pagina=por_pagina
+    )
+
+
+def contar_por_estado(bd: Session) -> dict[EstadoEntrada, int]:
+    return repositorio.contar_por_estado(bd)
+
+
+def _releer(bd: Session) -> None:
+    """Invalida lo que la sesión tiene en memoria tras escribir.
+
+    La sesión se abre con `expire_on_commit=False` (`db/session.py`), así que un objeto
+    cargado antes del commit conservaría sus relaciones tal como estaban: una entrada
+    recién procesada seguiría pareciendo no tener factura ni líneas. Al expirarlas, la
+    consulta siguiente lee de PostgreSQL."""
+    bd.expire_all()
+
+
+def obtener(bd: Session, entrada_id: int) -> Entrada:
+    entrada = repositorio.por_id(bd, entrada_id)
+    if entrada is None:
+        raise NoEncontrada(entrada_id)
+    return entrada
+
+
+def documento(bd: Session, entrada_id: int, *, directorio: Path) -> tuple[ArchivoFactura, Path]:
+    """Documento original de la entrada y su ruta real, para servirlo con sesión (CP-18)."""
+    obtener(bd, entrada_id)
+    archivo = repositorio.archivo_de_entrada(bd, entrada_id)
+    if archivo is None:
+        raise SinArchivo(entrada_id)
+    ruta = archivos.ruta_absoluta(archivo.ruta_interna, directorio=directorio)
+    if not ruta.is_file():
+        # Metadatos sin contenido: el volumen no está montado o se perdió (RNF-11).
+        logger.error("Falta en disco el documento de la entrada %s", entrada_id)
+        raise SinArchivo(entrada_id)
+    return archivo, ruta
+
+
+# --- Carga del documento (RF-19) -----------------------------------------------------
+
+
+def _registrar_archivo(bd: Session, entrada: Entrada, guardado: ArchivoGuardado) -> ArchivoFactura:
+    archivo = ArchivoFactura(
+        entrada_id=entrada.id,
+        nombre_original=guardado.nombre_original,
+        ruta_interna=guardado.ruta_interna,
+        tipo_mime=guardado.tipo_mime,
+        tamano_bytes=guardado.tamano_bytes,
+        hash_sha256=guardado.hash_sha256,
+    )
+    bd.add(archivo)
+    bd.flush()
+    return archivo
+
+
+def crear_con_documento(
+    bd: Session,
+    actor_id: int,
+    *,
+    flujo: BinaryIO,
+    nombre: str | None,
+    tipo_declarado: str | None,
+    directorio: Path,
+    maximo_bytes: int,
+) -> Entrada:
+    """Crea el borrador con su documento en una sola operación (RF-19).
+
+    El archivo se valida y se guarda **antes** de crear la entrada: si el documento no
+    sirve, no queda ningún borrador vacío ni ningún archivo huérfano (RNF-11)."""
+    guardado = archivos.guardar(
+        flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
+    )
+    try:
+        entrada = Entrada(origen=OrigenEntrada.IA, estado=EstadoEntrada.BORRADOR)
+        bd.add(entrada)
+        bd.flush()
+        archivo = _registrar_archivo(bd, entrada, guardado)
+        auditoria.registrar(
+            bd,
+            actor_id=actor_id,
+            accion=auditoria.ENTRADA_CREADA,
+            entidad=auditoria.ENTIDAD_ENTRADA,
+            entidad_id=entrada.id,
+            posteriores={
+                "origen": entrada.origen,
+                "estado": entrada.estado,
+                "archivo_id": archivo.id,
+                "nombre_original": archivo.nombre_original,
+                "tipo_mime": archivo.tipo_mime,
+                "tamano_bytes": archivo.tamano_bytes,
+                "hash_sha256": archivo.hash_sha256,
+            },
+        )
+        bd.commit()
+        _releer(bd)
+    except BaseException:
+        bd.rollback()
+        archivos.eliminar(guardado.ruta_interna, directorio=directorio)
+        raise
+    return obtener(bd, entrada.id)
+
+
+def reemplazar_documento(
+    bd: Session,
+    entrada_id: int,
+    actor_id: int,
+    *,
+    flujo: BinaryIO,
+    nombre: str | None,
+    tipo_declarado: str | None,
+    directorio: Path,
+    maximo_bytes: int,
+) -> Entrada:
+    """Sustituye el documento de un borrador (por ejemplo, tras cargar el archivo
+    equivocado). El anterior se borra del volumen una vez guardado el nuevo."""
+    entrada = obtener(bd, entrada_id)
+    if entrada.estado not in EDITABLES:
+        raise EstadoNoPermitido(MENSAJE_NO_EDITABLE)
+
+    anterior = repositorio.archivo_de_entrada(bd, entrada_id)
+    guardado = archivos.guardar(
+        flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
+    )
+    try:
+        if anterior is not None:
+            bd.delete(anterior)
+            bd.flush()
+        archivo = _registrar_archivo(bd, entrada, guardado)
+        auditoria.registrar(
+            bd,
+            actor_id=actor_id,
+            accion=auditoria.ARCHIVO_SUSTITUIDO,
+            entidad=auditoria.ENTIDAD_ENTRADA,
+            entidad_id=entrada.id,
+            anteriores=(
+                {"archivo_id": anterior.id, "nombre_original": anterior.nombre_original}
+                if anterior is not None
+                else None
+            ),
+            posteriores={
+                "archivo_id": archivo.id,
+                "nombre_original": archivo.nombre_original,
+                "tipo_mime": archivo.tipo_mime,
+                "tamano_bytes": archivo.tamano_bytes,
+                "hash_sha256": archivo.hash_sha256,
+            },
+        )
+        bd.commit()
+        _releer(bd)
+    except BaseException:
+        bd.rollback()
+        archivos.eliminar(guardado.ruta_interna, directorio=directorio)
+        raise
+    if anterior is not None:
+        archivos.eliminar(anterior.ruta_interna, directorio=directorio)
+    return obtener(bd, entrada_id)
+
+
+# --- Procesamiento con IA (RF-20 a RF-26) --------------------------------------------
+
+
+def _marcar_procesando(bd: Session, entrada_id: int, *, forzar: bool) -> ArchivoFactura:
+    """Primera transacción: comprueba el estado y reserva la entrada.
+
+    El bloqueo de fila hace que dos peticiones simultáneas no produzcan dos llamadas al
+    servicio de IA: la segunda encuentra PROCESANDO y se rechaza (RN-07, RNF-13)."""
+    entrada = repositorio.bloquear(bd, entrada_id)
+    if entrada is None:
+        raise NoEncontrada(entrada_id)
+    if entrada.estado is EstadoEntrada.PROCESANDO:
+        raise EstadoNoPermitido(MENSAJE_YA_PROCESANDO)
+    if entrada.estado not in EDITABLES:
+        raise EstadoNoPermitido(MENSAJE_NO_EDITABLE)
+    # Una factura ya leída no se vuelve a enviar salvo petición expresa (RNF-13).
+    if entrada.estado is EstadoEntrada.PENDIENTE_REVISION and not forzar:
+        raise EstadoNoPermitido(MENSAJE_YA_PROCESADA)
+
+    archivo = repositorio.archivo_de_entrada(bd, entrada_id)
+    if archivo is None:
+        raise SinArchivo(entrada_id)
+
+    entrada.estado = EstadoEntrada.PROCESANDO
+    entrada.extraccion_intentos += 1
+    entrada.extraccion_error = None
+    bd.commit()
+    return archivo
+
+
+def _anotar_fallo(bd: Session, entrada_id: int, actor_id: int, mensaje: str) -> None:
+    """Segunda transacción cuando la lectura falla: el borrador vuelve a su estado
+    anterior con el motivo, sin perder el documento ni lo que ya se hubiera leído."""
+    entrada = repositorio.bloquear(bd, entrada_id)
+    if entrada is None:
+        return
+    entrada.estado = (
+        EstadoEntrada.PENDIENTE_REVISION if entrada.extraccion else EstadoEntrada.BORRADOR
+    )
+    entrada.extraccion_error = mensaje[:500]
+    auditoria.registrar(
+        bd,
+        actor_id=actor_id,
+        accion=auditoria.LECTURA_FALLIDA,
+        entidad=auditoria.ENTIDAD_ENTRADA,
+        entidad_id=entrada.id,
+        posteriores={"estado": entrada.estado, "motivo": entrada.extraccion_error},
+    )
+    bd.commit()
+
+
+def _escribir_factura(bd: Session, entrada: Entrada, extraida: ExtraccionFactura) -> Factura:
+    """Datos generales leídos, en la factura en BORRADOR de la entrada (RF-21).
+
+    El proveedor **no** se asigna aquí aunque la coincidencia sea exacta: asociarlo es
+    una decisión de la persona en la revisión (RN-01, issue 06)."""
+    factura = entrada.factura
+    if factura is None:
+        factura = Factura(entrada_id=entrada.id, estado=EstadoFactura.BORRADOR)
+        bd.add(factura)
+    datos = extraida.factura
+    factura.numero_original = datos.numero
+    factura.numero_normalizado = normalizar_numero(datos.numero)
+    factura.fecha = datos.fecha
+    factura.moneda = datos.moneda
+    factura.subtotal = datos.subtotal
+    factura.descuento = datos.descuento
+    factura.impuesto = datos.impuesto
+    factura.total = datos.total
+    bd.flush()
+    return factura
+
+
+def _escribir_lineas(bd: Session, entrada: Entrada, extraida: ExtraccionFactura) -> int:
+    """Líneas leídas (RF-22). `datos_originales` conserva la lectura tal cual, para que
+    la pantalla de revisión pueda mostrar siempre de dónde viene cada valor."""
+    repositorio.borrar_detalles(bd, entrada.id)
+    for orden, linea in enumerate(extraida.lineas, start=1):
+        bd.add(
+            EntradaDetalle(
+                entrada_id=entrada.id,
+                orden=orden,
+                producto_id=None,
+                datos_originales=auditoria.valor_auditable(linea.model_dump()),
+                codigo=linea.codigo,
+                descripcion=linea.descripcion,
+                cantidad=linea.cantidad,
+                unidad=linea.unidad,
+                factor_conversion=None,
+                costo_unitario=linea.costo_unitario,
+                descuento=linea.descuento,
+                importe=linea.importe,
+                # La clasificación normal/promocional la confirma la persona (RN-16).
+                tipo_costo=None,
+                incluido=True,
+            )
+        )
+    bd.flush()
+    return len(extraida.lineas)
+
+
+def procesar(
+    bd: Session,
+    entrada_id: int,
+    actor_id: int,
+    extractor: ExtractorFacturas,
+    *,
+    directorio: Path,
+    forzar: bool = False,
+) -> Entrada:
+    """Lee la factura con IA y deja el resultado pendiente de revisión.
+
+    La llamada al servicio externo ocurre **fuera** de cualquier transacción abierta:
+    una lectura lenta no mantiene bloqueada la base de datos."""
+    archivo = _marcar_procesando(bd, entrada_id, forzar=forzar)
+    ruta = archivos.ruta_absoluta(archivo.ruta_interna, directorio=directorio)
+    try:
+        contenido = ruta.read_bytes()
+    except OSError:
+        logger.exception("No se pudo leer del volumen el documento de la entrada %s", entrada_id)
+        _anotar_fallo(bd, entrada_id, actor_id, MENSAJE_SIN_ARCHIVO)
+        raise SinArchivo(entrada_id) from None
+
+    resultado = extractor.extraer(
+        Documento(nombre=archivo.nombre_original, tipo_mime=archivo.tipo_mime, contenido=contenido)
+    )
+    if not resultado.correcto:
+        mensaje = resultado.mensaje or "No se pudo leer la factura."
+        _anotar_fallo(bd, entrada_id, actor_id, mensaje)
+        raise LecturaFallida(resultado.fallo or FalloExtraccion.NO_DISPONIBLE, mensaje)
+
+    extraida = resultado.extraccion
+    assert extraida is not None
+    entrada = repositorio.bloquear(bd, entrada_id)
+    if entrada is None:
+        raise NoEncontrada(entrada_id)
+    entrada.extraccion = {
+        "datos": auditoria.valor_auditable(extraida.model_dump()),
+        "advertencias": extraida.advertencias,
+    }
+    entrada.extraccion_modelo = resultado.modelo
+    entrada.extraccion_fecha = datetime.now(UTC)
+    entrada.extraccion_error = None
+    _escribir_factura(bd, entrada, extraida)
+    total_lineas = _escribir_lineas(bd, entrada, extraida)
+    entrada.estado = EstadoEntrada.PENDIENTE_REVISION
+    auditoria.registrar(
+        bd,
+        actor_id=actor_id,
+        accion=auditoria.FACTURA_PROCESADA,
+        entidad=auditoria.ENTIDAD_ENTRADA,
+        entidad_id=entrada.id,
+        posteriores={
+            "estado": entrada.estado,
+            "modelo": resultado.modelo,
+            "lineas": total_lineas,
+            "advertencias": len(extraida.advertencias),
+            "intento": entrada.extraccion_intentos,
+        },
+    )
+    bd.commit()
+    _releer(bd)
+    logger.info(
+        "Entrada %s procesada: lineas=%s advertencias=%s",
+        entrada_id,
+        total_lineas,
+        len(extraida.advertencias),
+    )
+    return obtener(bd, entrada_id)

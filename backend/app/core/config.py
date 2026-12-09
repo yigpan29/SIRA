@@ -35,10 +35,22 @@ class Configuracion(BaseSettings):
     intentos_maximos: int = Field(default=5, ge=1, alias="INTENTOS_MAXIMOS")
     intentos_ventana_minutos: int = Field(default=15, ge=1, alias="INTENTOS_VENTANA_MINUTOS")
 
+    # Archivos de factura (RF-19, RNF-04). Límite inicial de 20 MB, configurable.
+    archivo_maximo_mb: int = Field(default=20, ge=1, le=100, alias="ARCHIVO_MAXIMO_MB")
+
+    # Servidor MCP (RF-20). El backend es su único cliente; el frontend nunca lo alcanza.
+    mcp_url: str = Field(default="http://mcp:8001/mcp", alias="MCP_URL")
+    # La lectura de una factura con IA no tiene tiempo garantizado (RNF-08).
+    mcp_timeout_segundos: int = Field(default=180, ge=5, le=600, alias="MCP_TIMEOUT_SEGUNDOS")
+
     # Cuenta administrativa preconfigurada (PRD §3). Solo la usa el sembrado al arrancar
     # (`python -m app.sembrar_cuenta`); la API nunca la lee ni la devuelve.
     admin_identificador: str | None = Field(default=None, alias="SIRA_ADMIN_IDENTIFICADOR")
     admin_contrasena: SecretStr | None = Field(default=None, alias="SIRA_ADMIN_CONTRASENA")
+
+    @property
+    def archivo_maximo_bytes(self) -> int:
+        return self.archivo_maximo_mb * 1024 * 1024
 
     @property
     def url_base_datos(self) -> URL:

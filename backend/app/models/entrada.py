@@ -1,7 +1,8 @@
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, IdPk, MarcasTiempo, columna_enum
@@ -38,6 +39,22 @@ class Entrada(MarcasTiempo, Base):
     # Motivo u origen de una entrada manual sin factura (RF-31, RN-10).
     motivo: Mapped[str | None] = mapped_column(Text)
     fecha_confirmacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # --- Lectura asistida de la factura (issue 05, RF-20 a RF-26) --------------------
+    # Rastro de la extracción: las advertencias sobre el documento completo y los datos
+    # generales tal como se leyeron, antes de cualquier corrección. Las líneas viven en
+    # `entrada_detalle` y aquí no se duplican. Es una sugerencia: no toca inventario ni
+    # costos (RN-01).
+    extraccion: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    extraccion_modelo: Mapped[str | None] = mapped_column(String(100))
+    extraccion_fecha: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Último fallo de la lectura, ya en español (RF-26). Se limpia al leer con éxito.
+    extraccion_error: Mapped[str | None] = mapped_column(String(500))
+    # Llamadas al servicio de IA para esta entrada: permite no repetir la lectura de un
+    # documento ya procesado salvo petición expresa (RNF-13).
+    extraccion_intentos: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
 
     proveedor: Mapped["Proveedor | None"] = relationship()
     factura: Mapped["Factura | None"] = relationship(back_populates="entrada", uselist=False)

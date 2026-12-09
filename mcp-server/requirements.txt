@@ -1,3 +1,5 @@
 # Dependencias de ejecución del servidor MCP (RF-20)
 mcp==2.3.0
 uvicorn==0.56.0
+# Cliente HTTP de la única salida a internet: la API de OpenAI (app/lector_openai.py).
+httpx==0.29.0

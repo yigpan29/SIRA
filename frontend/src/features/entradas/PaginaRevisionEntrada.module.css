@@ -1,0 +1,115 @@
+/* Revisión de una factura: el documento a la izquierda, lo que se leyó de él a la derecha.
+   Las dos columnas se desplazan juntas; en pantallas estrechas el documento va primero,
+   porque sin verlo no se puede revisar nada. */
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin-bottom: var(--e-3);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+  text-decoration: none;
+}
+
+.volver:hover {
+  text-decoration: underline;
+}
+
+.accionesEncabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.aviso {
+  margin-bottom: var(--e-4);
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--e-5);
+  align-items: start;
+}
+
+.documento,
+.datos {
+  display: grid;
+  gap: var(--e-3);
+  min-width: 0;
+}
+
+/* Retícula de la cabecera de la factura: dos columnas de rótulos, como el talonario. */
+.reticula,
+.totales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--e-4);
+  margin: 0;
+}
+
+/* Los totales se separan con una línea: es el bloque de cifras del pie de la factura. */
+.totales {
+  margin-top: var(--e-4);
+  padding-top: var(--e-4);
+  border-top: 1px solid var(--linea-suave);
+}
+
+.notaProveedor {
+  grid-column: 1 / -1;
+  margin: calc(var(--e-2) * -1) 0 0;
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+/* Diferencia entre el total impreso y la suma de las líneas (RN-22, se revisa a mano). */
+.cuadra {
+  color: var(--verde-conforme);
+}
+
+.descuadra {
+  color: var(--rojo-sello);
+  font-weight: 600;
+}
+
+.procedencia {
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.sinLeer,
+.sinDocumento,
+.explicacion {
+  max-width: 60ch;
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.sinDocumento {
+  margin-bottom: var(--e-4);
+}
+
+.explicacion {
+  margin-bottom: var(--e-4);
+}
+
+.lineas {
+  margin-top: var(--e-5);
+}
+
+@media (max-width: 68rem) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* RUC leído de la factura, junto al nombre del proveedor. */
+.ruc {
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+}

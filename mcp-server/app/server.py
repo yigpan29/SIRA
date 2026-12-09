@@ -1,19 +1,53 @@
 """Servidor MCP de SIRA (transporte HTTP streamable, servicio `mcp` de Docker Compose).
 
-Estructura preparada en la issue 01. La herramienta `procesar_factura`
-(contrato PRD §8.1) se registra en la issue 05. Este servidor no tiene acceso a
-la base de datos ni ejecuta operaciones de inventario (PRD §8)."""
+Expone la herramienta `procesar_factura` (contrato PRD §8.1), que lee una factura con
+OpenAI y devuelve los datos extraídos. Este servidor **no tiene acceso a la base de
+datos** ni ejecuta operaciones de inventario (PRD §8): solo transforma un archivo en una
+sugerencia estructurada que el backend valida y una persona confirma (RN-01)."""
 
+import anyio
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
+
+from app.contrato import ResultadoProcesamiento
+from app.lector_openai import leer_factura
 
 servidor = MCPServer(
     name="sira-mcp",
     instructions="Extracción estructurada de facturas para SIRA. Solo sugiere datos; no registra nada.",
 )
+
+
+@servidor.tool(
+    name="procesar_factura",
+    title="Procesar factura",
+    description=(
+        "Lee una factura de proveedor (PDF, JPEG o PNG) y devuelve sus datos generales y "
+        "sus líneas de producto. Los datos que no se leen con claridad viajan como null, "
+        "nunca como cero, y los problemas se informan en «advertencias» y «observaciones». "
+        "No registra nada: la herramienta solo sugiere."
+    ),
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True),
+)
+async def procesar_factura(
+    nombre_archivo: str, tipo_mime: str, contenido_base64: str
+) -> ResultadoProcesamiento:
+    """Extrae los datos de una factura.
+
+    Args:
+        nombre_archivo: nombre original del documento; solo acompaña al archivo.
+        tipo_mime: `application/pdf`, `image/jpeg` o `image/png`.
+        contenido_base64: contenido del documento en base64, sin prefijo `data:`.
+    """
+    # La llamada HTTP a OpenAI es síncrona y puede tardar minutos: va a un hilo aparte
+    # para no bloquear el bucle de eventos del servidor.
+    return await anyio.to_thread.run_sync(
+        leer_factura, nombre_archivo, tipo_mime, contenido_base64
+    )
 
 
 @servidor.custom_route("/salud", methods=["GET"], include_in_schema=False)

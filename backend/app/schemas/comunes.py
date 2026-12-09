@@ -36,6 +36,8 @@ def _decimal_fijo(decimales: int) -> PlainSerializer:
 # el cliente leería como coma flotante (RN-18).
 CantidadSalida = Annotated[Decimal, _decimal_fijo(4)]
 CostoSalida = Annotated[Decimal, _decimal_fijo(4)]
+# Importes de una factura: NUMERIC(14,2) (`Importe`).
+ImporteSalida = Annotated[Decimal, _decimal_fijo(2)]
 FactorSalida = Annotated[Decimal, _decimal_fijo(6)]
 
 

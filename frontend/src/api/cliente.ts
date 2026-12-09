@@ -117,11 +117,14 @@ interface OpcionesSolicitud {
   cuerpo?: unknown
   senal?: AbortSignal
   aceptarEstados?: number[]
+  /** Cuerpo multiparte (carga de archivos). El navegador pone su propio Content-Type. */
+  formulario?: FormData
 }
 
 /** Hace la petición y devuelve la respuesta si es correcta (o aceptada); si no, lanza ErrorApi. */
 async function solicitar(metodo: MetodoHttp, ruta: string, opciones: OpcionesSolicitud): Promise<Response> {
   const cabeceras: Record<string, string> = { Accept: 'application/json' }
+  // Con FormData no se fija Content-Type: el navegador añade el `boundary` del multiparte.
   if (opciones.cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json'
   // Token de la sesión con la que sale la petición: si cambia antes de la respuesta (se
   // inició o cerró sesión), un 401 de esta petición ya no habla de la sesión actual.
@@ -134,7 +137,7 @@ async function solicitar(metodo: MetodoHttp, ruta: string, opciones: OpcionesSol
     respuesta = await fetch(`${PREFIJO_API}${ruta}`, {
       method: metodo,
       headers: cabeceras,
-      body: opciones.cuerpo === undefined ? undefined : JSON.stringify(opciones.cuerpo),
+      body: opciones.formulario ?? (opciones.cuerpo === undefined ? undefined : JSON.stringify(opciones.cuerpo)),
       credentials: 'same-origin',
       signal: opciones.senal,
     })
@@ -186,5 +189,21 @@ export async function enviar<T = void>(
   const respuesta = await solicitar(metodo, ruta, opciones)
   // Sin contenido: el llamador declara T = void (o lo ignora).
   if (respuesta.status === 204) return undefined as T
+  return leerJson<T>(respuesta)
+}
+
+/**
+ * Envía un archivo como `multipart/form-data` (la carga de una factura, RF-19). Lleva el
+ * token CSRF igual que cualquier otra petición que modifica datos.
+ */
+export async function enviarArchivo<T>(
+  ruta: string,
+  campo: string,
+  archivo: File,
+  opciones: { senal?: AbortSignal } = {},
+): Promise<T> {
+  const formulario = new FormData()
+  formulario.append(campo, archivo, archivo.name)
+  const respuesta = await solicitar('POST', ruta, { formulario, senal: opciones.senal })
   return leerJson<T>(respuesta)
 }

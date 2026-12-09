@@ -19,3 +19,17 @@ export function formatearFechaHora(iso: string): string {
 export function formatearFecha(iso: string): string {
   return FECHA.format(new Date(iso))
 }
+
+/**
+ * "5 de diciembre de 2026" para una fecha **sin hora** (`2026-12-05`), como la fecha
+ * impresa en una factura.
+ *
+ * No se usa `new Date('2026-12-05')`: eso se interpreta como medianoche UTC y, al
+ * presentarlo en una zona al oeste de Greenwich, la factura del 5 aparecería como del 4.
+ * Una fecha sin hora no tiene zona: se construye en la zona local.
+ */
+export function formatearFechaSola(fecha: string): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+  if (!anio || !mes || !dia) return fecha
+  return FECHA.format(new Date(anio, mes - 1, dia))
+}

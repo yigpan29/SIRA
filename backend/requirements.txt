@@ -6,5 +6,9 @@ pydantic-settings==2.16.4
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.9
 alembic==1.20.1
+# Lectura de formularios multiparte: la carga de la factura (RF-19).
+python-multipart==0.0.34
+# Cliente del servidor MCP; el backend es su único consumidor (RF-20).
+mcp==2.3.0
 # Hash Argon2id de contraseñas (RNF-02; aprobada por la dirección, issue 03)
 argon2-cffi==25.1.0

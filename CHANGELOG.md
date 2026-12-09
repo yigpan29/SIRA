@@ -4,6 +4,37 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Issue 05: Procesamiento inteligente de facturas
+
+- **Carga de facturas (RF-19):**
+  - `POST /api/v1/entradas` (multiparte) guarda el documento y abre el borrador, sin llamar a la IA;
+  - `POST /api/v1/entradas/{id}/archivo` lo sustituye; `GET /api/v1/entradas/{id}/archivo` lo sirve solo con sesión;
+  - validación de tipo declarado, extensión, tamaño (`ARCHIVO_MAXIMO_MB`) y **contenido real** del archivo;
+  - se guarda fuera de rutas públicas, con su SHA-256 para advertir cargas repetidas.
+- **Lectura con IA (RF-19 a RF-26):**
+  - herramienta MCP `procesar_factura`, que llama a OpenAI con un esquema JSON estricto;
+  - el modelo lee PDF e imágenes directamente, sin convertir;
+  - `POST /api/v1/entradas/{id}/procesar` es la única acción que llama a la IA, y solo a petición de la persona (RNF-13);
+  - errores tipificados con su código HTTP (`502`, `503`, `504`, `422`), tiempos de espera y reintentos acotados;
+  - el contenido del documento se trata como dato no confiable: nunca como instrucciones.
+- **Revisión (RF-20 a RF-25, RF-27):**
+  - `GET /api/v1/entradas` y `GET /api/v1/entradas/{id}` con la vista de revisión calculada;
+  - identificación de proveedor y productos contra el catálogo (`EXACTA`, `AMBIGUA`, `NUEVO`), recalculada en cada consulta;
+  - avisos de duplicado (factura registrada, otro borrador, archivo repetido), datos incompletos, descuadre de totales, moneda y anotaciones de la lectura;
+  - `GET /api/v1/entradas/conteos` para el dashboard (issue 08).
+- **Interfaz:** pantalla de entradas con bandeja de carga (arrastrar y soltar o elegir archivo) y pantalla de revisión con el documento original junto a los datos leídos, las líneas y lo que el catálogo ya tiene registrado.
+- **Base de datos:** migración `719b4362ae1e` con el rastro de la lectura en `entrada` (`extraccion`, `extraccion_modelo`, `extraccion_fecha`, `extraccion_error`, `extraccion_intentos`).
+- **Configuración:** `ARCHIVO_MAXIMO_MB`, `MCP_URL`, `MCP_TIMEOUT_SEGUNDOS`, `OPENAI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_SEGUNDOS`, `OPENAI_MAXIMO_TOKENS_SALIDA` y `OPENAI_REINTENTOS`.
+- **Facturas de prueba** ficticias (PDF, PNG, JPG y un PDF ilegible) en `tests/facturas/`, con el script que las genera.
+
+Nada de esta issue modifica existencias ni costos: la IA solo sugiere (RN-01) y la confirmación de entradas es la issue 06.
+
+### Corregido
+
+- `test_iniciar_sesion_de_nuevo_revoca_la_sesion_anterior` (issue 03) fallaba por cómo reponía la cookie revocada: dejaba dos cookies en el tarro y el servidor atendía la válida. La aplicación era correcta; se corrigió la prueba.
+- `formatearTamano` usaba coma decimal; ahora usa el punto decimal de es-PA, como el resto de las cifras.
+- Nueva `formatearFechaSola` para las fechas sin hora (la fecha impresa en una factura), que antes podían mostrarse un día antes según la zona horaria.
+
 ### Añadido — Issue 04: Gestión de productos y proveedores
 
 - **Productos (RF-09 a RF-16):**
