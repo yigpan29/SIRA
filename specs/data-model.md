@@ -201,3 +201,31 @@ Migración `20261208_719b4362ae1e`. Cinco columnas nuevas en `entrada`; **ningun
 `factura.proveedor_id` y `entrada_detalle.producto_id` **siguen nulos** después de procesar, incluso cuando la coincidencia es exacta: la IA sugiere, la persona decide (RN-01). Lo mismo con `entrada_detalle.tipo_costo`, que queda nulo hasta que alguien confirme si la línea es normal o promocional (RN-16).
 
 Las coincidencias con el catálogo **no se almacenan**: se recalculan en cada consulta contra el catálogo del momento.
+
+---
+
+## Productos y proveedores propuestos — issue 06
+
+Migración `20261209_5771027b1f60`. Dos columnas JSONB para que una entrada pueda **proponer** altas que todavía no existen (RF-29):
+
+| Campo | Notas |
+|---|---|
+| `entrada.proveedor_nuevo` | Datos del proveedor por registrar. `NULL` si se eligió uno del catálogo |
+| `entrada_detalle.producto_nuevo` | Datos del producto por registrar para esa línea |
+
+Reglas en el motor, no solo en el código:
+
+- `ck_entrada_proveedor_o_propuesta` y `ck_entrada_detalle_producto_o_propuesta`: una entrada (o una línea) **no apunta a uno existente y propone otro a la vez**.
+- Ambas columnas se mapean con `JSONB(none_as_null=True)`. Sin eso SQLAlchemy guardaría `None` como el valor JSON `null` en lugar de `NULL`, y la propuesta «existiría» estando vacía: el `CHECK` lo detectó en las pruebas.
+
+El alta real ocurre **dentro de la transacción de confirmación**: hasta entonces no hay ni producto ni proveedor. Al confirmar, la propuesta se vacía y queda la referencia real.
+
+### Unicidad de la factura registrada (RN-06)
+
+`uq_factura_proveedor_numero_registrada` es un índice **parcial** sobre (`proveedor_id`, `numero_normalizado`) limitado a los estados `CONFIRMADA` y `REVERTIDA`. Así:
+
+- dos borradores pueden tener el mismo número mientras se revisan (y la pantalla avisa del duplicado);
+- cancelar una entrada libera el número para registrarlo de verdad más tarde;
+- lo que no se puede es registrar dos veces la misma factura del mismo proveedor.
+
+El número se compara **normalizado** (`numero_normalizado`): «A-00123», «a 00123» y «A00123» son el mismo documento.

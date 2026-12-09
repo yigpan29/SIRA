@@ -7,8 +7,11 @@ import type {
   EntradaDetalle,
   EntradaResumen,
   FacturaExtraida,
+  LineaAplicada,
   LineaEntrada,
   ProductoCandidato,
+  ResultadoConfirmacion,
+  VariacionCosto,
 } from '../types/entradas'
 import { proveedor } from './datosInventario'
 
@@ -73,8 +76,49 @@ export function lineaEntrada(cambios: Partial<LineaEntrada> = {}): LineaEntrada 
     promocion_sugerida: false,
     observaciones: [],
     incluido: true,
+    leida: true,
     producto_id: null,
+    producto: null,
+    producto_nuevo: null,
     coincidencia: coincidenciaProducto(),
+    factor_conversion: null,
+    tipo_costo: null,
+    cantidad_base: null,
+    costo_neto: null,
+    variacion: null,
+    existencias_anterior: null,
+    existencias_resultantes: null,
+    ...cambios,
+  }
+}
+
+/**
+ * Línea ya revisada: producto asociado, factor confirmado y clasificación elegida, con
+ * la previsualización que devuelve el backend (RF-32).
+ */
+export function lineaLista(cambios: Partial<LineaEntrada> = {}): LineaEntrada {
+  const producto = productoCandidato()
+  return lineaEntrada({
+    producto_id: producto.id,
+    producto,
+    factor_conversion: '1.000000',
+    tipo_costo: 'NORMAL',
+    cantidad_base: '20.0000',
+    costo_neto: '8.5000',
+    variacion: variacionCosto(),
+    existencias_anterior: '40.0000',
+    existencias_resultantes: '60.0000',
+    ...cambios,
+  })
+}
+
+export function variacionCosto(cambios: Partial<VariacionCosto> = {}): VariacionCosto {
+  return {
+    costo_anterior: '8.0000',
+    costo_nuevo: '8.5000',
+    diferencia: '0.5000',
+    porcentaje: '6.25',
+    sentido: 'AUMENTO',
     ...cambios,
   }
 }
@@ -120,7 +164,10 @@ export function entradaDetalle(cambios: Partial<EntradaDetalle> = {}): EntradaDe
     origen: 'IA',
     estado: 'PENDIENTE_REVISION',
     fecha: '2026-12-08T15:40:00Z',
+    fecha_confirmacion: null,
     motivo: null,
+    proveedor: null,
+    proveedor_nuevo: null,
     factura: facturaExtraida(),
     archivo: archivoFactura(),
     proveedor_sugerido: coincidenciaProveedor(),
@@ -131,6 +178,8 @@ export function entradaDetalle(cambios: Partial<EntradaDetalle> = {}): EntradaDe
     extraccion_fecha: '2026-12-08T15:41:00Z',
     extraccion_error: null,
     extraccion_intentos: 1,
+    requisitos: [],
+    puede_confirmarse: false,
     ...cambios,
   }
 }
@@ -147,4 +196,43 @@ export function entradaBorrador(cambios: Partial<EntradaDetalle> = {}): EntradaD
     extraccion_intentos: 0,
     ...cambios,
   })
+}
+
+/** Entrada lista para confirmar: proveedor elegido y una línea completa. */
+export function entradaLista(cambios: Partial<EntradaDetalle> = {}): EntradaDetalle {
+  return entradaDetalle({
+    proveedor: proveedor(),
+    lineas: [lineaLista()],
+    requisitos: [],
+    puede_confirmarse: true,
+    ...cambios,
+  })
+}
+
+export function lineaAplicada(cambios: Partial<LineaAplicada> = {}): LineaAplicada {
+  return {
+    linea_id: 1,
+    producto_id: 3,
+    producto_creado: false,
+    cantidad_base: '20.0000',
+    existencias_anterior: '40.0000',
+    existencias_posterior: '60.0000',
+    costo_neto: '8.5000',
+    tipo_costo: 'NORMAL',
+    variacion: variacionCosto(),
+    ...cambios,
+  }
+}
+
+export function resultadoConfirmacion(
+  cambios: Partial<ResultadoConfirmacion> = {},
+): ResultadoConfirmacion {
+  return {
+    entrada: entradaLista({ estado: 'CONFIRMADA', fecha_confirmacion: '2026-12-09T16:00:00Z' }),
+    lineas: [lineaAplicada()],
+    proveedor_creado_id: null,
+    productos_creados: 0,
+    ya_estaba_confirmada: false,
+    ...cambios,
+  }
 }

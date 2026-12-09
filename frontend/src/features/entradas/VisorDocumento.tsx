@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Download, ExternalLink, FileText } from 'lucide-react'
-import { urlDocumento } from '../../api/entradas'
 import type { ArchivoFactura } from '../../types/entradas'
 import { formatearTamano, nombreDeTipo } from './validacionArchivo'
 import estilos from './VisorDocumento.module.css'
@@ -13,11 +12,19 @@ import estilos from './VisorDocumento.module.css'
  * navegador no sabe mostrarlo, queda el enlace para abrirlo en otra pestaña.
  *
  * El archivo se pide al backend con la cookie de sesión: no está en ninguna ruta pública
- * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación.
+ * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación. La URL la da
+ * quien lo usa: la del borrador en revisión o la de la factura ya registrada (RF-38).
  */
-export function VisorDocumento({ entradaId, archivo }: { entradaId: number; archivo: ArchivoFactura }) {
+export function VisorDocumento({
+  archivo,
+  url,
+  urlDescarga,
+}: {
+  archivo: ArchivoFactura
+  url: string
+  urlDescarga: string
+}) {
   const [falloImagen, setFalloImagen] = useState(false)
-  const url = urlDocumento(entradaId)
   const esImagen = archivo.tipo_mime.startsWith('image/')
 
   const respaldo = (texto: string, accion: string) => (
@@ -70,7 +77,7 @@ export function VisorDocumento({ entradaId, archivo }: { entradaId: number; arch
             <ExternalLink aria-hidden="true" size={16} />
             Ampliar
           </a>
-          <a className={estilos.enlace} href={urlDocumento(entradaId, true)}>
+          <a className={estilos.enlace} href={urlDescarga}>
             <Download aria-hidden="true" size={16} />
             Descargar
           </a>

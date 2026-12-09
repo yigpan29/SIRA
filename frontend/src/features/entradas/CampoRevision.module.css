@@ -1,0 +1,93 @@
+/* Campo corregible de la revisión: rótulo en DIN sobre una casilla con línea de base,
+   como las que se rellenan a mano en el albarán. */
+
+.campo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.estrecho {
+  width: 5.5rem;
+}
+
+.normal {
+  width: 8rem;
+}
+
+.ancho {
+  width: 100%;
+}
+
+.rotulo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grafito-suave);
+}
+
+.control {
+  display: flex;
+  align-items: baseline;
+  gap: var(--e-1);
+}
+
+.entrada {
+  width: 100%;
+  min-width: 0;
+  padding: 2px var(--e-1);
+  border: 0;
+  border-bottom: 1px solid var(--linea-fuerte);
+  border-radius: 0;
+  background: transparent;
+  color: var(--grafito);
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.entrada::placeholder {
+  color: var(--grafito-suave);
+  font-style: italic;
+  font-size: var(--texto-s);
+}
+
+.entrada:hover:not(:disabled) {
+  border-bottom-color: var(--azul-calco);
+  background: var(--azul-calco-tenue);
+}
+
+.entrada:focus-visible {
+  outline: none;
+  border-bottom-color: var(--azul-calco);
+  background: var(--papel);
+  box-shadow: var(--foco);
+}
+
+.entrada:disabled {
+  color: var(--grafito-suave);
+  border-bottom-style: dashed;
+}
+
+.entrada[aria-invalid='true'] {
+  border-bottom-color: var(--rojo-sello);
+  border-bottom-width: 2px;
+}
+
+.sufijo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+  white-space: nowrap;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin: 0;
+  color: var(--rojo-sello);
+  font-size: var(--texto-2xs);
+}

@@ -113,3 +113,20 @@
   font-size: var(--texto-xs);
   font-variant-numeric: tabular-nums;
 }
+
+/* Las líneas en revisión van una bajo otra, como las casillas del albarán. */
+.listaLineas {
+  display: grid;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.sinLineas {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}

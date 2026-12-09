@@ -247,3 +247,15 @@ Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:
 `services/archivos.py` guarda el documento fuera de rutas públicas, comprueba la firma real del archivo y calcula su SHA-256 (para advertir cargas repetidas).
 
 `services/entradas.py` orquesta: marca `PROCESANDO` dentro de una transacción corta, **llama al extractor fuera de ella** y escribe el resultado. Nada de lo que escribe toca `producto.existencias`, `movimiento_inventario` ni `historial_costo`.
+
+### Confirmación de entradas y costos (issue 06)
+
+Tres servicios nuevos, cada regla en un solo sitio (AGENTS §5):
+
+- **`services/costos.py`** aplica RN-11 a RN-19 y es el único que calcula costos. `unidades_base(cantidad, factor)`, `costo_neto_unitario(...)`, `comparar(anterior, nuevo)` y `registrar(...)` trabajan en `Decimal` de principio a fin. `costo_habitual` solo lo mueve una línea **normal** en la moneda operativa (USD/PAB): una promoción se registra en `historial_costo` y nunca sustituye al costo habitual (RN-14). Con costo anterior nulo o cero la variación porcentual es `None` — `N/D`, nunca cero (RN-13).
+- **`services/borradores.py`** es la corrección del borrador (RF-28 a RF-31): valida cada campo, mantiene excluyentes `producto_id`/`producto_nuevo` y `proveedor_id`/`proveedor_nuevo`, y no deja borrar una línea leída del documento.
+- **`services/confirmacion.py`** es la única escritura de inventario de toda la aplicación. `requisitos(bd, entrada)` enumera lo que falta —y lo consume tanto la pantalla como la propia confirmación, así que no hay dos validaciones—, y `confirmar(...)` ejecuta la transacción: bloqueo de la fila, alta del proveedor y los productos propuestos, registro de la factura, y por cada línea incluida el movimiento, las existencias, el costo y la auditoría. Si la fila ya estaba confirmada, deshace y devuelve el resultado vacío: reintentar es inocuo (RN-07).
+
+La confirmación **llama** a `services/inventario.py` (el mismo servicio que usan los movimientos manuales de la issue 04) y a `services/costos.py`; no reimplementa ninguno de los dos. El servicio de facturas (`services/facturas.py`) es solo consulta: una factura nace dentro de la transacción de confirmación.
+
+Dependencias entre issues: el servicio de costos es la pieza que la issue 07 ampliará con sus pantallas e informes. Aquí ya queda escrito en `historial_costo` todo lo que esas pantallas necesitarán leer.

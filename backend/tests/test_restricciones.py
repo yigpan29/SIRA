@@ -167,6 +167,25 @@ def test_detalle_rechaza_cantidad_no_positiva(conexion: Connection) -> None:
     rechaza(conexion, "entrada_detalle", entrada_id=entrada, orden=1, cantidad=Decimal("0"))
 
 
+def test_una_linea_no_apunta_a_un_producto_y_propone_otro(
+    conexion: Connection, base: dict[str, int]
+) -> None:
+    """RF-28 y RF-29 son excluyentes: la línea se asocia a un producto del catálogo o
+    propone uno nuevo, nunca las dos cosas."""
+    entrada = insertar(conexion, "entrada", origen="MANUAL")
+    propuesta = {"codigo_interno": "P-900", "nombre": "Nuevo", "unidad_base_id": base["unidad"]}
+    insertar(conexion, "entrada_detalle", entrada_id=entrada, orden=1, producto_id=base["producto"])
+    insertar(conexion, "entrada_detalle", entrada_id=entrada, orden=2, producto_nuevo=propuesta)
+    rechaza(
+        conexion,
+        "entrada_detalle",
+        entrada_id=entrada,
+        orden=3,
+        producto_id=base["producto"],
+        producto_nuevo=propuesta,
+    )
+
+
 # ---------- movimiento_inventario ----------
 
 def movimiento(base: dict[str, int], tipo: str, cantidad: str, anterior: str, posterior: str, motivo: str | None = "Prueba") -> dict[str, Any]:

@@ -1,0 +1,111 @@
+/* Confirmar o cancelar: el pie del albarán, donde se firma. */
+
+.requisitos {
+  padding: var(--e-3);
+  border-left: 3px solid var(--ambar-borde);
+  background: var(--amarillo-tenue);
+  border-radius: 0 var(--radio-control) var(--radio-control) 0;
+}
+
+.tituloRequisitos {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin: 0 0 var(--e-2);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--ambar);
+}
+
+.lista {
+  display: grid;
+  gap: var(--e-1);
+  margin: 0;
+  padding-left: var(--e-4);
+  font-size: var(--texto-s);
+  color: var(--grafito);
+}
+
+.marcaLinea {
+  display: inline-block;
+  margin-right: var(--e-2);
+  padding: 0 var(--e-1);
+  border: 1px solid var(--ambar-borde);
+  border-radius: var(--radio-control);
+  background: var(--papel);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  color: var(--ambar);
+}
+
+.listo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--texto-s);
+  color: var(--verde-conforme);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin-top: var(--e-4);
+}
+
+.explicacion {
+  margin: 0 0 var(--e-3);
+  max-width: 60ch;
+}
+
+.etiquetaMotivo {
+  display: block;
+  margin-bottom: var(--e-1);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grafito-suave);
+}
+
+.entradaMotivo {
+  width: 100%;
+  padding: var(--e-2);
+  border: 1px solid var(--borde-control);
+  border-radius: var(--radio-control);
+  background: var(--papel);
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-m);
+}
+
+.entradaMotivo:focus-visible {
+  outline: none;
+  border-color: var(--azul-calco);
+  box-shadow: var(--foco);
+}
+
+.resumen {
+  margin: 0 0 var(--e-2);
+}
+
+.aplicadas {
+  display: grid;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texto-s);
+}
+
+.aplicadas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-2);
+  font-variant-numeric: tabular-nums;
+}

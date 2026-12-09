@@ -4,6 +4,27 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Issue 06: Entradas de inventario y gestión de facturas
+
+- **Revisión y corrección (RF-27 a RF-31):**
+  - `PATCH /api/v1/entradas/{id}` corrige los datos de la factura y el proveedor de la entrada;
+  - `POST`, `PATCH` y `DELETE` sobre `/entradas/{id}/lineas` añaden, corrigen y borran líneas;
+  - una línea leída del documento se **excluye** (`incluido: false`), no se borra: sigue estando en la factura;
+  - `POST /api/v1/entradas/manual` abre una entrada sin factura, con motivo y sin inventar un documento fiscal (RN-10);
+  - productos y proveedores **propuestos** (`producto_nuevo`, `proveedor_nuevo`) que solo se crean al confirmar (RF-29).
+- **Previsualización de lo que entrará (RF-32):** cantidad en unidades base, costo neto por unidad base, variación contra el costo habitual y existencias antes → después, calculadas por el mismo servicio que usará la confirmación.
+- **Confirmación y cancelación (RF-33, RF-34):**
+  - `POST /api/v1/entradas/{id}/confirmar` registra la factura, los movimientos, las existencias y los costos **en una sola transacción**, con bloqueo de fila y auditoría;
+  - es **idempotente**: repetirla no vuelve a sumar nada (RN-07);
+  - `POST /api/v1/entradas/{id}/cancelar` descarta la entrada sin tocar el inventario y libera el número de factura.
+- **Control de costos (RN-11 a RN-19, base de la issue 07):** `services/costos.py`, único servicio que calcula costos; `historial_costo` y `producto.costo_habitual` se escriben al confirmar. Una promoción nunca sustituye al costo habitual (RN-14) y con costo anterior nulo o cero la variación es `N/D` (RN-13).
+- **Facturas (RF-36 a RF-39):** `GET /api/v1/facturas`, `GET /api/v1/facturas/{id}` y `GET /api/v1/facturas/{id}/archivo`, con filtros combinables por búsqueda, proveedor, producto, fechas y estado, y el documento original servido solo con sesión.
+- **Interfaz:** la pantalla de revisión pasa a ser corregible en el sitio (campos que guardan al salir, fichas de línea con la previsualización, diálogo de producto, panel de requisitos y confirmación) y se añade el módulo de **Facturas** con su listado filtrable y el detalle junto al documento.
+- **Base de datos:** migración `5771027b1f60` con `entrada.proveedor_nuevo` y `entrada_detalle.producto_nuevo` (JSONB), sus `CHECK` de exclusión mutua y el índice parcial `uq_factura_proveedor_numero_registrada` que impide registrar dos veces la misma factura del mismo proveedor (RN-06).
+
+**Fuera de alcance:** RF-35 (reversión de una entrada confirmada), complementario en el PRD §4.
+
+
 ### Añadido — Issue 05: Procesamiento inteligente de facturas
 
 - **Carga de facturas (RF-19):**

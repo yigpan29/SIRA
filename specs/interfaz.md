@@ -382,3 +382,40 @@ Nada de esta pantalla guarda cambios. El botón primario es **"Leer con IA"** (o
 | `DatoLeido` / `ValorLeido` | Un dato leído con su rótulo; escribe «No legible» cuando falta |
 | `TablaLineasLeidas` | Las líneas de la factura y lo que el catálogo tiene registrado |
 | `InsigniasEntrada` | Estado de la entrada, coincidencia con el catálogo y marca de promoción |
+
+## Revisión, confirmación y facturas — issue 06 (RF-27 a RF-39)
+
+La mesa de revisión deja de ser un informe y pasa a ser **un formulario sobre el albarán**: el documento sigue a la izquierda, y a la derecha cada dato se corrige donde está escrito, sin diálogos ni modo edición.
+
+### Corrección en el sitio (`/entradas/:id`)
+
+- **`CampoRevision`** es el campo de esta pantalla: línea de escritura sola, sin caja. Guarda **al salir del campo** y solo si el valor cambió; `Intro` sale del campo, `Escape` revierte. Vacío significa `null`, no cero.
+- El valor que manda es **el del servidor**: cada corrección devuelve la entrada recalculada y la pantalla se redibuja con ella. No hay estado local que pueda discrepar de lo guardado.
+- **«No legible» frente a «Sin dato».** Un hueco en una factura que se leyó es una lectura fallida; en una entrada escrita a mano nadie intentó leer nada. La pantalla distingue las dos cosas en lugar de decir siempre lo mismo.
+- **`LineaRevision`** es una ficha por línea, no una fila de tabla: en una fila no caben el producto, las cifras corregibles y la previsualización sin apretarlo todo. Debajo de las cifras, la **tira de consecuencias**: lo que entra al inventario en unidades base, el costo neto por unidad base, la variación contra el costo habitual y las existencias antes → después. Es la respuesta a «¿qué va a pasar si confirmo esto?» (RF-32).
+- La variación se escribe con palabra e icono, nunca solo con color: «Sube +12 %», «Baja −8 %», «Primer costo». Sin costo anterior, **`N/D`** (RN-13).
+- Una línea leída del documento **se excluye**, no se borra: queda tachada en gris con su motivo, porque sigue estando en la factura. Las escritas a mano sí se borran (RF-30).
+- **`DialogoProductoLinea`** resuelve el producto de una línea: buscar en el catálogo o proponer uno nuevo, en dos pestañas. La propuesta dice explícitamente que el producto **se creará al confirmar**, y el selector de proveedor hace lo mismo (RF-29).
+
+### Confirmar y cancelar
+
+`PanelConfirmacion` reúne lo que falta y las dos acciones. La lista de requisitos es **la del backend**: el botón se bloquea con `puede_confirmarse` y el servidor vuelve a comprobarlo todo. Los requisitos de la entrada se enumeran uno a uno; los de las líneas se resumen señalándolas («Completa los datos de 5 líneas: 1, 2, 3, 4 y 5»), porque cada ficha ya enseña sus propios huecos y una factura larga llenaría el panel de puntos repetidos.
+
+Confirmar pide confirmación y dice lo que va a pasar antes de que pase. Al volver, `ResumenConfirmacion` cuenta lo que se registró —cada línea con su cantidad, sus existencias antes y después y su costo—, si se dieron de alta productos o un proveedor, y enlaza con la factura. Si la entrada ya estaba confirmada, lo dice y aclara que **no se volvió a sumar nada**. Cancelar avisa de que no toca el inventario y acepta un motivo.
+
+Una entrada confirmada vuelve a presentarse en solo lectura (RN-09): ni campos, ni botón de confirmar, ni añadir líneas.
+
+### Facturas (`/facturas`, `/facturas/:id`)
+
+El archivador: número, fecha, proveedor, productos, total y estado, con búsqueda, filtros de proveedor, fechas y estado, y orden por fecha, número o total, todo en la URL (RF-39). Los filtros activos se muestran como marcas que se quitan de una en una.
+
+El detalle es la factura tal como quedó registrada: el documento original a la izquierda —con el mismo visor de la revisión, ampliable y descargable (RF-38)— y a la derecha sus datos y sus líneas con **dos lecturas en paralelo**: lo que decía el documento y lo que entró de verdad al inventario. Una factura registrada a mano lo dice en lugar de dejar el hueco del documento vacío.
+
+| Pieza | Función |
+|---|---|
+| `CampoRevision` | Campo corregible en el sitio, con validación y guardado al salir |
+| `DatosEntradaEditables` | Datos de la factura y proveedor de la entrada, corregibles |
+| `LineaRevision` | Ficha de una línea: producto, cifras y previsualización de lo que entraría |
+| `DialogoProductoLinea` | Elegir el producto del catálogo o proponer uno nuevo |
+| `PanelConfirmacion` | Requisitos, confirmar, cancelar y resumen de lo registrado |
+| `PaginaFacturas` / `PaginaFactura` | Archivador de facturas y detalle con su documento |

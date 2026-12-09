@@ -39,6 +39,13 @@ const conEntrada = (entrada: EntradaDetalle, extra: TablaApi = {}): TablaApi => 
   ...extra,
 })
 
+/**
+ * Entrada ya confirmada: la pantalla queda en modo lectura (RN-09). Las pruebas de cómo
+ * se presenta lo leído usan este estado; las de corrección usan el borrador.
+ */
+const registrada = (cambios: Partial<EntradaDetalle> = {}): EntradaDetalle =>
+  entradaDetalle({ estado: 'CONFIRMADA', fecha_confirmacion: '2026-12-09T16:00:00Z', ...cambios })
+
 const principal = () => screen.getByRole('main')
 const filaDe = (concepto: string) => screen.getByText(concepto).closest('tr')!
 /** El valor que acompaña a un rótulo de la ficha ("Total" → "181.90 USD"). */
@@ -83,7 +90,7 @@ describe('Revisión de una factura leída', () => {
   })
 
   it('presenta la cabecera de la factura y los totales leídos (RF-20)', async () => {
-    simularApi(conEntrada(entradaDetalle()))
+    simularApi(conEntrada(registrada()))
     renderizar()
     await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
 
@@ -107,7 +114,7 @@ describe('Revisión de una factura leída', () => {
     // Antes el campo quedaba en blanco con solo la insignia: un hueco sin explicación.
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           proveedor_sugerido: coincidenciaProveedor({ nombre_leido: null, ruc_leido: null }),
         }),
       ),
@@ -122,7 +129,7 @@ describe('Revisión de una factura leída', () => {
   it('un dato que la factura no dejó leer se escribe "No legible", nunca como cero', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           factura: facturaExtraida({ numero_original: null, fecha: null, impuesto: null, total: null }),
           suma_lineas: null,
         }),
@@ -139,7 +146,7 @@ describe('Revisión de una factura leída', () => {
   it('cada línea dice si el producto ya está en el catálogo, es nuevo o hay que decidir (RF-23)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           lineas: [
             lineaEntrada({
               id: 1,
@@ -183,7 +190,7 @@ describe('Revisión de una factura leída', () => {
   it('lo que no se pudo leer de una línea se dice en su renglón (RF-24)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           lineas: [
             lineaEntrada({
               descripcion: 'Bloque 15 cm',
@@ -205,7 +212,7 @@ describe('Revisión de una factura leída', () => {
   })
 
   it('marca la línea que la factura presenta como promoción (RF-41), sin decidir por nadie', async () => {
-    simularApi(conEntrada(entradaDetalle({ lineas: [lineaEntrada({ promocion_sugerida: true })] })))
+    simularApi(conEntrada(registrada({ lineas: [lineaEntrada({ promocion_sugerida: true })] })))
     renderizar()
     await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
 
@@ -215,7 +222,7 @@ describe('Revisión de una factura leída', () => {
   it('el proveedor leído se presenta como sugerencia, no como asignado (RN-01)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           proveedor_sugerido: coincidenciaProveedor({
             tipo: 'AMBIGUA',
             motivo: 'nombre parecido',
@@ -239,6 +246,8 @@ describe('Revisión de una factura leída', () => {
         'Hay 2 proveedores que coinciden por nombre parecido: Materiales del Istmo Norte, Materiales del Istmo Sur.',
       ),
     ).toBeInTheDocument()
+    // El selector de proveedor sigue sin elegir: nadie ha asignado nada (RN-01).
+    expect(within(principal()).queryByRole('combobox', { name: /Proveedor de esta entrada/ })).toBeNull()
   })
 
   it('los avisos del backend se muestran arriba, con enlace al duplicado (RF-25)', async () => {
@@ -296,8 +305,10 @@ describe('Revisión de una factura leída', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Leer con IA' }))
 
-    expect(await within(principal()).findByRole('table')).toBeInTheDocument()
-    expect(within(principal()).getByText('A-00123')).toBeInTheDocument()
+    expect(
+      await within(principal()).findByRole('heading', { level: 3, name: 'Cemento gris 42.5 kg' }),
+    ).toBeInTheDocument()
+    expect(within(principal()).getByLabelText('N.º de factura')).toHaveValue('A-00123')
     // Primera lectura: sin forzar.
     expect(Object.fromEntries(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')[0].consulta).forzar).toBe('false')
     // Una vez leída, se ofrece volver a leerla, no leerla de nuevo a ciegas.

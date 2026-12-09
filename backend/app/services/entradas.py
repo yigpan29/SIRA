@@ -10,7 +10,8 @@ Lo que **no** hace, y es deliberado:
   estado anterior a CONFIRMADA modifica inventario o costos (PRD §7.4);
 - no crea proveedores ni productos, ni asigna `producto_id` a una línea: las
   coincidencias se calculan al consultar y las confirma una persona (RN-01, RF-23);
-- no confirma ni cancela nada: eso es la issue 06 (RF-27 a RF-35).
+- no confirma ni cancela nada: eso lo hacen `services/confirmacion.py` (RF-33, RF-34) y
+  `services/borradores.py` (RF-28 a RF-31), que son los únicos que corrigen un borrador.
 
 Estados que recorre un borrador aquí: `BORRADOR → PROCESANDO → PENDIENTE_REVISION`, y
 de vuelta a `BORRADOR` si la lectura falla, para poder reintentar o capturar a mano."""
@@ -32,10 +33,11 @@ from app.models.entrada import Entrada
 from app.models.entrada_detalle import EntradaDetalle
 from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada
 from app.models.factura import Factura
+from app.models.producto import Producto
 from app.repositories import entradas as repositorio
 from app.repositories.entradas import FiltrosEntrada
 from app.schemas.extraccion import ExtraccionFactura, LineaExtraida
-from app.services import archivos, auditoria, coincidencias
+from app.services import archivos, auditoria, coincidencias, costos
 from app.services.archivos import ArchivoGuardado
 from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
 from app.services.extraccion import Documento, ExtractorFacturas, FalloExtraccion
@@ -128,6 +130,16 @@ class Aviso:
 class LineaRevisada:
     detalle: EntradaDetalle
     coincidencia: CoincidenciaProducto
+    # Producto ya asociado a la línea, si la persona lo eligió o lo creó (RF-28).
+    producto: Producto | None = None
+    # Lo que entraría al inventario si se confirmara ahora: unidades base, costo neto y
+    # variación frente al costo habitual (RF-32, RN-05, RN-13). Todo esto es una
+    # previsualización: se calcula al consultar y no se guarda en ninguna parte.
+    cantidad_base: Decimal | None = None
+    costo_neto: Decimal | None = None
+    variacion: costos.Variacion | None = None
+    existencias_anterior: Decimal | None = None
+    existencias_resultantes: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -161,13 +173,25 @@ def _suma_de_lineas(detalles: list[EntradaDetalle]) -> Decimal | None:
     return sum((d.importe for d in incluidas), Decimal(0))
 
 
-def _avisos_de_datos(factura: Factura | None, proveedor: CoincidenciaProveedor) -> list[Aviso]:
+def _avisos_de_datos(
+    entrada: Entrada, factura: Factura | None, proveedor: CoincidenciaProveedor
+) -> list[Aviso]:
+    """Lo que el documento no dejó leer, contando ya las correcciones (RF-24, RF-28).
+
+    Este aviso habla de la **lectura**: un dato que la persona completó deja de faltar.
+    No es lo mismo que la lista de requisitos para confirmar (`services/confirmacion.py`),
+    que además exige decisiones como asociar el proveedor reconocido.
+
+    El proveedor solo falta si el documento no dejó identificarlo con certeza y la
+    persona todavía no ha elegido ninguno: una coincidencia exacta ya dice de quién es la
+    factura, aunque asignarla siga siendo decisión suya (RN-01)."""
     faltantes: list[str] = []
     if factura is None or not factura.numero_original:
         faltantes.append("el número")
     if factura is None or factura.fecha is None:
         faltantes.append("la fecha")
-    if proveedor.tipo is not coincidencias.TipoCoincidencia.EXACTA:
+    sin_elegir = entrada.proveedor_id is None and entrada.proveedor_nuevo is None
+    if sin_elegir and proveedor.tipo is not coincidencias.TipoCoincidencia.EXACTA:
         faltantes.append("el proveedor")
     if not faltantes:
         return []
@@ -283,18 +307,12 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     )
 
     lineas = [
-        LineaRevisada(
-            detalle=detalle,
-            coincidencia=coincidencias.identificar_producto(
-                bd, _linea_de(detalle), proveedor_id
-            ),
-        )
-        for detalle in entrada.detalles
+        _revisar_linea(bd, detalle, proveedor_id) for detalle in entrada.detalles
     ]
     suma = _suma_de_lineas(entrada.detalles)
     avisos = [
         *_avisos_de_lectura(entrada, factura),
-        *_avisos_de_datos(factura, proveedor),
+        *_avisos_de_datos(entrada, factura, proveedor),
         *_avisos_de_duplicado(bd, entrada, factura),
         *_avisos_de_archivo(bd, entrada, archivo),
         *_avisos_de_conciliacion(factura, suma),
@@ -309,6 +327,43 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
         lineas=lineas,
         avisos=avisos,
         suma_lineas=suma,
+    )
+
+
+def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | None) -> LineaRevisada:
+    """Una línea con lo que el catálogo encuentra (RF-23) y lo que entraría si se
+    confirmara ahora (RF-32).
+
+    El cálculo del costo y de las unidades base sale del servicio de costos, el mismo que
+    usará la confirmación: lo que se previsualiza aquí es lo que se registrará (RN-12)."""
+    coincidencia = coincidencias.identificar_producto(bd, _linea_de(detalle), proveedor_id)
+    producto = detalle.producto
+    base: Decimal | None = None
+    if detalle.cantidad is not None and detalle.factor_conversion is not None:
+        if detalle.cantidad > 0 and detalle.factor_conversion > 0:
+            base = costos.unidades_base(detalle.cantidad, detalle.factor_conversion)
+    neto: Decimal | None = None
+    try:
+        neto = costos.costo_neto_unitario(
+            cantidad=detalle.cantidad,
+            costo_unitario=detalle.costo_unitario,
+            descuento=detalle.descuento,
+            factor_conversion=detalle.factor_conversion,
+        )
+    except (costos.DatosInsuficientes, costos.CostoNegativo):
+        neto = None
+    variacion = costos.comparar(producto.costo_habitual, neto) if producto and neto else None
+    anterior = producto.existencias if producto is not None else None
+    resultantes = anterior + base if anterior is not None and base is not None and detalle.incluido else None
+    return LineaRevisada(
+        detalle=detalle,
+        coincidencia=coincidencia,
+        producto=producto,
+        cantidad_base=base,
+        costo_neto=neto,
+        variacion=variacion,
+        existencias_anterior=anterior,
+        existencias_resultantes=resultantes,
     )
 
 

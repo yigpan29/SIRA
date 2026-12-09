@@ -738,3 +738,43 @@ Docker Compose da prioridad a las variables del entorno del sistema sobre las de
 - La base de desarrollo quedó con dos entradas de prueba (la factura ficticia y un PDF mínimo de prueba de arrastre). No se pueden descartar desde la interfaz porque cancelar un borrador es la issue 06.
 
 **Revisión humana:** pendiente.
+
+---
+
+## 2026-12-09 — Issue 06: Entradas de inventario y gestión de facturas
+
+**Agente:** Claude Opus 5 (Claude Code), con las skills `architecture-patterns` y `frontend-design` (séptima pasada).
+**Tarea:** revisar y corregir lo leído, registrar productos y proveedores nuevos, confirmar y cancelar entradas actualizando existencias y movimientos de forma transaccional, y almacenar, consultar, visualizar, descargar y filtrar facturas (RF-27 a RF-39), con las dependencias de costos de la issue 07.
+
+### Decisiones técnicas
+
+1. **Una sola escritura de inventario en toda la aplicación.** `services/confirmacion.py` es el único punto que mueve existencias desde una entrada, y lo hace llamando a `services/inventario.py` (issue 04) y a `services/costos.py`: ninguno de los dos se reimplementa (AGENTS §5).
+2. **El servicio de costos se adelanta a la issue 07.** La confirmación no puede cerrarse sin él (PRD §13), así que `services/costos.py` nace aquí completo —unidades base, costo neto, comparación y registro— y la issue 07 le añadirá pantallas e informes, no cálculo.
+3. **Los requisitos para confirmar son una sola función.** `confirmacion.requisitos(...)` la consumen la pantalla (que bloquea el botón) y la propia confirmación (que vuelve a comprobarlo antes de escribir). No hay una validación del navegador y otra del servidor que puedan discrepar.
+4. **Las altas propuestas no existen hasta confirmar.** Un producto o un proveedor nuevos viven como JSONB en la entrada y se crean **dentro** de la transacción. Si algo falla después, no queda ni el alta ni el movimiento (RF-29, CP-07).
+5. **Idempotencia por bloqueo de fila.** `SELECT … FOR UPDATE`, comprobación de estado y, si ya estaba confirmada, `rollback` y resultado vacío. Reintentar es inocuo (RN-07).
+6. **Unicidad de factura con índice parcial.** Solo cuentan los estados `CONFIRMADA` y `REVERTIDA`: dos borradores pueden coincidir mientras se revisan, cancelar libera el número, y registrar dos veces la misma factura es imposible en el motor, no solo en el código (RN-06).
+7. **Excluir en vez de borrar.** Una línea leída del documento sigue estando en la factura: se marca `incluido: false` y queda visible. Solo se borran las escritas a mano (RF-30). El contrato lo expone con un campo `leida` en lugar de hacer que la interfaz lo deduzca.
+8. **Corrección parcial, no formulario completo.** `PATCH` con los campos que cambian; ausente es «no tocar», `null` es «borrar». Así un dato ilegible no se convierte en cero al guardar (PRD §8.1).
+9. **La pantalla no calcula nada.** Cada corrección devuelve la entrada recalculada y la interfaz se redibuja con ella: lo que se previsualiza es exactamente lo que registrará la confirmación (RN-12).
+
+### Verificación (salidas reales)
+
+- **Backend:** `pytest -q` sobre PostgreSQL real → `558 passed in 226.51s`, con 65 pruebas nuevas de esta issue (19 de costos —22 casos con las parametrizadas—, 34 de confirmación y 12 de facturas) y una más de restricciones.
+- **Frontend:** `vitest run` → `Test Files 41 passed`, `Tests 453 passed`; 43 nuevas (20 de corrección y confirmación, 23 de facturas). `tsc -b` y `oxlint` sin errores.
+- **Navegador, con la pila en Docker:** entrada manual n.º 3 → corregida en pantalla → confirmada. **PostgreSQL:** existencias 0 → 24, un movimiento `ENTRADA` de 24.0000 que reconcilia con el valor derivado, `historial_costo` `NORMAL` 2.0000 con costo anterior nulo, `costo_habitual` 2.0000, factura `CONFIRMADA`, y la auditoría completa de la operación.
+- **Por API, con sesión real:** reconfirmar → `ya_estaba_confirmada: true` sin sumar nada; «ver 0001» contra «VER-0001» del mismo proveedor → `409`; cancelar → `CANCELADA` sin movimientos; documento servido `inline` y `attachment` con `private, no-store`.
+- **Sin llamadas a OpenAI**: la verificación usó una entrada escrita a mano y la lectura que ya existía de la issue 05.
+
+### Defectos encontrados por la verificación y corregidos
+
+Seis, descritos en `specs/acceptance-criteria.md`: `None` guardado como JSON `null` en JSONB rompía un `CHECK` (23 pruebas en rojo); un duplicado respondía `422` donde debía responder `409`; una entrada manual decía «Proveedor según la factura: No legible»; tras confirmar se seguía mostrando el proveedor leído y no el de la entrada; las existencias decían «Al asociar el producto» con el producto ya asociado; y el panel anunciaba «Faltan 16 datos» sobre una lista de puntos repetidos.
+
+### Límites de lo entregado
+
+- **RF-35 (reversión de una entrada confirmada) no está implementado.** Es complementario en el PRD §4 y no se pidió en esta issue. La columna `movimiento_inventario.movimiento_revertido_id` ya está prevista.
+- **RN-20:** `costo_habitual` solo lo mueve una línea normal en la moneda operativa (USD/PAB). Otra moneda se registra en `historial_costo` tal cual y no se convierte: el PRD no define tipo de cambio.
+- La base de desarrollo quedó con los datos de la verificación (producto `CP11-TOR`, proveedor `Proveedor CP-11`, entradas n.º 3 confirmada y n.º 4 cancelada).
+- No se hicieron commits, push ni Pull Requests: quedan para la dirección del proyecto.
+
+**Revisión humana:** pendiente.

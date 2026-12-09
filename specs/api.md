@@ -330,4 +330,58 @@ Devuelve el documento original con `Cache-Control: private, no-store` y `X-Conte
 
 Un fallo **no destruye** lo leído antes: queda anotado en `extraccion_error` y la entrada vuelve a su estado anterior.
 
-**Pendiente (issue 06):** corregir líneas, asignar productos y proveedor, excluir líneas, cancelar el borrador y **confirmar** la entrada.
+## Revisión, confirmación y facturas — issue 06 (RF-27 a RF-39)
+
+Todas privadas; las que escriben exigen `X-CSRF-Token`. **`POST /entradas/{id}/confirmar` es la única ruta de toda la API que mueve existencias**, y lo hace en una sola transacción.
+
+### Corrección del borrador (RF-28 a RF-31)
+
+Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven el `EntradaDetalleSalida` completo y recalculado, de modo que la pantalla nunca deduce por su cuenta en qué quedó la corrección.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id` y `motivo`. Sin factura no se inventa un documento fiscal: el motivo es lo que identifica el origen (RN-10). |
+| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `moneda`, `subtotal`, `descuento`, `impuesto`, `total`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
+| `POST /entradas/{id}/lineas` | Añade una línea a mano (RF-31). |
+| `PATCH /entradas/{id}/lineas/{linea_id}` | Corrige una línea: `producto_id`, `producto_nuevo`, `codigo`, `descripcion`, `cantidad`, `unidad`, `factor_conversion`, `costo_unitario`, `descuento`, `tipo_costo`, `incluido`. |
+| `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
+
+**Campos parciales, no un formulario completo.** Un campo ausente no se toca; un campo con `null` se borra. Así un dato ilegible sigue siendo ilegible y no pasa a ser cero (PRD §8.1).
+
+`producto_id` y `producto_nuevo` son excluyentes, igual que `proveedor_id` y `proveedor_nuevo`: fijar uno pone el otro a `null`, y la base de datos lo exige con un `CHECK` (ver `data-model.md`). Un producto o un proveedor propuestos **no existen todavía**: se crean dentro de la transacción de confirmación, nunca antes (RF-29).
+
+### Qué añade `GET /entradas/{id}` en esta issue
+
+- `lineas[].leida`: `true` si vino del documento. La interfaz las excluye en vez de borrarlas.
+- `lineas[].producto`, `producto_nuevo`, `cantidad_base`, `costo_neto`, `variacion`, `existencias_anterior`, `existencias_resultantes`: **la previsualización de lo que entraría si se confirmara ahora** (RF-32). La calcula el mismo servicio de costos que usará la confirmación, así que lo que se ve es lo que se registrará (RN-12).
+- `variacion`: `costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje` y `sentido` (`SUBE` | `BAJA` | `IGUAL` | `SIN_REFERENCIA`). Con costo anterior nulo o cero, `porcentaje` es **`null`** y la interfaz escribe `N/D`: nunca un 0 % inventado (RN-13).
+- `requisitos[]`: `{ mensaje, linea_id }`, todo lo que falta para poder confirmar, y `puede_confirmarse`. La pantalla bloquea el botón con ese valor y **el servidor lo vuelve a comprobar** al recibir la petición: la validación de la interfaz y la del backend son literalmente la misma función (AGENTS §6).
+
+### `POST /entradas/{id}/confirmar` — registrar la entrada (RF-33)
+
+Una transacción, en este orden: bloquea la fila (`SELECT … FOR UPDATE`), comprueba el estado, crea el proveedor y los productos propuestos, registra la factura, y por cada línea incluida escribe el movimiento de inventario, actualiza `producto.existencias`, registra el costo y anota la auditoría.
+
+- **`200`** `ConfirmacionSalida`: `entrada` (ya confirmada), `lineas[]` con lo aplicado (`cantidad_base`, `existencias_anterior`, `existencias_resultantes`, `costo_neto`, `variacion`), `productos_creados`, `proveedor_creado_id`, `factura_id` y `ya_estaba_confirmada`.
+- **Idempotente (RN-07, CP-06):** repetir la petición sobre una entrada ya confirmada responde `200` con `ya_estaba_confirmada: true` y `lineas: []`. No vuelve a sumar nada.
+- **Errores:** `404` no existe; `409` duplicado de factura (RN-06), estado no confirmable, producto desactivado, código interno o de proveedor en uso; `422` requisitos pendientes (faltan datos). La distinción importa: `409` es un choque con lo ya registrado, `422` es un dato que falta.
+- **Todo o nada:** si cualquier paso falla, la transacción se deshace entera y no queda ni media entrada (CP-07).
+
+### `POST /entradas/{id}/cancelar` — descartar sin registrar (RF-34)
+
+Admite `motivo`. Deja la entrada y su factura en `CANCELADA`, **sin tocar existencias ni costos**, y libera el número de factura para que pueda registrarse de verdad más tarde (el índice de unicidad solo cuenta las registradas). `409` si ya estaba confirmada.
+
+## Facturas — issue 06 (RF-36 a RF-39)
+
+Privadas. Solo lectura: una factura nace al confirmar una entrada, no por esta API.
+
+### `GET /facturas?busqueda=&proveedor_id=&producto_id=&desde=&hasta=&estado=&orden=&pagina=&por_pagina=`
+
+`Pagina[FacturaResumen]` con los filtros de RF-39 combinables. `busqueda` mira el número y el nombre del proveedor; `producto_id` encuentra las facturas que contienen ese producto, y cada factura aparece una sola vez aunque coincidan varias de sus líneas. `orden`: `fecha`, `numero` o `total`, con «-» delante para descendente.
+
+### `GET /facturas/{id}`
+
+`FacturaDetalleSalida`: la factura, su proveedor, el archivo si lo hay, la entrada de la que salió y las líneas con lo que decía el documento **y** lo que entró de verdad al inventario (cantidad en unidades base, costo neto y clasificación).
+
+### `GET /facturas/{id}/archivo?descargar=`
+
+El documento original, con las mismas cabeceras y la misma privacidad que el de la entrada (RNF-04, CP-18). `404` si la factura se registró a mano, sin documento.

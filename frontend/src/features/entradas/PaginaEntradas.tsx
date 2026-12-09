@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { FileSearch, FileText, FilePlus2, Files } from 'lucide-react'
-import { cargarFactura, listarEntradas } from '../../api/entradas'
+import { FileSearch, FileText, FilePlus2, Files, PencilLine } from 'lucide-react'
+import { cargarFactura, crearEntradaManual, listarEntradas } from '../../api/entradas'
 import { Boton } from '../../components/ui/Boton'
 import { CampoBusqueda } from '../../components/ui/CampoBusqueda'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
@@ -67,6 +67,24 @@ export function PaginaEntradas() {
   const aplicar = (cambios: Partial<FiltrosUrlEntradas>) =>
     setParametros(escribirFiltrosEntradas({ ...filtros, pagina: 1, ...cambios }))
   const limpiar = () => aplicar({ busqueda: '', vista: 'pendientes' })
+
+  // Entrada sin factura (RF-31): se abre vacía y se completa en la pantalla de revisión.
+  const [creandoManual, setCreandoManual] = useState(false)
+  const abrirManual = async () => {
+    setCreandoManual(true)
+    try {
+      const entrada = await crearEntradaManual({})
+      navegar(`/entradas/${entrada.id}`)
+    } catch (motivo) {
+      avisar({
+        tono: 'error',
+        mensaje: 'No se pudo abrir la entrada',
+        detalle: motivo instanceof ErrorApi ? motivo.message : 'Inténtalo de nuevo.',
+      })
+    } finally {
+      setCreandoManual(false)
+    }
+  }
 
   const subir = async (archivo: File) => {
     setCargando(true)
@@ -216,6 +234,16 @@ export function PaginaEntradas() {
         titulo={MODULO.titulo}
         descripcion={MODULO.descripcion}
         icono={<MODULO.icono strokeWidth={1.75} />}
+        acciones={
+          <Boton
+            variante="secundario"
+            cargando={creandoManual}
+            icono={<PencilLine aria-hidden="true" size={16} />}
+            onClick={abrirManual}
+          >
+            Entrada sin factura
+          </Boton>
+        }
       />
 
       <div className={estilos.carga}>

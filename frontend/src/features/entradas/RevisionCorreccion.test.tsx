@@ -1,0 +1,506 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { ProveedorAvisos } from '../../components/ui/ProveedorAvisos'
+import { RutasApp } from '../../routes/RutasApp'
+import {
+  coincidenciaProducto,
+  entradaDetalle,
+  entradaLista,
+  lineaEntrada,
+  lineaLista,
+  resultadoConfirmacion,
+  variacionCosto,
+} from '../../test/datosEntradas'
+import { productoResumen, proveedor } from '../../test/datosInventario'
+import { respuestaJson } from '../../test/simularSalud'
+import { llamadasA, PAGINA_VACIA, simularApi, type TablaApi } from '../../test/simularApi'
+import type { EntradaDetalle } from '../../types/entradas'
+import { ProveedorSesion } from '../autenticacion/ProveedorSesion'
+
+/**
+ * Corrección y confirmación de una entrada (RF-28 a RF-34).
+ *
+ * Lo que se comprueba aquí, una y otra vez, es que la pantalla **no decide nada por su
+ * cuenta**: cada corrección es una petición al backend, lo que se previsualiza es lo que
+ * el backend devolvió, y el botón de confirmar sigue a `puede_confirmarse`, no a una
+ * validación paralela del navegador.
+ */
+
+function renderizar(ruta = '/entradas/1') {
+  const usuario = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <ProveedorAvisos>
+        <ProveedorSesion>
+          <RutasApp />
+        </ProveedorSesion>
+      </ProveedorAvisos>
+    </MemoryRouter>,
+  )
+  return usuario
+}
+
+const conEntrada = (entrada: EntradaDetalle, extra: TablaApi = {}): TablaApi => ({
+  'GET /api/v1/entradas/1': () => respuestaJson(entrada),
+  'GET /api/v1/proveedores': () =>
+    respuestaJson({ ...PAGINA_VACIA, elementos: [proveedor()], total: 1 }),
+  'GET /api/v1/unidades': () => respuestaJson([{ id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true }]),
+  ...extra,
+})
+
+const principal = () => screen.getByRole('main')
+
+/** Espera a que la pantalla esté cargada y corregible. */
+async function cargada() {
+  await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
+  return screen.getByLabelText('N.º de factura')
+}
+
+describe('Corrección de una entrada en revisión', () => {
+  it('corrige un dato de la factura al salir del campo, sin tocar el resto (RF-28)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), {
+        'PATCH /api/v1/entradas/1': () => respuestaJson(entradaDetalle()),
+      }),
+    )
+    const usuario = renderizar()
+    const numero = await cargada()
+
+    await usuario.clear(numero)
+    await usuario.type(numero, 'A-00124')
+    // Mientras no se sale del campo no se guarda nada.
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')).toHaveLength(0)
+    await usuario.tab()
+
+    const llamadas = llamadasA(espia, 'PATCH /api/v1/entradas/1')
+    expect(llamadas).toHaveLength(1)
+    // Solo el campo corregido: un PATCH parcial no reenvía la factura entera.
+    expect(llamadas[0].cuerpo).toEqual({ numero: 'A-00124' })
+  })
+
+  it('un campo que se deja vacío se envía como null, no como cero (PRD §8.1)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), { 'PATCH /api/v1/entradas/1': () => respuestaJson(entradaDetalle()) }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    const impuesto = screen.getByLabelText('Impuesto')
+    expect(impuesto).toHaveAttribute('placeholder', 'No legible')
+    await usuario.clear(impuesto)
+    await usuario.tab()
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({ impuesto: null })
+  })
+
+  it('no se envía un valor que la propia pantalla sabe inválido (AGENTS §6)', async () => {
+    const espia = simularApi(conEntrada(entradaDetalle()))
+    const usuario = renderizar()
+    await cargada()
+
+    const cantidad = screen.getByLabelText('Cantidad')
+    await usuario.clear(cantidad)
+    await usuario.type(cantidad, '1,5')
+    await usuario.tab()
+
+    expect(await screen.findByText(/Usa punto para los decimales/)).toBeInTheDocument()
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')).toHaveLength(0)
+  })
+
+  it('previsualiza lo que entraría y la variación de costo que devuelve el backend (RF-32)', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              cantidad: '2.0000',
+              unidad: 'caja',
+              factor_conversion: '12.000000',
+              costo_unitario: '144.0000',
+              cantidad_base: '24.0000',
+              costo_neto: '12.0000',
+              variacion: variacionCosto({
+                costo_anterior: '10.0000',
+                costo_nuevo: '12.0000',
+                diferencia: '2.0000',
+                porcentaje: '20.00',
+              }),
+              existencias_anterior: '100.0000',
+              existencias_resultantes: '124.0000',
+            }),
+          ],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    // Dos cajas de doce son 24 unidades base, no 2 (RN-05, CP-11).
+    expect(within(principal()).getByText('24 sco')).toBeInTheDocument()
+    expect(within(principal()).getByText('12.00 USD')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sube +20 %')).toBeInTheDocument()
+    expect(within(principal()).getByText('124')).toBeInTheDocument()
+  })
+
+  it('sin costo anterior el porcentaje es N/D, nunca un 0 % inventado (RN-13, CP-10)', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: null,
+                diferencia: null,
+                porcentaje: null,
+                sentido: 'SIN_REFERENCIA',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sin costo anterior ·')).toBeInTheDocument()
+    expect(within(principal()).queryByText(/0 %/)).not.toBeInTheDocument()
+  })
+
+  it('excluir una línea la deja en la factura y lo dice (RF-30)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaLista(), {
+        'PATCH /api/v1/entradas/1/lineas/1': () =>
+          respuestaJson(entradaLista({ lineas: [lineaLista({ incluido: false })] })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Excluir de la entrada' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ incluido: false })
+    expect(await screen.findByText('Excluida')).toBeInTheDocument()
+    expect(
+      within(principal()).getByText('Esta línea se queda en la factura y no moverá existencias ni costos.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Incluir en la entrada' })).toBeInTheDocument()
+  })
+
+  it('una línea leída de la factura no se puede borrar, solo excluir (RF-30)', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({ leida: true })] })))
+    renderizar()
+    await cargada()
+
+    expect(screen.queryByRole('button', { name: 'Borrar la línea 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Excluir de la entrada' })).toBeInTheDocument()
+  })
+
+  it('una línea escrita a mano sí se borra', async () => {
+    const espia = simularApi(
+      conEntrada(entradaLista({ lineas: [lineaLista({ leida: false })] }), {
+        'DELETE /api/v1/entradas/1/lineas/1': () => respuestaJson(entradaLista({ lineas: [] })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Borrar la línea 1' }))
+
+    expect(llamadasA(espia, 'DELETE /api/v1/entradas/1/lineas/1')).toHaveLength(1)
+    expect(await screen.findByText(/Esta entrada todavía no tiene líneas/)).toBeInTheDocument()
+  })
+
+  it('asocia la línea a un producto del catálogo (RF-28)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), {
+        'GET /api/v1/productos': () =>
+          respuestaJson({ ...PAGINA_VACIA, elementos: [productoResumen()], total: 1 }),
+        'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(entradaLista()),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Elegir producto' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /CEM-001/ }))
+
+    // La propuesta de producto nuevo se descarta al elegir uno del catálogo: son
+    // excluyentes, y así lo exige también la base de datos.
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
+      producto_id: 5,
+      producto_nuevo: null,
+    })
+  })
+
+  it('propone un producto nuevo que se creará al confirmar, no antes (RF-29)', async () => {
+    const espia = simularApi(
+      conEntrada(
+        entradaDetalle({
+          lineas: [lineaEntrada({ coincidencia: coincidenciaProducto({ tipo: 'NUEVO' }) })],
+        }),
+        {
+          'PATCH /api/v1/entradas/1/lineas/1': () =>
+            respuestaJson(
+              entradaDetalle({
+                lineas: [
+                  lineaEntrada({
+                    producto_nuevo: {
+                      codigo_interno: 'CEM-42',
+                      nombre: 'Cemento gris 42.5 kg',
+                      unidad_base_id: 2,
+                    },
+                  }),
+                ],
+              }),
+            ),
+        },
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Elegir producto' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
+    expect(within(dialogo).getByText(/El producto se crea/)).toBeInTheDocument()
+    await usuario.selectOptions(within(dialogo).getByLabelText('Unidad base'), 'Saco (sco)')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
+      producto_nuevo: {
+        codigo_interno: 'CEM-42',
+        nombre: 'Cemento gris 42.5 kg',
+        unidad_base_id: 2,
+        categoria_id: null,
+        punto_reorden: '0',
+        codigo_proveedor: 'CEM-42',
+      },
+      producto_id: null,
+    })
+    // Al volver, la línea dice que ese producto se registrará.
+    expect(await screen.findByText('Se registrará')).toBeInTheDocument()
+  })
+
+  it('elige el proveedor de la entrada; la IA no lo asigna (RN-01, RF-28)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), { 'PATCH /api/v1/entradas/1': () => respuestaJson(entradaLista()) }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    // El selector espera al catálogo de proveedores antes de dejar elegir.
+    await screen.findByRole('option', { name: 'Ferretería El Clavo' })
+    await usuario.selectOptions(
+      screen.getByLabelText(/Proveedor de esta entrada/),
+      'Ferretería El Clavo',
+    )
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({
+      proveedor_id: 7,
+      proveedor_nuevo: null,
+    })
+  })
+
+  it('propone un proveedor nuevo que se registrará al confirmar (RF-29)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), {
+        'PATCH /api/v1/entradas/1': () =>
+          respuestaJson(
+            entradaDetalle({
+              proveedor_nuevo: { nombre_comercial: 'Materiales del Istmo, S.A.', ruc: '8-NT-2-2024' },
+            }),
+          ),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await screen.findByRole('option', { name: 'Registrar un proveedor nuevo…' })
+    await usuario.selectOptions(screen.getByLabelText(/Proveedor de esta entrada/), 'nuevo')
+    const dialogo = await screen.findByRole('dialog')
+    // El nombre y el RUC vienen de lo leído: no se teclean otra vez.
+    expect(within(dialogo).getByLabelText('Nombre comercial')).toHaveValue('Materiales del Istmo, S.A.')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar el proveedor' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({
+      proveedor_nuevo: {
+        nombre_comercial: 'Materiales del Istmo, S.A.',
+        ruc: '8-NT-2-2024',
+        telefono: null,
+        correo: null,
+        direccion: null,
+      },
+      proveedor_id: null,
+    })
+    expect(await screen.findByText('Se registrará')).toBeInTheDocument()
+  })
+
+  it('añade una línea a mano (RF-31)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), {
+        'POST /api/v1/entradas/1/lineas': () =>
+          respuestaJson(entradaDetalle({ lineas: [lineaEntrada(), lineaEntrada({ id: 2, orden: 2 })] })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Añadir una línea' }))
+
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')[0].cuerpo).toEqual({ cantidad: '1' })
+    expect(await screen.findByText('Línea 2')).toBeInTheDocument()
+  })
+})
+
+describe('Confirmación y cancelación de una entrada', () => {
+  it('lista lo que falta y no deja confirmar hasta que el backend lo permite (RF-33)', async () => {
+    simularApi(
+      conEntrada(
+        entradaDetalle({
+          requisitos: [
+            { mensaje: 'Elige el proveedor de la entrada.', linea_id: null },
+            { mensaje: 'Línea sin producto: asóciala a un producto o registra uno nuevo.', linea_id: 1 },
+          ],
+          puede_confirmarse: false,
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    expect(within(principal()).getByText('Faltan datos para poder confirmar:')).toBeInTheDocument()
+    expect(within(principal()).getByText('Elige el proveedor de la entrada.')).toBeInTheDocument()
+    // Lo que falta en una línea se resume señalándola: su tarjeta ya enseña los huecos,
+    // y una factura larga llenaría el panel de puntos repetidos.
+    expect(within(principal()).getByText('Completa los datos de la línea 1.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirmar la entrada' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+  })
+
+  it('confirmar pide confirmación y resume lo que se registró (RF-33)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaLista(), {
+        'POST /api/v1/entradas/1/confirmar': () => respuestaJson(resultadoConfirmacion()),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar la entrada' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(within(dialogo).getByText(/Después ya no se podrá editar/)).toBeInTheDocument()
+    // Hasta aquí no se ha llamado a confirmar: lo pide la persona, a sabiendas.
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/confirmar')).toHaveLength(0)
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar y registrar' }))
+
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/confirmar')).toHaveLength(1)
+    const resumen = await screen.findByText('Entrada registrada')
+    expect(resumen).toBeInTheDocument()
+    expect(within(principal()).getByText(/Las existencias ya están actualizadas/)).toBeInTheDocument()
+    expect(within(principal()).getByText(/existencias 40 → 60/)).toBeInTheDocument()
+    // Confirmada: la pantalla pasa a solo lectura (RN-09).
+    expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+  })
+
+  it('dice qué se dio de alta al confirmar y enlaza con la factura (RF-29, RF-36)', async () => {
+    simularApi(
+      conEntrada(entradaLista(), {
+        'POST /api/v1/entradas/1/confirmar': () =>
+          respuestaJson(resultadoConfirmacion({ productos_creados: 1, proveedor_creado_id: 9 })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar la entrada' }))
+    await usuario.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmar y registrar' }),
+    )
+
+    expect(
+      await screen.findByText(/se registró un proveedor nuevo y un producto nuevo/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver la factura' })).toHaveAttribute('href', '/facturas/1')
+  })
+
+  it('reintentar una confirmación ya hecha no vuelve a sumar nada (RN-07, CP-06)', async () => {
+    simularApi(
+      conEntrada(entradaLista(), {
+        'POST /api/v1/entradas/1/confirmar': () =>
+          respuestaJson(resultadoConfirmacion({ lineas: [], ya_estaba_confirmada: true })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar la entrada' }))
+    await usuario.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmar y registrar' }),
+    )
+
+    expect(await screen.findByText('La entrada ya estaba confirmada')).toBeInTheDocument()
+    expect(screen.getByText('No se volvió a sumar nada al inventario.')).toBeInTheDocument()
+  })
+
+  it('un rechazo del backend se explica sin cerrar el diálogo (AGENTS §6)', async () => {
+    simularApi(
+      conEntrada(entradaLista(), {
+        'POST /api/v1/entradas/1/confirmar': () =>
+          respuestaJson(
+            { detail: 'La factura A-00123 de este proveedor ya está registrada.' },
+            409,
+          ),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar la entrada' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar y registrar' }))
+
+    expect(
+      await within(dialogo).findByText('La factura A-00123 de este proveedor ya está registrada.'),
+    ).toBeInTheDocument()
+    expect(within(dialogo).getByRole('button', { name: 'Confirmar y registrar' })).toBeInTheDocument()
+  })
+
+  it('cancelar avisa de que no toca el inventario y acepta un motivo (RF-34, CP-21)', async () => {
+    const espia = simularApi(
+      conEntrada(entradaLista(), {
+        'POST /api/v1/entradas/1/cancelar': () =>
+          respuestaJson(entradaLista({ estado: 'CANCELADA', motivo: 'La mercancía no llegó' })),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar la entrada' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(within(dialogo).getByText(/sin tocar el inventario ni los costos/)).toBeInTheDocument()
+    await usuario.type(within(dialogo).getByLabelText('Motivo (opcional)'), 'La mercancía no llegó')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar la entrada' }))
+
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/cancelar')[0].cuerpo).toEqual({
+      motivo: 'La mercancía no llegó',
+    })
+    expect(await screen.findByText('Entrada cancelada')).toBeInTheDocument()
+    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+  })
+
+  it('una entrada confirmada no ofrece corregir ni confirmar (RN-09)', async () => {
+    simularApi(conEntrada(entradaLista({ estado: 'CONFIRMADA' })))
+    renderizar()
+    await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
+
+    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Añadir una línea' })).not.toBeInTheDocument()
+    expect(within(principal()).getByText('La entrada se registró y actualizó las existencias.')).toBeInTheDocument()
+  })
+})

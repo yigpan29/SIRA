@@ -354,11 +354,53 @@ def crear(
         )
 
 
-def _traducciones(codigo_interno: str) -> dict[str, Any]:
+def traducciones_unicidad(codigo_interno: str = "") -> dict[str, Any]:
+    """Restricciones de PostgreSQL de este módulo, traducidas a errores de negocio.
+
+    Las usa `crear`, y también la confirmación de una entrada, que puede dar de alta
+    productos nuevos dentro de su propia transacción (RF-29)."""
     return {
         UQ_CODIGO_INTERNO: lambda: CodigoInternoDuplicado(codigo_interno),
         UQ_CODIGO_PROVEEDOR: lambda: CodigoProveedorEnUso(None, None),
     }
+
+
+_traducciones = traducciones_unicidad
+
+
+def crear_sin_confirmar(
+    bd: Session,
+    actor_id: int,
+    *,
+    codigo_interno: str,
+    nombre: str,
+    unidad_base_id: int,
+    descripcion: str | None = None,
+    categoria_id: int | None = None,
+    punto_reorden: Decimal = Decimal(0),
+    existencias_iniciales: Decimal = Decimal(0),
+    codigos: Sequence[CodigoDeProveedor] = (),
+) -> Producto:
+    """Las mismas validaciones y la misma auditoría que `crear`, **sin confirmar la
+    transacción** y sin traducir las violaciones de unicidad.
+
+    Es la puerta que usa la confirmación de una entrada para materializar los productos
+    nuevos de la revisión (RF-29): así las reglas de alta se aplican una sola vez
+    (AGENTS §5) y el producto nace dentro de la misma transacción que su movimiento de
+    inventario, o no nace."""
+    return _crear(
+        bd,
+        actor_id,
+        codigo=normalizar_codigo_interno(codigo_interno),
+        nombre=nombre,
+        unidad_base_id=unidad_base_id,
+        descripcion=descripcion,
+        categoria_id=categoria_id,
+        punto_reorden=punto_reorden,
+        existencias_iniciales=existencias_iniciales,
+        codigos=codigos,
+        confirmar=False,
+    )
 
 
 def _crear(
@@ -373,6 +415,7 @@ def _crear(
     punto_reorden: Decimal,
     existencias_iniciales: Decimal,
     codigos: Sequence[CodigoDeProveedor],
+    confirmar: bool = True,
 ) -> Producto:
     if productos.por_codigo_interno(bd, codigo):
         raise CodigoInternoDuplicado(codigo)
@@ -405,7 +448,8 @@ def _crear(
     )
     # El movimiento inicial y su auditoría entran en esta misma transacción (RF-12).
     inventario.asentar_existencias_iniciales(bd, producto, existencias_iniciales, actor_id)
-    bd.commit()
+    if confirmar:
+        bd.commit()
     return producto
 
 

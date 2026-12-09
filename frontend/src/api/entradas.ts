@@ -1,10 +1,15 @@
 // Entradas de inventario leídas con IA (issue 05, specs/api.md).
 import type {
+  CambiosEntrada,
+  CambiosLinea,
   ConteoEstadoEntrada,
   EntradaDetalle,
+  EntradaManualNueva,
   EntradaResumen,
   EstadoEntrada,
+  LineaNueva,
   Pagina,
+  ResultadoConfirmacion,
 } from '../types/entradas'
 import { enviar, enviarArchivo, obtenerJson, PREFIJO_API } from './cliente'
 import { consulta } from './inventario'
@@ -55,4 +60,49 @@ export function procesarFactura(id: number, forzar = false): Promise<EntradaDeta
  */
 export function urlDocumento(id: number, descargar = false): string {
   return `${PREFIJO_API}${RUTA}/${id}/archivo${descargar ? '?descargar=1' : ''}`
+}
+
+// --- Revisión, confirmación y cancelación (issue 06, RF-28 a RF-34) ------------------
+
+/** Abre una entrada escrita a mano, sin IA (RF-31). */
+export function crearEntradaManual(datos: EntradaManualNueva): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('POST', `${RUTA}/manual`, { cuerpo: datos })
+}
+
+/** Corrige los datos generales y los de la factura (RF-28). Parcial: solo lo enviado. */
+export function corregirEntrada(id: number, cambios: CambiosEntrada): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('PATCH', `${RUTA}/${id}`, { cuerpo: cambios })
+}
+
+export function agregarLinea(id: number, datos: LineaNueva): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('POST', `${RUTA}/${id}/lineas`, { cuerpo: datos })
+}
+
+/** Corrige una línea: producto, cantidad, factor, costo o si se incluye (RF-28, RF-30). */
+export function corregirLinea(
+  id: number,
+  lineaId: number,
+  cambios: CambiosLinea,
+): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('PATCH', `${RUTA}/${id}/lineas/${lineaId}`, { cuerpo: cambios })
+}
+
+/** Borra una línea escrita a mano. Una línea leída de la factura se excluye (RF-30). */
+export function borrarLinea(id: number, lineaId: number): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('DELETE', `${RUTA}/${id}/lineas/${lineaId}`)
+}
+
+/**
+ * Confirma la entrada: mueve existencias y registra costos en una sola transacción
+ * (RF-33, RN-07). Reintentarla no vuelve a sumar nada.
+ */
+export function confirmarEntrada(id: number): Promise<ResultadoConfirmacion> {
+  return enviar<ResultadoConfirmacion>('POST', `${RUTA}/${id}/confirmar`)
+}
+
+/** Cancela un borrador sin tocar inventario ni costos (RF-34). */
+export function cancelarEntrada(id: number, motivo?: string): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('POST', `${RUTA}/${id}/cancelar`, {
+    cuerpo: motivo ? { motivo } : {},
+  })
 }
