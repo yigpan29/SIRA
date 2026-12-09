@@ -1,0 +1,77 @@
+/* Renglones de la factura. La columna del concepto manda; las cifras van a la derecha
+   con cifras tabulares, como en la columna de importes de un albarán. */
+
+.orden {
+  color: var(--grafito-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.concepto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 44ch;
+}
+
+.principal {
+  font-weight: 600;
+}
+
+.codigo {
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+/* Lo que no se pudo leer de esta línea (RF-24): ámbar, con icono, nunca solo color. */
+.observaciones {
+  display: grid;
+  gap: 1px;
+  margin: var(--e-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.observaciones li {
+  display: flex;
+  align-items: start;
+  gap: var(--e-1);
+  font-size: var(--texto-xs);
+  color: var(--ambar);
+}
+
+.observaciones svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.cifra {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-2);
+}
+
+/* "Sin descuento" no es un dato ilegible: es un cero real de la factura. */
+.cero {
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+}
+
+.catalogo {
+  display: grid;
+  gap: var(--e-1);
+  justify-items: start;
+  max-width: 30ch;
+}
+
+.producto {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+}
+
+.pista {
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}

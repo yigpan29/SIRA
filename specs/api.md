@@ -263,3 +263,71 @@ El proveedor y la factura de origen se añadirán con las entradas de la issue 0
 - `PATCH /productos/{id}` toma el mismo bloqueo. Un cambio de unidad base que coincide con un movimiento espera a que este termine, y entonces se rechaza con `409`.
 
 **Pendiente (issue 07):** `GET /productos/{id}/costos` (historial de costos, RF-15 y RF-43). La tabla `historial_costo` se llena al confirmar entradas (issues 06 y 07), así que en esta issue no habría datos que mostrar.
+
+---
+
+## Entradas y lectura de facturas con IA — issue 05 (RF-19 a RF-26)
+
+Todas las rutas son privadas (cookie de sesión) y las que modifican datos exigen `X-CSRF-Token`.
+
+**Nada de esta issue toca existencias ni costos.** La IA solo sugiere (RN-01): confirmar la entrada y registrar la mercancía son la issue 06.
+
+### `GET /entradas?estado=&proveedor_id=&busqueda=&orden=&pagina=&por_pagina=`
+
+`Pagina[EntradaResumen]`, de la más reciente a la más antigua. `busqueda` mira el número de factura y el nombre del archivo. Cada elemento trae `id`, `origen`, `estado`, `fecha`, `proveedor` (el **confirmado**, no el sugerido), `numero_factura`, `fecha_factura`, `total`, `nombre_archivo`, `total_lineas` y `extraccion_error`.
+
+### `GET /entradas/conteos`
+
+`[{ "estado": "...", "total": N }]`, un elemento por estado con al menos una entrada. Lo consumirá el dashboard (RF-07, issue 08).
+
+### `POST /entradas` — cargar una factura (`multipart/form-data`)
+
+Campo `archivo`. Guarda el documento y abre el borrador; **no llama a la IA** (RNF-13: se procesa solo por acción explícita).
+
+- **`201`** `EntradaDetalleSalida` con el borrador en `BORRADOR`.
+- **Validación del archivo (RNF-04, CP-18):** tipo declarado, extensión, tamaño (`ARCHIVO_MAXIMO_MB`, 20 por defecto) y **contenido real** (firma del archivo: `%PDF-`, `\xff\xd8\xff`, `\x89PNG`). Un `.pdf` que no es un PDF se rechaza.
+- **Errores:** `422` tipo, tamaño o contenido no admitidos; `401` sin sesión.
+- El archivo se escribe primero como `.parcial` y se renombra al validarlo; si algo falla, se borra. Nunca queda un borrador apuntando a un archivo inexistente.
+
+### `GET /entradas/{id}` — detalle y revisión
+
+`EntradaDetalleSalida`: la entrada, la factura leída, el archivo, **las coincidencias con el catálogo**, los avisos y la conciliación.
+
+La vista de revisión se **calcula en cada consulta** contra el catálogo del momento; no se guarda. Registrar el producto que faltaba y recargar la pantalla basta para que aparezca como reconocido: no hace falta pagar otra lectura.
+
+- `proveedor_sugerido`: `tipo` (`EXACTA` | `AMBIGUA` | `NUEVO`), `motivo`, `proveedor` (solo con `EXACTA`), `candidatos`, y `nombre_leido` / `ruc_leido` tal como vienen en la factura.
+- `lineas[]`: los valores leídos más `coincidencia` (misma forma, con `producto`, `candidatos` y `factor_conversion_conocido`) y `observaciones` (lo que no se pudo leer de esa línea, RF-24).
+- `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN`, `LECTURA` (lo que la IA anotó) y `MONEDA`. Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
+- `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Se concilia con el **subtotal**, no con el total (el total lleva impuestos).
+
+### `POST /entradas/{id}/archivo` — sustituir el documento (`multipart/form-data`)
+
+Misma validación. Reemplaza el archivo del borrador (foto borrosa, documento equivocado) y borra el anterior. `409` si la entrada ya está confirmada.
+
+### `GET /entradas/{id}/archivo?descargar=`
+
+Devuelve el documento original con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`. Sin `descargar`, `inline` (para verlo en la pantalla de revisión); con él, `attachment`. **Solo con sesión válida** (RNF-04, CP-18).
+
+### `POST /entradas/{id}/procesar?forzar=` — leer la factura con IA (RF-19 a RF-26)
+
+Única acción que llama a la IA, y solo cuando la persona la pide (RNF-13).
+
+1. Bloquea la fila (`SELECT … FOR UPDATE`), comprueba el estado y marca `PROCESANDO`; `409` si ya se está procesando, o si ya se leyó y no se pasa `forzar=true`.
+2. Llama al MCP **fuera de la transacción**: la base de datos no queda bloqueada mientras se espera a OpenAI.
+3. Valida la respuesta con Pydantic (capa anticorrupción) y escribe la factura y las líneas; deja `PENDIENTE_REVISION`.
+
+- **`200`** `EntradaDetalleSalida` ya con la revisión calculada.
+- **Errores (RF-26), con el estado y el contador de intentos guardados:**
+
+| Situación | HTTP | Mensaje |
+|---|---|---|
+| Falta la clave o el modelo, o OpenAI las rechaza | `503` | "El servicio de lectura rechazó las credenciales configuradas." |
+| OpenAI no disponible | `503` | "El servicio de lectura no está disponible…" |
+| Tiempo agotado | `504` | "El servicio de lectura no respondió a tiempo…" |
+| Respuesta que no cumple el contrato | `502` | "La respuesta del servicio de lectura no se pudo interpretar." |
+| Documento que el servicio no admite | `422` | — |
+| Sin archivo cargado | `409` | — |
+
+Un fallo **no destruye** lo leído antes: queda anotado en `extraccion_error` y la entrada vuelve a su estado anterior.
+
+**Pendiente (issue 06):** corregir líneas, asignar productos y proveedor, excluir líneas, cancelar el borrador y **confirmar** la entrada.

@@ -20,6 +20,7 @@ ENTIDAD_PRODUCTO = "producto"
 ENTIDAD_PROVEEDOR = "proveedor"
 ENTIDAD_CATEGORIA = "categoria"
 ENTIDAD_UNIDAD = "unidad_medida"
+ENTIDAD_ENTRADA = "entrada"
 
 # Acciones (verbo en pasado sobre la entidad, como se leerán en la issue 09).
 PRODUCTO_CREADO = "PRODUCTO_CREADO"
@@ -37,6 +38,12 @@ CATEGORIA_CREADA = "CATEGORIA_CREADA"
 CATEGORIA_ACTUALIZADA = "CATEGORIA_ACTUALIZADA"
 UNIDAD_CREADA = "UNIDAD_CREADA"
 UNIDAD_ACTUALIZADA = "UNIDAD_ACTUALIZADA"
+# Entradas leídas con IA (issue 05). Se registra el metadato del documento y el
+# resultado de la lectura; nunca el contenido del archivo (RNF-05).
+ENTRADA_CREADA = "ENTRADA_CREADA"
+ARCHIVO_SUSTITUIDO = "ARCHIVO_SUSTITUIDO"
+FACTURA_PROCESADA = "FACTURA_PROCESADA"
+LECTURA_FALLIDA = "LECTURA_FALLIDA"
 
 
 def valor_auditable(valor: Any) -> Any:

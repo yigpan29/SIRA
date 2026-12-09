@@ -1,0 +1,79 @@
+/* Bandeja de recepción: una bandeja de papel con el filo de tinta del menú a la
+   izquierda, como la ficha de kárdex. Sin línea discontinua ni nube (specs/interfaz.md). */
+
+.bandeja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3) var(--e-4);
+  padding: var(--e-5);
+  background: var(--papel);
+  border: 1px solid var(--linea);
+  border-left: 3px solid var(--tinta);
+  border-radius: var(--radio-tarjeta);
+  /* Solo el filo y el fondo cambian al arrastrar: nada salta de sitio. */
+  transition:
+    border-left-color var(--duracion),
+    background-color var(--duracion);
+}
+
+/* Arrastrando encima: el filo se vuelve cinta de señalización, como el anillo de foco. */
+.encima {
+  border-left-color: var(--amarillo-senal);
+  background: var(--amarillo-tenue);
+}
+
+.ocupada {
+  background: var(--papel-tenue);
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  color: var(--azul-calco);
+  background: var(--azul-calco-tenue);
+  border-radius: var(--radio-tarjeta);
+}
+
+.encima .icono {
+  color: var(--ambar);
+  background: var(--papel);
+}
+
+.textos {
+  display: grid;
+  gap: var(--e-1);
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.titulo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.detalle {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+  max-width: 62ch;
+}
+
+.error {
+  margin-top: var(--e-3);
+}
+
+@media (max-width: 36rem) {
+  .bandeja {
+    padding: var(--e-4);
+  }
+
+  .icono {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

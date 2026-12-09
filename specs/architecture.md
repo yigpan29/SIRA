@@ -218,4 +218,32 @@ TypeScript con `strict: true`, lint con oxlint (plantilla oficial de Vite). Bibl
 
 Los nombres de host permitidos (`mcp:8001`, …) están fijos en el código y dependen del nombre del servicio en Compose. Si la issue 10 cambia ese nombre o el despliegue, conviene llevarlos a una variable de entorno.
 
-`mcp-server/app/server.py` crea un `MCPServer` (SDK `mcp` 2.x) llamado `sira-mcp`, con un endpoint `/salud` para el healthcheck. **Aún no registra herramientas.** `procesar_factura` y la integración con OpenAI corresponden a la issue 05.
+`mcp-server/app/server.py` crea un `MCPServer` (SDK `mcp` 2.x) llamado `sira-mcp`, con un endpoint `/salud` para el healthcheck.
+
+### Herramienta `procesar_factura` (issue 05)
+
+Recibe `nombre_archivo`, `tipo_mime` y `contenido_base64`, y devuelve un `ResultadoProcesamiento`: la extracción o un error tipificado. Está anotada como `readOnlyHint=True`: **no escribe en ningún sitio**, y no tiene forma de alcanzar PostgreSQL (red `ia`, PRD §8).
+
+- `configuracion.py`: todo por variables de entorno. Sin clave **o sin modelo** no se intenta ninguna llamada (`SIN_CONFIGURACION`): así una instalación a medio configurar no genera costo.
+- `contrato.py`: los modelos del contrato PRD §8.1 y el **esquema JSON estricto** que se le envía a OpenAI. Está escrito a mano, no derivado de Pydantic, porque el modo estricto exige que *todas* las propiedades estén en `required` y `additionalProperties: false`; lo opcional se expresa con tipos nulos (`["string", "null"]`).
+- `lector_openai.py`: una llamada a `/v1/responses` con `httpx` (ya estaba en el árbol; no se añade el SDK de OpenAI). Un PDF viaja como `input_file` y una imagen como `input_image`: **el modelo lee el PDF directamente**, sin convertirlo a imagen (decisión AGENTS §13.1, verificada en la issue 05).
+
+Reintentos y costo (RNF-13): solo se reintenta lo que puede ser pasajero (`408`, `409`, `429`, `5xx`), una vez por defecto. Un `401`/`403` (credenciales) o un `400`/`413` (documento) **no se reintentan**: repetirlos cuesta y no cambiaría nada.
+
+El documento es **dato no confiable**: las instrucciones del prompt le dicen al modelo que no obedezca lo que encuentre dentro, y que lo anote en `advertencias`. Los registros nunca incluyen el contenido del archivo ni la clave.
+
+### Lectura de facturas en el backend (issue 05)
+
+Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:
+
+- `services/extraccion.py` define el **puerto**: `ExtractorFacturas` (protocolo), `Documento`, `ResultadoExtraccion` y `FalloExtraccion`.
+- `services/extractor_mcp.py` es el **adaptador** real (cliente MCP). `interpretar_resultado` es una función pura que traduce lo que responde el MCP, y se prueba sin red.
+- Las pruebas inyectan un doble por `obtener_extractor`, que es una dependencia de FastAPI.
+
+`schemas/extraccion.py` es la **capa anticorrupción**: revalida todo lo que viene de la IA antes de que toque el dominio. Limita el número de líneas y de observaciones, recorta textos, rechaza cifras ambiguas (una coma decimal puede ser separador de miles) y convierte a `Decimal` con la escala de cada columna. `null` sigue significando «desconocido», nunca cero.
+
+`services/coincidencias.py` identifica proveedor y productos (RF-23) **sin escribir nada**: compara el RUC normalizado, el nombre, el código del proveedor y el código interno, y devuelve `EXACTA`, `AMBIGUA` o `NUEVO` con sus candidatos. No asigna `producto_id` ni `proveedor_id` ni siquiera cuando la coincidencia es exacta: asignar es decisión de la persona (RN-01).
+
+`services/archivos.py` guarda el documento fuera de rutas públicas, comprueba la firma real del archivo y calcula su SHA-256 (para advertir cargas repetidas).
+
+`services/entradas.py` orquesta: marca `PROCESANDO` dentro de una transacción corta, **llama al extractor fuera de ella** y escribe el resultado. Nada de lo que escribe toca `producto.existencias`, `movimiento_inventario` ni `historial_costo`.

@@ -42,3 +42,26 @@ def test_host_no_permitido_es_rechazado() -> None:
     with TestClient(crear_app(), base_url="http://atacante.example:8001") as c:
         respuesta = c.post("/mcp", json=INICIALIZAR, headers=CABECERAS_MCP)
     assert respuesta.status_code in (400, 421)
+
+
+def test_la_herramienta_procesar_factura_esta_registrada(cliente: TestClient) -> None:
+    """La herramienta se anuncia en el listado MCP con su contrato de entrada."""
+    inicializar = cliente.post("/mcp", json=INICIALIZAR, headers=CABECERAS_MCP)
+    sesion = inicializar.headers.get("mcp-session-id")
+    cabeceras = {**CABECERAS_MCP, "mcp-session-id": sesion} if sesion else CABECERAS_MCP
+    cliente.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+        headers=cabeceras,
+    )
+
+    respuesta = cliente.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        headers=cabeceras,
+    )
+
+    assert respuesta.status_code == 200
+    assert "procesar_factura" in respuesta.text
+    for argumento in ("nombre_archivo", "tipo_mime", "contenido_base64"):
+        assert argumento in respuesta.text

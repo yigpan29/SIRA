@@ -183,3 +183,21 @@ Todas las claves foráneas usan el comportamiento por defecto (`NO ACTION`): no 
 3. La unicidad de facturas incluye las `REVERTIDA`: una factura revertida no puede volver a registrarse con el mismo proveedor y número. Si la dirección prefiere permitirlo, basta una migración que limite el índice a `CONFIRMADA`.
 4. RF-29 (crear un producto o proveedor nuevo durante la revisión, que se materializa al confirmar): hoy el borrador solo puede dejar `producto_id` o `proveedor_id` en nulo. Dónde se guardan los datos del alta pendiente se resolverá con una migración en la issue 06.
 5. Columnas añadidas que el PRD no enumera, pero que se necesitan para cumplir requisitos: `entrada_detalle.orden` (orden estable de las líneas), `entrada_detalle.datos_originales` ("datos de línea original y corregidos"), `cuenta_acceso.activo` y las marcas de tiempo. En la issue 03 se añadieron las tablas `sesion` e `intento_inicio_sesion` (migración `b1f1d149bb63`), que el PRD §9 no enumera.
+
+---
+
+## Rastro de la lectura con IA — issue 05
+
+Migración `20261208_719b4362ae1e`. Cinco columnas nuevas en `entrada`; **ninguna afecta a inventario ni a costos**.
+
+| Campo | Notas |
+|---|---|
+| `extraccion` | JSONB: la respuesta de la IA tal como se validó, con sus advertencias. Es el original contra el que se compara lo revisado |
+| `extraccion_modelo` | Modelo que la leyó (`gpt-5.4-mini`), para saber qué produjo cada lectura |
+| `extraccion_fecha` | timestamptz de la última lectura |
+| `extraccion_error` | Motivo del último fallo, en español y sin trazas (RF-26) |
+| `extraccion_intentos` | Contador; `CHECK >= 0`, def. 0. Sirve para no repetir lecturas sin querer (RNF-13) |
+
+`factura.proveedor_id` y `entrada_detalle.producto_id` **siguen nulos** después de procesar, incluso cuando la coincidencia es exacta: la IA sugiere, la persona decide (RN-01). Lo mismo con `entrada_detalle.tipo_costo`, que queda nulo hasta que alguien confirme si la línea es normal o promocional (RN-16).
+
+Las coincidencias con el catálogo **no se almacenan**: se recalculan en cada consulta contra el catálogo del momento.

@@ -63,7 +63,16 @@ Otros accesos:
 | `SESION_INACTIVIDAD_MINUTOS`, `SESION_DURACION_MAXIMA_HORAS` | Expiración de la sesión (30 min y 8 h por defecto) |
 | `SESION_COOKIE_SEGURA` | `true` detrás de HTTPS; `false` para `http://127.0.0.1` |
 | `INTENTOS_MAXIMOS`, `INTENTOS_VENTANA_MINUTOS` | Límite de intentos fallidos de inicio de sesión (5 en 15 min por defecto) |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Solo para el servicio `mcp`; se usan a partir de la issue 05 |
+| `ARCHIVO_MAXIMO_MB` | Tamaño máximo de una factura cargada (20 MB por defecto; el MCP no acepta más de 25) |
+| `MCP_URL`, `MCP_TIMEOUT_SEGUNDOS` | Dirección del servidor MCP y tiempo máximo de una lectura, desde el backend |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | **Solo** para el servicio `mcp`. Sin cualquiera de las dos no se intenta ninguna llamada: el backend responde `503` con un mensaje claro y no se genera costo |
+| `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_SEGUNDOS`, `OPENAI_MAXIMO_TOKENS_SALIDA`, `OPENAI_REINTENTOS` | Ajustes de la llamada a OpenAI. Cada intento se paga: el reintento automático es 1 y solo ante fallos pasajeros |
+
+> **Cuidado con las variables del sistema.** Docker Compose da prioridad a las variables del entorno sobre las de `.env`. Si tienes un `OPENAI_API_KEY` definido en Windows, ese es el que usará el contenedor, aunque `.env` tenga otro. Para comprobar cuál llegó:
+>
+> ```powershell
+> docker compose exec mcp python -c "import os; k=os.environ['OPENAI_API_KEY']; print(len(k), k[-4:])"
+> ```
 
 Todos los puertos se publican únicamente en `127.0.0.1`. Los servicios se reparten en tres redes internas: `datos` (db y backend), `ia` (backend y mcp) y `web` (frontend y backend). Así, el MCP y el frontend no pueden alcanzar PostgreSQL.
 
@@ -126,6 +135,12 @@ cd frontend; npm run dev
 ```
 
 Solo en desarrollo, `http://localhost:5173/desarrollo/componentes` muestra el catálogo de componentes reutilizables con datos de demostración. Esa ruta no existe en la compilación de producción. El diseño de la interfaz está documentado en [`specs/interfaz.md`](specs/interfaz.md).
+
+### Facturas de prueba
+
+`tests/facturas/` tiene facturas **ficticias** (PDF, PNG, JPG y un PDF deliberadamente ilegible) que usan las pruebas y sirven para probar la carga a mano. Se generan con `tests/facturas/generar.py`, que no es una dependencia del proyecto.
+
+Ninguna prueba automática llama a OpenAI: el extractor se sustituye por un doble. La lectura real se comprueba aparte, cargando una de esas facturas desde el navegador y pulsando **Leer con IA**.
 
 ## Respaldo y restauración
 

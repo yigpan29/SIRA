@@ -340,7 +340,7 @@ Componentes de layout (`src/components/layout/`) y hooks relacionados:
 
 ## Pruebas
 
-Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red. Con la issue 04 son 375 pruebas en 34 archivos, que cubren productos, proveedores, catálogos, movimientos, filtros en la URL, orden, búsqueda automática, pestañas, chips de filtros, paginación con tamaño de página y cantidades. `src/test/simularApi.ts` simula la API con una tabla de rutas y `src/test/datosInventario.ts` tiene datos ficticios con la forma de los esquemas.
+Vitest + Testing Library + jsdom (decisión de la dirección, AGENTS §10): `npm test`. 117 pruebas en 15 archivos cubren navegación, menú lateral plegable (control único, contraer a iconos, tooltips, Esc y preferencia guardada), menú móvil (incluido el cambio a escritorio), `BotonIcono`, `Tarjeta`, `EncabezadoPagina`, campana, modales, avisos, tabla, paginación, filtros, formulario y estado de servicios. `src/test/simularSalud.ts` sustituye `fetch` para que ninguna prueba use la red. Con la issue 04 son 375 pruebas en 34 archivos, que cubren productos, proveedores, catálogos, movimientos, filtros en la URL, orden, búsqueda automática, pestañas, chips de filtros, paginación con tamaño de página y cantidades. Con la issue 05 son 410 pruebas en 37 archivos: la validación del archivo antes de subirlo, la carga por arrastre y por selección, el listado por estado, la pantalla de revisión (documento, datos leídos, líneas, coincidencias, avisos, fallos del servicio) y la fecha sin hora de la factura. `src/test/datosEntradas.ts` añade los constructores de las entradas. `src/test/simularApi.ts` simula la API con una tabla de rutas y `src/test/datosInventario.ts` tiene datos ficticios con la forma de los esquemas.
 
 Accesibilidad adicional:
 
@@ -348,3 +348,37 @@ Accesibilidad adicional:
 - Abierto en móvil, el menú es un panel modal (`role="dialog"`, `aria-modal`); el resto de la página, incluido el enlace de salto, queda inerte. Al pasar a escritorio se cierra.
 - Al navegar, el foco pasa a `main#contenido` sin anillo sobre la hoja. Las redirecciones (`/` → `/dashboard`) no mueven el foco.
 - El estado de servicios distingue "Sin conexión con el servidor" (sin respuesta) de "El servidor respondió con un error" (respuesta 5xx o inválida).
+
+---
+
+## Entradas de inventario — issue 05 (RF-19 a RF-27)
+
+Dos pantallas: el archivador de facturas y la mesa de revisión.
+
+### Listado (`/entradas`)
+
+La **bandeja de recepción** va arriba, antes que la tabla: lo primero que se hace aquí es dejar una factura que acaba de llegar con la mercancía. No es el rectángulo de línea discontinua con una nube de todas partes; es una bandeja de papel con el filo de tinta del menú a la izquierda, como la ficha de kárdex. Al arrastrar un archivo encima, el filo se vuelve cinta de señalización amarilla —el mismo amarillo del anillo de foco— y la bandeja "se abre" para recibir. Se puede arrastrar y soltar o elegir el archivo: en una tableta junto a la mercancía, lo segundo es lo único cómodo.
+
+Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Todas), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+
+### Revisión (`/entradas/:id`)
+
+El documento a la izquierda y lo que se leyó de él a la derecha, para comparar sin cambiar de pantalla (RF-27). Por debajo de 68 rem las columnas se apilan y el documento va primero: sin verlo no se revisa nada.
+
+- **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
+- **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. La conciliación compara la suma de las líneas con el **subtotal**, no con el total.
+- **Líneas:** una tabla con el concepto, las cifras a la derecha y una columna "En el catálogo" que dice, con insignia y una frase, si el producto ya está registrado, si hay varios parecidos o si es nuevo.
+
+**«No legible», nunca un cero.** Es la regla de esta pantalla. En el contrato (PRD §8.1) `null` significa «no se pudo leer», y escribirlo como `0.00` sería inventar un dato. Todo valor ausente se escribe «No legible» en gris y cursiva, y quien revisa distingue de un vistazo un total de cero de un total que no se leyó. Lo mismo con el proveedor: si la factura no dejó leer el nombre, el campo lo dice en lugar de quedarse en blanco.
+
+Lo que la IA anotó mientras leía (`advertencias`) se presenta como **"Anotación de la lectura"**, en tono de advertencia, no de error: la factura sí se leyó. El fallo del servicio de lectura es otra cosa y se muestra aparte, con un botón para reintentar.
+
+Nada de esta pantalla guarda cambios. El botón primario es **"Leer con IA"** (o "Volver a leer con IA" si ya se leyó): la lectura se pide a mano, no ocurre al cargar el archivo, para no gastar una llamada sin querer (RNF-13). Corregir líneas y confirmar la entrada son la issue 06.
+
+| Pieza | Función |
+|---|---|
+| `ZonaCarga` | Bandeja de recepción: arrastrar y soltar o elegir archivo, con la validación de formato y tamaño del navegador |
+| `VisorDocumento` | El documento original con su pie de ficha (nombre, formato, tamaño, ampliar, descargar) |
+| `DatoLeido` / `ValorLeido` | Un dato leído con su rótulo; escribe «No legible» cuando falta |
+| `TablaLineasLeidas` | Las líneas de la factura y lo que el catálogo tiene registrado |
+| `InsigniasEntrada` | Estado de la entrada, coincidencia con el catálogo y marca de promoción |

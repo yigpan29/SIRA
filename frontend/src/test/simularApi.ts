@@ -32,6 +32,9 @@ const TABLA_POR_DEFECTO: TablaApi = {
   'GET /api/v1/productos': () => respuestaJson(PAGINA_VACIA),
   'GET /api/v1/proveedores': () => respuestaJson(PAGINA_VACIA),
   'GET /api/v1/categorias': () => respuestaJson([]),
+  // Módulo de la issue 05: sin facturas cargadas por defecto.
+  'GET /api/v1/entradas': () => respuestaJson(PAGINA_VACIA),
+  'GET /api/v1/entradas/conteos': () => respuestaJson([]),
   'GET /api/v1/unidades': () => respuestaJson([]),
   'GET /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'POST /api/v1/sesion': () => respuestaJson(SESION_VALIDA),

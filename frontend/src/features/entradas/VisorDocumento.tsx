@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import { Download, ExternalLink, FileText } from 'lucide-react'
+import { urlDocumento } from '../../api/entradas'
+import type { ArchivoFactura } from '../../types/entradas'
+import { formatearTamano, nombreDeTipo } from './validacionArchivo'
+import estilos from './VisorDocumento.module.css'
+
+/**
+ * El documento original, al lado de lo que se leyó de él (RF-27).
+ *
+ * Una imagen se muestra tal cual. Un PDF se muestra en un `<object>`: lo dibuja el visor
+ * del propio navegador, sin traer una biblioteca de PDF al paquete (AGENTS §12). Si el
+ * navegador no sabe mostrarlo, queda el enlace para abrirlo en otra pestaña.
+ *
+ * El archivo se pide al backend con la cookie de sesión: no está en ninguna ruta pública
+ * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación.
+ */
+export function VisorDocumento({ entradaId, archivo }: { entradaId: number; archivo: ArchivoFactura }) {
+  const [falloImagen, setFalloImagen] = useState(false)
+  const url = urlDocumento(entradaId)
+  const esImagen = archivo.tipo_mime.startsWith('image/')
+
+  const respaldo = (texto: string, accion: string) => (
+    <div className={estilos.respaldo}>
+      <FileText aria-hidden="true" size={28} strokeWidth={1.5} />
+      <p>{texto}</p>
+      <a className={estilos.enlace} href={url} target="_blank" rel="noreferrer">
+        <ExternalLink aria-hidden="true" size={16} />
+        {accion}
+      </a>
+    </div>
+  )
+
+  return (
+    <figure className={estilos.visor}>
+      <div className={estilos.lamina}>
+        {esImagen ? (
+          falloImagen ? (
+            respaldo('No se pudo mostrar la imagen aquí.', 'Abrirla en otra pestaña')
+          ) : (
+            <img
+              className={estilos.imagen}
+              src={url}
+              alt={`Factura cargada: ${archivo.nombre_original}`}
+              onError={() => setFalloImagen(true)}
+            />
+          )
+        ) : (
+          <object
+            className={estilos.pdf}
+            data={url}
+            type={archivo.tipo_mime}
+            aria-label={`Factura ${archivo.nombre_original}`}
+          >
+            {respaldo('Tu navegador no muestra el PDF aquí.', 'Abrirlo en otra pestaña')}
+          </object>
+        )}
+      </div>
+      <figcaption className={estilos.pie}>
+        <span className={estilos.identificacion}>
+          <span className={estilos.nombre} title={archivo.nombre_original}>
+            {archivo.nombre_original}
+          </span>
+          <span className={estilos.datos}>
+            {nombreDeTipo(archivo.tipo_mime)} · {formatearTamano(archivo.tamano_bytes)}
+          </span>
+        </span>
+        <span className={estilos.acciones}>
+          <a className={estilos.enlace} href={url} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" size={16} />
+            Ampliar
+          </a>
+          <a className={estilos.enlace} href={urlDocumento(entradaId, true)}>
+            <Download aria-hidden="true" size={16} />
+            Descargar
+          </a>
+        </span>
+      </figcaption>
+    </figure>
+  )
+}

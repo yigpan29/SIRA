@@ -172,3 +172,43 @@ La sesión del navegador se abrió con la cuenta del `.env` local sin que la con
 | Frontend: borrador de filtros que no sigue a la URL | Prueba del enlace del menú |
 
 **Revisión de código:** un agente en modo solo lectura no encontró defectos críticos. Señaló 2 importantes y 7 menores, todos corregidos con su prueba salvo la nota de documentación, que se resolvió en `specs/`. El detalle está en `AI_DEVELOPMENT_LOG.md`.
+
+---
+
+## Issue 05 — Procesamiento inteligente de facturas (RF-19 a RF-26)
+
+Verificado el 2026-12-09 contra la pila completa en Docker (`db`, `backend`, `mcp`, `frontend`) y con llamadas reales a OpenAI.
+
+| Criterio | Verificación y evidencia | Estado |
+|---|---|---|
+| Se cargan facturas en imagen y PDF, por selección y arrastre (RF-19) | **Navegador:** arrastrar `factura-ficticia.pdf` sobre la bandeja creó la entrada n.º 2 y abrió su revisión; el campo de archivo acepta PDF, JPEG y PNG. **API:** `POST /entradas` con `factura-ficticia.png` → `201`, 44 873 bytes guardados | Cumplido |
+| Se valida formato, tamaño e integridad (RF-19, RNF-04) | 26 pruebas de `services/archivos`: tipo declarado, extensión, tamaño y **firma real** del archivo (un `.pdf` que no es PDF se rechaza; el `.parcial` se borra). 9 pruebas de la validación del navegador | Cumplido |
+| El backend llama a OpenAI por el MCP (RF-19, PRD §8) | **Real, extremo a extremo:** `POST /entradas/1/procesar` → `200` en **3.7 s**, `extraccion_modelo = gpt-5.4-mini`. Registro del MCP: `POST https://api.openai.com/v1/responses` desde el contenedor `mcp`, que no tiene acceso a la red de datos | Cumplido |
+| Se extraen los datos generales (RF-20) | Lectura real de la factura ficticia: `A-00123`, 2026-11-28, USD, subtotal 835.00, impuesto 58.45, total 893.45 — los valores impresos en el documento | Cumplido |
+| Se extraen las líneas con sus detalles (RF-21, RF-22) | Las 5 líneas, con código, descripción, cantidad, unidad, costo e importe. La línea `ALA-20 (PROMOCION)` llegó con `promocion_sugerida: true` | Cumplido |
+| Se identifican productos y proveedores existentes (RF-23) | **PostgreSQL:** la línea `CEM-42` coincidió con `CEM-001 Cemento gris 42.5 kg` por nombre; las otras cuatro, `NUEVO`. El proveedor leído (`MATERIALES DEL ISTMO, S.A.`, RUC 8-NT-2-2024) no está en el catálogo → `NUEVO`. 12 pruebas más de coincidencia por RUC, nombre, código de proveedor y código interno | Cumplido |
+| Se detecta información incompleta, ilegible o ambigua (RF-24) | **Real:** un PDF casi vacío devolvió todos los campos en `null` más la anotación del modelo, y la pantalla lo muestra como «No legible», nunca como 0. Aviso `DATOS_INCOMPLETOS` con los campos que faltan, en singular y en plural | Cumplido |
+| Se detectan facturas posiblemente duplicadas (RF-25) | Pruebas de `DUPLICADO_REGISTRADO` (proveedor + número ya registrados), `DUPLICADO_BORRADOR` y `ARCHIVO_REPETIDO` (mismo SHA-256), con enlace a la entrada implicada | Cumplido |
+| Errores, tiempos de espera y reintentos controlados (RF-26, RNF-13) | **Real:** con una clave inválida, `503` "El servicio de lectura rechazó las credenciales configuradas.", **sin reintentar** (un solo `POST` a OpenAI) y con el fallo anotado en auditoría. Pruebas de los cinco fallos (`503`, `504`, `502`, `422`) y de que un fallo no destruye lo leído antes | Cumplido |
+| La IA no modifica la base de datos (RN-01, restricción de la issue) | **PostgreSQL tras la lectura real:** `factura.proveedor_id` nulo, los 5 `entrada_detalle.producto_id` nulos, `tipo_costo` nulo, **0 movimientos nuevos** (22 antes y después), 0 productos y 0 proveedores creados. Auditoría: `ENTRADA_CREADA`, `LECTURA_FALLIDA`, `FACTURA_PROCESADA` | Cumplido |
+| No se procesa sin acción explícita (RNF-13) | `POST /entradas` deja la entrada en `BORRADOR` y no llama a la IA; hay que pulsar "Leer con IA". Volver a leer exige `forzar=true`; sin él, `409` | Cumplido |
+| El documento original solo se sirve con sesión (RNF-04, CP-18) | `GET /entradas/{id}/archivo` es privado, con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`. El archivo vive en un volumen privado, fuera de toda ruta pública | Cumplido |
+| La clave de OpenAI nunca llega al frontend (RNF-03) | Solo el servicio `mcp` la recibe. Ni el backend ni el frontend la tienen; los registros del MCP no la escriben | Cumplido |
+
+**CP cubiertos:** CP-01 (carga y lectura de una factura legible), CP-02 (líneas con sus detalles), CP-03 (documento ilegible → advertencia recuperable, no error), CP-18 (el archivo exige sesión). CP-04 a CP-14 y CP-16 dependen de la confirmación de entradas (issue 06).
+
+**Decisión pendiente resuelta (AGENTS §13.1):** `gpt-5.4-mini` está disponible y **acepta PDF directamente**, sin convertir a imagen. Verificado con lecturas reales de PNG (3.5 s), PDF (3.9 s) y un PDF ilegible (2.1 s, todos los campos `null` y tres advertencias).
+
+### Defectos encontrados y corregidos durante la verificación
+
+| Defecto | Cómo se encontró | Corrección |
+|---|---|---|
+| El aviso de datos incompletos dejaba un hueco cuando faltaba **un solo** dato ("No se pudo leer . ") | Lectura real en el navegador | Se construye la lista con el caso de un elemento, y el verbo concuerda ("Complétalo" / "Complétalos"). Prueba añadida |
+| El proveedor leído no se podía mostrar: la API no lo exponía si no estaba en el catálogo | Lectura real en el navegador (el campo salía «No legible» con la factura delante) | `nombre_leido` y `ruc_leido` en `CoincidenciaProveedorSalida`. Prueba añadida |
+| La "Diferencia" comparaba la suma de las líneas con el **total**, que lleva impuestos: marcaba descuadre siempre | Lectura real (diferencia de 58.45, justo el ITBMS) | Se concilia contra el subtotal, como hace el backend |
+| El campo del proveedor quedaba en blanco con solo la insignia cuando no había nombre legible | Lectura real de un PDF casi vacío | `DatoLeido` detecta el valor ausente aunque lleve insignia o nota. Prueba añadida |
+| "Anotación de la lectura" se presentaba como error ("No se pudo leer la factura") cuando la factura sí se había leído | Lectura real | Tono de advertencia y título propio |
+| El motivo de la coincidencia se mostraba crudo ("nombre") | Lectura real | Se escribe como frase: "Encontrado por nombre." |
+| Dos proveedores parecidos no se detectaban como ambiguos | Prueba de la API en rojo | `_proveedores_parecidos` compara en los dos sentidos y por palabras características |
+
+**Defecto preexistente corregido:** `test_iniciar_sesion_de_nuevo_revoca_la_sesion_anterior` (issue 03) fallaba por cómo la prueba reponía la cookie: dejaba dos cookies en el tarro y el servidor se quedaba con la válida. Se comprobó que **la aplicación es correcta** (la cookie revocada sola devuelve `401`) y se corrigió la prueba.

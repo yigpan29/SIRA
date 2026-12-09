@@ -250,8 +250,11 @@ def test_iniciar_sesion_de_nuevo_revoca_la_sesion_anterior(cliente: TestClient, 
     assert filas[0][0] == hashlib.sha256(anterior.encode()).hexdigest()
 
     assert cliente.get("/api/v1/sesion").status_code == 200
-    cliente.cookies.set(NOMBRE_COOKIE, anterior, path="/api")
-    assert cliente.get("/api/v1/sesion").status_code == 401
+    # La cookie revocada se envía sola: `cookies.set` dejaría las dos en el tarro (la del
+    # servidor lleva dominio y esta no), el cliente mandaría ambas y el servidor se
+    # quedaría con la última, que es la válida. Así se comprueba lo que importa.
+    respuesta = cliente.get("/api/v1/sesion", headers={"Cookie": f"{NOMBRE_COOKIE}={anterior}"})
+    assert respuesta.status_code == 401
 
 
 # ---------- 8. Cache-Control ----------

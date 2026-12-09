@@ -104,8 +104,18 @@ export function conUnidad(texto: string, abreviatura: string, opciones?: { conSi
  * los 4 de la columna: "12.50 USD", "0.1234 USD".
  */
 export function formatearCosto(texto: string): string {
+  return formatearImporte(texto, 'USD')
+}
+
+/**
+ * Importe en la moneda que indica el documento. Una factura en otra moneda conserva la
+ * suya: SIRA no convierte nada sin una tasa validada (RN-20). Sin moneda legible se
+ * muestra la cifra sola, para no afirmar una que no está en la factura.
+ */
+export function formatearImporte(texto: string, moneda: string | null): string {
   const valor = desdeEscalado(aEscalado(texto))
   const [entera, decimales = ''] = valor.split('.')
   const miles = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${miles}.${decimales.padEnd(2, '0')} USD`
+  const cifra = `${miles}.${decimales.padEnd(2, '0')}`
+  return moneda ? `${cifra} ${moneda}` : cifra
 }
