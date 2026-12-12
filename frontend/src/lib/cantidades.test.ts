@@ -7,7 +7,7 @@ import {
   errorFactor,
   esNegativa,
   formatearCantidad,
-  formatearCosto,
+  formatearImporte,
   normalizarDecimal,
   restar,
   sinCerosSobrantes,
@@ -153,11 +153,11 @@ describe('formatearCantidad', () => {
   })
 })
 
-describe('formatearCosto', () => {
-  it('muestra al menos 2 decimales y hasta 4, en USD', () => {
-    expect(formatearCosto('12.5000')).toBe('12.50 USD')
-    expect(formatearCosto('0.1234')).toBe('0.1234 USD')
-    expect(formatearCosto('1500.0000')).toBe('1,500.00 USD')
+describe('formatearImporte', () => {
+  it('muestra al menos 2 decimales y hasta 4, en dólares', () => {
+    expect(formatearImporte('12.5000')).toBe('$12.50')
+    expect(formatearImporte('0.1234')).toBe('$0.1234')
+    expect(formatearImporte('1500.0000')).toBe('$1,500.00')
   })
 })
 

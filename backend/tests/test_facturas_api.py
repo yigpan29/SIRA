@@ -47,7 +47,7 @@ def registrar_factura(
     entrada = agregar_linea_ok(
         api, entrada["id"], producto_id=producto_id, **{**LINEA_BASICA, "cantidad": cantidad}
     )
-    entrada = corregir_ok(api, entrada["id"], numero=numero, fecha=fecha, moneda="USD", **otros)
+    entrada = corregir_ok(api, entrada["id"], numero=numero, fecha=fecha, **otros)
     resultado = confirmar_ok(api, entrada["id"])
     return resultado["entrada"]["factura"]
 
@@ -86,7 +86,6 @@ def test_el_listado_muestra_lo_que_pide_el_requisito(api: TestClient) -> None:
     assert fila["numero_original"] == "A-00123"
     assert fila["fecha"] == "2026-12-02"
     assert fila["proveedor"]["nombre_comercial"] == "Materiales del Istmo"
-    assert fila["moneda"] == "USD"
     assert fila["subtotal"] == "360.00"
     assert fila["impuesto"] == "25.20"
     assert fila["total"] == "385.20"

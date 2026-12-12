@@ -130,3 +130,35 @@
   color: var(--grafito-suave);
   font-size: var(--texto-s);
 }
+
+/* Franja de contadores sobre la tabla: separa la cabecera de la tarjeta de los renglones
+   sin convertirse en otra cabecera. */
+.barraLineas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-3);
+  padding: var(--e-2) var(--e-4);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+/* La tarjeta de líneas llega al borde: lo que no es tabla recupera su margen. */
+.conRelleno {
+  padding: var(--e-4);
+}
+
+.quitarFiltro {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--azul-calco);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.quitarFiltro:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}

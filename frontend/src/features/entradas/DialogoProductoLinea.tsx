@@ -14,7 +14,7 @@ import type { CambiosLinea, LineaEntrada, ProductoPropuesto } from '../../types/
 import { etiquetaOpcion, type CatalogosProducto } from '../productos/useCatalogosProducto'
 import estilos from './DialogoProductoLinea.module.css'
 
-const PRODUCTOS_POR_PAGINA = 8
+const PRODUCTOS_POR_PAGINA = 12
 
 /**
  * A qué producto corresponde una línea de la factura (RF-28), o cuál hay que registrar
@@ -104,6 +104,7 @@ export function DialogoProductoLinea({
       {pestana === 'catalogo' ? (
         <BuscadorProductos
           linea={linea}
+          catalogos={catalogos}
           guardando={guardando}
           alElegir={(productoId) => guardar({ producto_id: productoId, producto_nuevo: null })}
         />
@@ -119,69 +120,153 @@ export function DialogoProductoLinea({
   )
 }
 
-/** Búsqueda en el catálogo, con los candidatos que ya encontró el backend arriba (RF-23). */
+/**
+ * El catálogo, para elegir sin escribir. La búsqueda arranca con lo que dice la factura
+ * —casi siempre es lo que se busca (RF-23)—, pero se quita de un clic y entonces la lista
+ * es el catálogo entero, acotable por categoría y ampliable de página en página. Antes al
+ * resto del catálogo solo se llegaba escribiendo, que es justo lo que no se sabe cuando la
+ * factura nombra el producto de otra manera.
+ */
 function BuscadorProductos({
   linea,
+  catalogos,
   guardando,
   alElegir,
 }: {
   linea: LineaEntrada
+  catalogos: CatalogosProducto | null
   guardando: boolean
   alElegir: (productoId: number) => void
 }) {
-  // La búsqueda empieza por lo que dice la factura: casi siempre es lo que se busca.
   const [busqueda, setBusqueda] = useState(linea.codigo ?? linea.descripcion ?? '')
+  const [categoria, setCategoria] = useState('')
+  const [porPagina, setPorPagina] = useState(PRODUCTOS_POR_PAGINA)
   const consulta = useConsulta(
     (senal) =>
-      listarProductos({ busqueda: busqueda.trim() || undefined, por_pagina: PRODUCTOS_POR_PAGINA }, senal),
-    [busqueda],
+      listarProductos(
+        {
+          busqueda: busqueda.trim() || undefined,
+          categoria_id: categoria ? Number(categoria) : undefined,
+          orden: 'nombre',
+          por_pagina: porPagina,
+        },
+        senal,
+      ),
+    [busqueda, categoria, porPagina],
   )
   const productos = consulta.datos?.elementos ?? []
+  const total = consulta.datos?.total ?? 0
+  const acotado = busqueda.trim() !== '' || categoria !== ''
+
+  // Cambiar de filtro vuelve a la primera tanda: lo que se amplió era para la anterior.
+  const filtrarPor = (texto: string) => {
+    setPorPagina(PRODUCTOS_POR_PAGINA)
+    setBusqueda(texto)
+  }
+  const porCategoria = (valor: string) => {
+    setPorPagina(PRODUCTOS_POR_PAGINA)
+    setCategoria(valor)
+  }
+  const verTodo = () => {
+    setPorPagina(PRODUCTOS_POR_PAGINA)
+    setBusqueda('')
+    setCategoria('')
+  }
 
   return (
     <div className={estilos.buscador}>
-      <CampoBusqueda
-        etiqueta="Buscar un producto por código o nombre"
-        valor={busqueda}
-        alBuscar={setBusqueda}
-        placeholder="Código interno, nombre o código del proveedor"
-      />
+      <div className={estilos.filtros}>
+        <CampoBusqueda
+          etiqueta="Buscar un producto por código o nombre"
+          valor={busqueda}
+          alBuscar={filtrarPor}
+          placeholder="Código interno, nombre o código del proveedor"
+        />
+        <Campo etiqueta="Categoría">
+          <Selector
+            value={categoria}
+            onChange={(evento) => porCategoria(evento.target.value)}
+            disabled={catalogos === null}
+          >
+            <option value="">Todas las categorías</option>
+            {(catalogos?.categorias ?? []).map((categoriaProducto) => (
+              <option key={categoriaProducto.id} value={categoriaProducto.id}>
+                {etiquetaOpcion(categoriaProducto.nombre, categoriaProducto.activo)}
+              </option>
+            ))}
+          </Selector>
+        </Campo>
+      </div>
+
       {consulta.cargando && productos.length === 0 ? (
         <IndicadorCarga texto="Buscando productos…" />
       ) : consulta.error ? (
         <Alerta tono="error" titulo="No se pudo buscar">
           {consulta.error}
         </Alerta>
-      ) : productos.length === 0 ? (
-        <p className={estilos.vacio}>
-          Ningún producto coincide con «{busqueda.trim()}». Si no está en el catálogo,
-          regístralo en la otra pestaña.
-        </p>
       ) : (
-        <ul className={estilos.resultados}>
-          {productos.map((producto) => {
-            const elegido = linea.producto_id === producto.id
-            return (
-              <li key={producto.id}>
+        <>
+          <p className={estilos.recuento}>
+            <span>
+              {productos.length === 0
+                ? 'Ningún producto del catálogo coincide.'
+                : total > productos.length
+                  ? `Mostrando ${productos.length} de ${total}${acotado ? ' que coinciden' : ' productos del catálogo'}.`
+                  : acotado
+                    ? `${total} ${total === 1 ? 'producto coincide' : 'productos coinciden'}.`
+                    : `${total} ${total === 1 ? 'producto' : 'productos'} en el catálogo.`}
+            </span>
+            {acotado && (
+              <button type="button" className={estilos.verTodo} onClick={verTodo}>
+                Ver todo el catálogo
+              </button>
+            )}
+          </p>
+
+          {productos.length === 0 ? (
+            <p className={estilos.vacio}>
+              Afina la búsqueda, elige otra categoría o, si el producto todavía no está en el
+              catálogo, regístralo en la otra pestaña.
+            </p>
+          ) : (
+            <>
+              <ul className={estilos.resultados}>
+                {productos.map((producto) => {
+                  const elegido = linea.producto_id === producto.id
+                  return (
+                    <li key={producto.id}>
+                      <button
+                        type="button"
+                        className={elegido ? estilos.resultadoElegido : estilos.resultado}
+                        disabled={guardando || !producto.activo}
+                        onClick={() => alElegir(producto.id)}
+                      >
+                        <span className={estilos.codigoProducto}>{producto.codigo_interno}</span>
+                        <span className={estilos.nombreProducto}>
+                          {etiquetaOpcion(producto.nombre, producto.activo)}
+                        </span>
+                        <span className={estilos.detalleProducto}>
+                          {conUnidad(producto.existencias, producto.unidad_base.abreviatura)} en existencias
+                          {elegido ? ' · asociado a esta línea' : ''}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {total > productos.length && (
                 <button
                   type="button"
-                  className={elegido ? estilos.resultadoElegido : estilos.resultado}
-                  disabled={guardando || !producto.activo}
-                  onClick={() => alElegir(producto.id)}
+                  className={estilos.masProductos}
+                  disabled={consulta.cargando}
+                  onClick={() => setPorPagina((actual) => actual + PRODUCTOS_POR_PAGINA)}
                 >
-                  <span className={estilos.codigoProducto}>{producto.codigo_interno}</span>
-                  <span className={estilos.nombreProducto}>
-                    {etiquetaOpcion(producto.nombre, producto.activo)}
-                  </span>
-                  <span className={estilos.detalleProducto}>
-                    {conUnidad(producto.existencias, producto.unidad_base.abreviatura)} en existencias
-                    {elegido ? ' · asociado a esta línea' : ''}
-                  </span>
+                  Ver más productos
                 </button>
-              </li>
-            )
-          })}
-        </ul>
+              )}
+            </>
+          )}
+        </>
       )}
     </div>
   )

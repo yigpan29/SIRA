@@ -13,6 +13,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from app.configuracion import CUERPO_MAXIMO_BYTES
 from app.contrato import ResultadoProcesamiento
 from app.lector_openai import leer_factura
 
@@ -66,7 +67,9 @@ seguridad = TransportSecuritySettings(
 
 def crear_app() -> Starlette:
     """Crea la aplicación ASGI; cada instancia tiene su propio gestor de sesiones."""
-    return servidor.streamable_http_app(transport_security=seguridad)
+    return servidor.streamable_http_app(
+        transport_security=seguridad, max_request_body_size=CUERPO_MAXIMO_BYTES
+    )
 
 
 app = crear_app()

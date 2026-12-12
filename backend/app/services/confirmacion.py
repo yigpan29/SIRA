@@ -43,6 +43,7 @@ from app.services.entradas import (
     MENSAJE_NO_EDITABLE,
     EstadoNoPermitido,
     NoEncontrada,
+    factor_efectivo,
     obtener,
 )
 from app.services.integridad import traducir_unicidad
@@ -148,20 +149,26 @@ def _requisitos_de_linea(bd: Session, detalle: EntradaDetalle) -> list[Requisito
             )
     if detalle.cantidad is None or detalle.cantidad <= CERO:
         requisitos.append(Requisito(f"Línea {numero}: escribe la cantidad de la factura.", detalle.id))
-    if detalle.factor_conversion is None or detalle.factor_conversion <= CERO:
-        requisitos.append(
-            Requisito(
-                f"Línea {numero}: confirma cuántas unidades base trae cada "
-                f"{detalle.unidad or 'unidad'} de la factura.",
-                detalle.id,
+    factor = factor_efectivo(bd, detalle)
+    if factor is None or factor <= CERO:
+        # Sin producto todavía no hay unidad base con la que comparar: el requisito de
+        # arriba ya dice qué hacer, y repetirlo aquí solo añade ruido.
+        if detalle.producto_id is not None or detalle.producto_nuevo is not None:
+            requisitos.append(
+                Requisito(
+                    f"Línea {numero}: confirma cuántas unidades base trae cada "
+                    f"{detalle.unidad or 'unidad'} de la factura.",
+                    detalle.id,
+                )
             )
-        )
     if detalle.costo_unitario is None:
         requisitos.append(Requisito(f"Línea {numero}: escribe el costo unitario.", detalle.id))
-    if detalle.tipo_costo is None:
+    if costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento) is None:
         requisitos.append(
             Requisito(
-                f"Línea {numero}: indica si el costo es normal o promocional.", detalle.id
+                f"Línea {numero}: tiene descuento; indica si el costo es normal o "
+                "promocional.",
+                detalle.id,
             )
         )
     if not requisitos:
@@ -170,7 +177,7 @@ def _requisitos_de_linea(bd: Session, detalle: EntradaDetalle) -> list[Requisito
                 cantidad=detalle.cantidad,
                 costo_unitario=detalle.costo_unitario,
                 descuento=detalle.descuento,
-                factor_conversion=detalle.factor_conversion,
+                factor_conversion=factor,
             )
         except costos.CostoNegativo:
             requisitos.append(
@@ -384,12 +391,18 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
         factura.proveedor_id = proveedor_id
         bd.flush()
 
-    moneda = factura.moneda if factura is not None else None
     aplicadas: list[LineaAplicada] = []
     creados = 0
     codigos_aprendidos: dict[str, int] = {}
 
     for detalle in sorted((d for d in entrada.detalles if d.incluido), key=lambda d: d.orden):
+        # El factor derivado de la unidad base y la clasificación normal por defecto se
+        # escriben en la línea antes de registrar nada: lo que queda en la factura y en el
+        # historial es explícito, no una regla que haya que volver a aplicar para leerlo.
+        # Va antes de crear el producto: el factor de uno nuevo se deduce de la propuesta, y
+        # al crearlo la propuesta se borra de la línea.
+        detalle.factor_conversion = factor_efectivo(bd, detalle)
+        detalle.tipo_costo = costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento)
         if detalle.producto_nuevo is not None:
             producto = _crear_producto(bd, detalle, proveedor_id, actor_id)
             producto_creado = True
@@ -426,7 +439,6 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
             bd,
             producto,
             costo_nuevo=costo_neto,
-            moneda=moneda,
             tipo=detalle.tipo_costo,
             proveedor_id=proveedor_id,
             entrada_detalle_id=detalle.id,

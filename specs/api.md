@@ -297,7 +297,7 @@ La vista de revisión se **calcula en cada consulta** contra el catálogo del mo
 
 - `proveedor_sugerido`: `tipo` (`EXACTA` | `AMBIGUA` | `NUEVO`), `motivo`, `proveedor` (solo con `EXACTA`), `candidatos`, y `nombre_leido` / `ruc_leido` tal como vienen en la factura.
 - `lineas[]`: los valores leídos más `coincidencia` (misma forma, con `producto`, `candidatos` y `factor_conversion_conocido`) y `observaciones` (lo que no se pudo leer de esa línea, RF-24).
-- `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN`, `LECTURA` (lo que la IA anotó) y `MONEDA`. Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
+- `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN` y `LECTURA` (lo que la IA anotó). Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
 - `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Se concilia con el **subtotal**, no con el total (el total lleva impuestos).
 
 ### `POST /entradas/{id}/archivo` — sustituir el documento (`multipart/form-data`)
@@ -341,7 +341,7 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 | Ruta | Qué hace |
 |---|---|
 | `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id` y `motivo`. Sin factura no se inventa un documento fiscal: el motivo es lo que identifica el origen (RN-10). |
-| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `moneda`, `subtotal`, `descuento`, `impuesto`, `total`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
+| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `subtotal`, `descuento`, `impuesto`, `total`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
 | `POST /entradas/{id}/lineas` | Añade una línea a mano (RF-31). |
 | `PATCH /entradas/{id}/lineas/{linea_id}` | Corrige una línea: `producto_id`, `producto_nuevo`, `codigo`, `descripcion`, `cantidad`, `unidad`, `factor_conversion`, `costo_unitario`, `descuento`, `tipo_costo`, `incluido`. |
 | `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
@@ -355,6 +355,10 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 - `lineas[].leida`: `true` si vino del documento. La interfaz las excluye en vez de borrarlas.
 - `lineas[].producto`, `producto_nuevo`, `cantidad_base`, `costo_neto`, `variacion`, `existencias_anterior`, `existencias_resultantes`: **la previsualización de lo que entraría si se confirmara ahora** (RF-32). La calcula el mismo servicio de costos que usará la confirmación, así que lo que se ve es lo que se registrará (RN-12).
 - `variacion`: `costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje` y `sentido` (`SUBE` | `BAJA` | `IGUAL` | `SIN_REFERENCIA`). Con costo anterior nulo o cero, `porcentaje` es **`null`** y la interfaz escribe `N/D`: nunca un 0 % inventado (RN-13).
+- `lineas[].factor_efectivo` y `lineas[].tipo_costo_efectivo`: **con qué se registraría la línea aunque nadie lo haya escrito.** `factor_conversion` y `tipo_costo` siguen siendo lo que la persona eligió —`null` si no eligió nada—; los campos `_efectivo` son el valor por omisión que aplicaría la confirmación:
+  - **factor:** el escrito, o `1` cuando la unidad de la factura es la unidad base del producto. RN-05 solo exige confirmar el factor «si la factura usa otra presentación»; con la misma unidad no hay presentación que convertir. Sin producto asociado no hay unidad base con la que comparar y vale `null`.
+  - **clasificación:** la elegida, o `NORMAL` cuando la línea **no tiene descuento**. Con descuento vale `null` y queda un requisito, porque ahí la diferencia entre rebaja y promoción decide si se mueve el costo habitual (RN-14, RN-16).
+  - Un `null` en estos campos siempre viene acompañado de su requisito. Al confirmar, el valor efectivo **se escribe en la línea**: en la factura registrada y en el historial no queda una regla por volver a aplicar, queda el dato.
 - `requisitos[]`: `{ mensaje, linea_id }`, todo lo que falta para poder confirmar, y `puede_confirmarse`. La pantalla bloquea el botón con ese valor y **el servidor lo vuelve a comprobar** al recibir la petición: la validación de la interfaz y la del backend son literalmente la misma función (AGENTS §6).
 
 ### `POST /entradas/{id}/confirmar` — registrar la entrada (RF-33)

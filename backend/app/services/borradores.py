@@ -65,7 +65,6 @@ CAMPOS_GENERALES = frozenset(
         "motivo",
         "numero",
         "fecha",
-        "moneda",
         "subtotal",
         "descuento",
         "impuesto",
@@ -73,7 +72,7 @@ CAMPOS_GENERALES = frozenset(
     }
 )
 # Campos de la factura que, si vienen, obligan a que la entrada tenga un documento fiscal.
-CAMPOS_FACTURA = ("numero", "fecha", "moneda", "subtotal", "descuento", "impuesto", "total")
+CAMPOS_FACTURA = ("numero", "fecha", "subtotal", "descuento", "impuesto", "total")
 
 CAMPOS_LINEA = frozenset(
     {
@@ -271,12 +270,9 @@ def _aplicar_factura(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]) 
         numero = (cambios["numero"] or "").strip() or None
         factura.numero_original = numero
         factura.numero_normalizado = normalizar_numero(numero)
-    for campo in ("fecha", "moneda", "subtotal", "descuento", "impuesto", "total"):
+    for campo in ("fecha", "subtotal", "descuento", "impuesto", "total"):
         if campo in cambios:
-            valor = cambios[campo]
-            if campo == "moneda" and isinstance(valor, str):
-                valor = valor.strip().upper() or None
-            setattr(factura, campo, valor)
+            setattr(factura, campo, cambios[campo])
     return factura
 
 
@@ -289,7 +285,6 @@ def _retrato_general(entrada: Entrada) -> dict[str, Any]:
             "motivo": entrada.motivo,
             "numero": factura.numero_original if factura else None,
             "fecha": factura.fecha if factura else None,
-            "moneda": factura.moneda if factura else None,
             "subtotal": factura.subtotal if factura else None,
             "descuento": factura.descuento if factura else None,
             "impuesto": factura.impuesto if factura else None,

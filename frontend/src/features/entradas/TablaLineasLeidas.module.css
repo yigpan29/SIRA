@@ -1,5 +1,5 @@
-/* Renglones de la factura. La columna del concepto manda; las cifras van a la derecha
-   con cifras tabulares, como en la columna de importes de un albarán. */
+/* Renglones de la factura, como en un albarán de almacén: el código va en una etiqueta de
+   estante y la cantidad y el importe son las cifras que se leen primero. */
 
 .orden {
   color: var(--grafito-suave);
@@ -8,19 +8,55 @@
 
 .concepto {
   display: grid;
-  gap: 2px;
+  justify-items: start;
+  gap: var(--e-1);
   min-width: 0;
   max-width: 44ch;
+  padding-block: var(--e-1);
 }
 
 .principal {
+  font-size: var(--texto-m);
   font-weight: 600;
 }
 
-.codigo {
-  font-family: var(--fuente-texto);
+/* La etiqueta de estante: canto azul calco y el código en DIN. */
+.etiqueta {
+  padding: 0.0625rem var(--e-2);
+  border: 1px solid var(--azul-calco-borde);
+  border-left: 3px solid var(--azul-calco);
+  border-radius: var(--radio-control);
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco-hundido);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sinCodigo,
+.excluida {
   font-size: var(--texto-xs);
   color: var(--grafito-suave);
+}
+
+.excluida {
+  font-weight: 600;
+}
+
+.cantidad {
+  white-space: nowrap;
+  color: var(--grafito-suave);
+}
+
+.cantidad strong {
+  color: var(--tinta);
+  font-size: var(--texto-xl);
+  font-weight: 600;
+}
+
+.importe {
+  color: var(--tinta);
+  font-size: var(--texto-l);
 }
 
 /* Lo que no se pudo leer de esta línea (RF-24): ámbar, con icono, nunca solo color. */
@@ -61,9 +97,17 @@
 
 .catalogo {
   display: grid;
-  gap: var(--e-1);
+  gap: 2px;
   justify-items: start;
-  max-width: 30ch;
+  min-width: 0;
+  max-width: 34ch;
+}
+
+.hallazgo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-2);
 }
 
 .producto {

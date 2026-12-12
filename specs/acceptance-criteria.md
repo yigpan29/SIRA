@@ -241,7 +241,7 @@ Verificado el 2026-12-09 contra la pila completa en Docker (`db`, `backend`, `mc
 
 **Fuera de alcance, declarado:** RF-35 (reversión de una entrada confirmada) es complementario en el PRD §4 y no se pidió en esta issue; no está implementado. La columna `movimiento_inventario.movimiento_revertido_id` ya existe para cuando se aborde.
 
-**Excepción documentada (RN-20):** `costo_habitual` solo lo mueve una línea normal en la moneda operativa (USD/PAB). Una línea en otra moneda se registra en `historial_costo` con su moneda y **no se convierte**: convertirla exigiría un tipo de cambio que el PRD no define.
+**Moneda (RN-20):** todos los importes de SIRA están en dólares (decisión de la dirección, 2026-12-12). No se muestra ni se corrige la moneda, no hay aviso por otra moneda y toda línea **normal** mueve `costo_habitual`.
 
 ### Defectos encontrados y corregidos durante la verificación
 
@@ -253,3 +253,11 @@ Verificado el 2026-12-09 contra la pila completa en Docker (`db`, `backend`, `mc
 | Tras confirmar, la cabecera seguía mostrando el proveedor **leído** y no el de la entrada | Navegador, tras confirmar | Una vez elegido, manda el proveedor de la entrada |
 | «Existencias: Al asociar el producto» con el producto ya asociado | Navegador | Con producto y sin cantidad se muestran las existencias actuales («0 u11 ahora») |
 | El panel decía «Faltan 16 datos» sobre una lista de dieciséis puntos repetidos | Navegador, entrada leída con 5 líneas | Los requisitos de línea se resumen señalando las líneas, y el número solo se dice cuando coincide con lo enumerado |
+| Una factura con descuento se marcaba como descuadrada sin estarlo | Lectura de una factura real de Lanco (30/08/2025) | El aviso comparaba la suma de las líneas solo contra el subtotal. Cuando el subtotal es anterior al descuento y las líneas ya lo traen aplicado, la diferencia es el descuento exacto. Ahora también se acepta subtotal menos descuento |
+| El pie de la tabla descuadraba las columnas | Navegador, entrada n.º 6 filtrada | `display: flex` sobre un `<td>` le quita su comportamiento de celda; el reparto se movió a un `div` interior |
+| La tabla pedía desplazamiento horizontal sin necesitarlo | Medición en el navegador: 56 px de exceso | Los tooltips de la última columna salían por la derecha; ahora se abren hacia dentro |
+| «1 productos parecidos» | Navegador, factura de Lanco | Concordancia de singular en la sugerencia del catálogo |
+| Elegir el proveedor a mano no volvía a emparejar las líneas | Navegador, entrada n.º 6, con el RUC de Lanco mal leído | El emparejamiento leía `factura.proveedor_id`, vacío mientras la entrada es un borrador. Ahora manda `entrada.proveedor_id`, que es la decisión de la persona (RF-28) |
+| Una factura con descuento se pintaba en rojo en la pantalla | Navegador, entrada n.º 6 ya confirmada | La conciliación estaba escrita cuatro veces y las tres del navegador comparaban solo contra el subtotal. Un único `lib/conciliacion.ts` aplica ahora la regla del servicio (AGENTS §5) |
+| Una entrada confirmada ofrecía «Volver a leer con IA» y «Sustituir documento» | Navegador, tras confirmar la entrada n.º 6 | El backend responde `409` a las dos (RN-09): los botones solo salen mientras la entrada se puede editar |
+| Para asociar una línea había que escribir: el catálogo no se podía recorrer | Navegador, al asociar las 12 líneas de Lanco | El buscador arrancaba con el código de la factura y, si no coincidía, la lista salía vacía. Ahora hay selector de categoría, «Ver todo el catálogo», recuento y «Ver más productos»: se elige sin teclear |

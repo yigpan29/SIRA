@@ -100,22 +100,13 @@ export function conUnidad(texto: string, abreviatura: string, opciones?: { conSi
 }
 
 /**
- * Costo unitario en la moneda operativa USD/PAB (RN-20), con al menos 2 decimales y hasta
- * los 4 de la columna: "12.50 USD", "0.1234 USD".
+ * Importe o costo en dólares, con al menos 2 decimales y hasta los 4 de la columna:
+ * "$12.50", "$0.1234", "-$5.00".
  */
-export function formatearCosto(texto: string): string {
-  return formatearImporte(texto, 'USD')
-}
-
-/**
- * Importe en la moneda que indica el documento. Una factura en otra moneda conserva la
- * suya: SIRA no convierte nada sin una tasa validada (RN-20). Sin moneda legible se
- * muestra la cifra sola, para no afirmar una que no está en la factura.
- */
-export function formatearImporte(texto: string, moneda: string | null): string {
+export function formatearImporte(texto: string): string {
   const valor = desdeEscalado(aEscalado(texto))
-  const [entera, decimales = ''] = valor.split('.')
+  const signo = valor.startsWith('-') ? '-' : ''
+  const [entera, decimales = ''] = valor.replace('-', '').split('.')
   const miles = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  const cifra = `${miles}.${decimales.padEnd(2, '0')}`
-  return moneda ? `${cifra} ${moneda}` : cifra
+  return `${signo}$${miles}.${decimales.padEnd(2, '0')}`
 }

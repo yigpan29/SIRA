@@ -42,8 +42,6 @@ CostoNoNegativo = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4
 NumeroFactura = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 UnidadFactura = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 CodigoLinea = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-# ISO 4217; se guarda en mayúsculas (RN-20).
-Moneda = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=3)]
 
 # --- Documento -----------------------------------------------------------------------
 
@@ -158,7 +156,15 @@ class LineaSalida(BaseModel):
     importe: ImporteSalida | None
     # Sugerencia de la IA; la clasificación definitiva la confirma la persona (RN-16).
     promocion_sugerida: bool | None
+    # Lo que la persona eligió explícitamente, o `null` si no eligió nada.
     tipo_costo: str | None
+    # Con lo que se registraría la línea si se confirmara ahora: el factor implícito
+    # cuando la factura ya viene en la unidad base del producto (RN-05) y `NORMAL` cuando
+    # la línea no tiene descuento (RN-16). `null` significa que falta decidirlo, y
+    # entonces hay un requisito que lo dice. La pantalla los muestra como valor por
+    # omisión, nunca como una elección de la persona.
+    factor_efectivo: FactorSalida | None
+    tipo_costo_efectivo: str | None
     observaciones: list[str]
     incluido: bool
     # `true` si la línea vino del documento: esas no se borran, se excluyen (RF-30).
@@ -197,7 +203,6 @@ class FacturaExtraidaSalida(BaseModel):
     numero_original: str | None
     numero_normalizado: str | None
     fecha: date | None
-    moneda: str | None
     subtotal: ImporteSalida | None
     descuento: ImporteSalida | None
     impuesto: ImporteSalida | None
@@ -314,7 +319,6 @@ class EntradaCorregir(EntradaEstricta):
     motivo: Motivo | None = None
     numero: NumeroFactura | None = None
     fecha: date | None = None
-    moneda: Moneda | None = None
     subtotal: ImporteNoNegativo | None = None
     descuento: ImporteNoNegativo | None = None
     impuesto: ImporteNoNegativo | None = None

@@ -186,7 +186,6 @@ export function ResumenConfirmacion({
   resultado: ResultadoConfirmacion
   entrada: EntradaDetalle
 }) {
-  const moneda = entrada.factura?.moneda ?? null
   const altas = [
     resultado.proveedor_creado_id !== null ? 'un proveedor nuevo' : null,
     resultado.productos_creados === 1
@@ -225,7 +224,7 @@ export function ResumenConfirmacion({
                   : formatearCantidad(aplicada.cantidad_base, { conSigno: true })}{' '}
                 · existencias {formatearCantidad(aplicada.existencias_anterior)} →{' '}
                 {formatearCantidad(aplicada.existencias_posterior)} · costo{' '}
-                {formatearImporte(aplicada.costo_neto, moneda)}
+                {formatearImporte(aplicada.costo_neto)}
               </span>
               <InsigniaVariacion variacion={aplicada.variacion} />
             </li>

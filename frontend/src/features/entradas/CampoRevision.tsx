@@ -20,11 +20,12 @@ export function CampoRevision({
   validar,
   obligatorio = false,
   ancho = 'normal',
-  sufijo,
   inputMode = 'decimal',
   tipo = 'text',
   deshabilitado = false,
   ausente = 'No legible',
+  etiquetaOculta = false,
+  compacto = false,
 }: {
   etiqueta: string
   /** Valor del backend, o `null` si no se pudo leer. */
@@ -35,14 +36,16 @@ export function CampoRevision({
   validar?: (texto: string) => string | null
   obligatorio?: boolean
   ancho?: 'estrecho' | 'normal' | 'ancho'
-  /** Unidad o moneda que se imprime tras el control, como en el talonario. */
-  sufijo?: string | null
   inputMode?: 'decimal' | 'text'
   /** `date` para la fecha de la factura: el navegador ya sabe presentarla y validarla. */
   tipo?: 'text' | 'date'
   deshabilitado?: boolean
   /** Qué sugiere el campo vacío: «Sin dato» cuando no hubo lectura que fallara. */
   ausente?: string
+  /** En una tabla el rótulo lo pone la columna: aquí solo lo lee el lector de pantalla. */
+  etiquetaOculta?: boolean
+  /** Celda de tabla: sin marco en reposo, alineado a la derecha como la columna. */
+  compacto?: boolean
 }) {
   const id = useId()
   const [texto, setTexto] = useState(valor ?? '')
@@ -86,9 +89,10 @@ export function CampoRevision({
     }
   }
 
+  const clases = [estilos.campo, estilos[ancho], compacto ? estilos.compacto : '']
   return (
-    <div className={`${estilos.campo} ${estilos[ancho]}`}>
-      <label className={estilos.rotulo} htmlFor={id}>
+    <div className={clases.filter(Boolean).join(' ')}>
+      <label className={etiquetaOculta ? estilos.rotuloOculto : estilos.rotulo} htmlFor={id}>
         {etiqueta}
       </label>
       <div className={estilos.control}>
@@ -115,7 +119,6 @@ export function CampoRevision({
             }
           }}
         />
-        {sufijo && <span className={estilos.sufijo}>{sufijo}</span>}
       </div>
       {error && (
         <p className={estilos.error} id={`${id}-error`}>

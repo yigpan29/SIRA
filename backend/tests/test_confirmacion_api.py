@@ -176,7 +176,6 @@ def test_escribirle_el_numero_a_una_entrada_manual_le_abre_la_factura(api: TestC
         proveedor_id=proveedor,
         numero="F-9001",
         fecha="2026-12-01",
-        moneda="USD",
         total="100.00",
     )
 

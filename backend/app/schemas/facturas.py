@@ -21,7 +21,6 @@ class FacturaResumen(BaseModel):
     numero_original: str | None
     fecha: date | None
     proveedor: ProveedorBreve | None
-    moneda: str | None
     subtotal: ImporteSalida | None
     descuento: ImporteSalida | None
     impuesto: ImporteSalida | None
@@ -68,7 +67,6 @@ class FacturaDetalleSalida(BaseModel):
     numero_normalizado: str | None
     fecha: date | None
     proveedor: ProveedorBreve | None
-    moneda: str | None
     subtotal: ImporteSalida | None
     descuento: ImporteSalida | None
     impuesto: ImporteSalida | None

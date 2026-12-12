@@ -25,7 +25,8 @@ import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useAvisos } from '../../components/ui/contextoAvisos'
 import { useConsulta } from '../../hooks/useConsulta'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
-import { formatearImporte, restar } from '../../lib/cantidades'
+import { formatearImporte } from '../../lib/cantidades'
+import { conciliarLineas } from '../../lib/conciliacion'
 import { mensajeDeError } from '../../lib/erroresFormulario'
 import { formatearFechaHora, formatearFechaSola } from '../../lib/fechas'
 import type {
@@ -41,10 +42,12 @@ import { DatoLeido } from './DatoLeido'
 import { DatosEntradaEditables } from './DatosEntradaEditables'
 import { DialogoProductoLinea } from './DialogoProductoLinea'
 import { InsigniaCoincidencia, InsigniaEstadoEntrada } from './InsigniasEntrada'
-import { LineaRevision } from './LineaRevision'
+import { ResumenRevision } from './ResumenRevision'
 import { PanelConfirmacion, ResumenConfirmacion } from './PanelConfirmacion'
 import { PRESENTACION_ESTADO_ENTRADA } from './presentacionEntrada'
 import { TablaLineasLeidas } from './TablaLineasLeidas'
+import { TablaRevision } from './TablaRevision'
+import { estadosDeLineas, resumirLineas, type FiltroLineas } from './estadoLinea'
 import { VisorDocumento } from './VisorDocumento'
 import { ZonaCarga } from './ZonaCarga'
 import estilos from './PaginaRevisionEntrada.module.css'
@@ -66,7 +69,6 @@ const TONO_AVISO = {
   DATOS_INCOMPLETOS: 'advertencia',
   TOTALES_NO_CUADRAN: 'advertencia',
   LECTURA: 'advertencia',
-  MONEDA: 'advertencia',
 } as const
 
 const TITULO_AVISO = {
@@ -76,7 +78,6 @@ const TITULO_AVISO = {
   DATOS_INCOMPLETOS: 'Faltan datos por completar',
   TOTALES_NO_CUADRAN: 'Los totales no cuadran',
   LECTURA: 'Anotación de la lectura',
-  MONEDA: 'La factura está en otra moneda',
 } as const
 
 /**
@@ -116,8 +117,20 @@ export function PaginaRevisionEntrada() {
 
   const [resultado, setResultado] = useState<ResultadoConfirmacion | null>(null)
   const [lineaEnProducto, setLineaEnProducto] = useState<number | null>(null)
+  const [filtroLineas, setFiltroLineas] = useState<FiltroLineas>('TODAS')
   const [agregando, setAgregando] = useState(false)
   const editable = entrada !== null && EDITABLES.has(entrada.estado)
+
+  // El estado de cada línea sale de los requisitos del backend: la regla de qué falta
+  // para confirmar se consume, no se reimplementa aquí (AGENTS §5).
+  const estadosLineas = entrada ? estadosDeLineas(entrada) : new Map()
+  const resumenLineas = resumirLineas(estadosLineas)
+  const lineasVisibles =
+    entrada === null
+      ? []
+      : filtroLineas === 'TODAS'
+        ? entrada.lineas
+        : entrada.lineas.filter((linea) => estadosLineas.get(linea.id) === filtroLineas)
   const lineaDelDialogo = entrada?.lineas.find((linea) => linea.id === lineaEnProducto) ?? null
   // Los catálogos (unidades, categorías y proveedores) solo hacen falta para corregir.
   const catalogos = useCatalogosProducto(editable)
@@ -238,7 +251,9 @@ export function PaginaRevisionEntrada() {
   }
 
   const yaLeida = entrada.lineas.length > 0 || entrada.factura !== null
-  const puedeLeer = entrada.archivo !== null && entrada.estado !== 'PROCESANDO'
+  // Una entrada confirmada o cancelada no se vuelve a leer ni cambia de documento: el
+  // backend responde 409 (RN-09), así que ofrecerlo sería ofrecer un error.
+  const puedeLeer = editable && entrada.archivo !== null && entrada.estado !== 'PROCESANDO'
   // Un borrador con su factura sin leer todavía no se corrige: primero se lee, o se
   // escribe a mano desde «Entrada sin factura». Así no se ofrece rellenar a ciegas lo
   // que la IA va a rellenar en un clic (RNF-13).
@@ -254,7 +269,7 @@ export function PaginaRevisionEntrada() {
         acciones={
           <div className={estilos.accionesEncabezado}>
             <InsigniaEstadoEntrada estado={entrada.estado} />
-            {entrada.archivo && (
+            {entrada.archivo && editable && (
               <Boton
                 variante="secundario"
                 icono={<FileUp aria-hidden="true" size={16} />}
@@ -317,10 +332,21 @@ export function PaginaRevisionEntrada() {
             />
           ) : (
             <Tarjeta titulo="Documento">
+              {/* Una entrada cerrada no admite documento: el backend responde 409, así que
+                  ofrecer la carga sería ofrecer un botón que siempre falla (RN-09). */}
               <p className={estilos.sinDocumento}>
-                Esta entrada no tiene un documento cargado. Carga la factura para poder leerla.
+                {editable
+                  ? 'Esta entrada no tiene un documento cargado. Carga la factura para poder leerla.'
+                  : 'Esta entrada se registró sin documento: sus datos se escribieron a mano.'}
               </p>
-              <ZonaCarga alElegir={sustituir} cargando={sustituyendo} error={errorArchivo} textoBoton="Cargar factura" />
+              {editable && (
+                <ZonaCarga
+                  alElegir={sustituir}
+                  cargando={sustituyendo}
+                  error={errorArchivo}
+                  textoBoton="Cargar factura"
+                />
+              )}
             </Tarjeta>
           )}
         </div>
@@ -367,8 +393,8 @@ export function PaginaRevisionEntrada() {
       {corregible ? (
         <section className={estilos.lineas}>
           <Tarjeta
-            titulo={tituloLineas(entrada.lineas)}
-            descripcion="Lo que dice el documento arriba y, bajo la línea azul, lo que entrará al inventario si confirmas."
+            titulo="Líneas de la factura"
+            descripcion="Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar."
             acciones={
               <Boton
                 variante="secundario"
@@ -379,29 +405,39 @@ export function PaginaRevisionEntrada() {
                 Añadir una línea
               </Boton>
             }
+            sinRelleno
           >
+            {entrada.lineas.length > 0 && (
+              <div className={estilos.barraLineas}>
+                <ResumenRevision resumen={resumenLineas} filtro={filtroLineas} alFiltrar={setFiltroLineas} />
+              </div>
+            )}
             {entrada.lineas.length === 0 ? (
-              <p className={estilos.sinLineas}>
+              <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
                 Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
                 hay que indicar el producto, la cantidad, cuántas unidades base trae cada
                 unidad de la factura y el costo.
               </p>
+            ) : lineasVisibles.length === 0 ? (
+              <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
+                Ninguna línea está en ese grupo ahora mismo.{' '}
+                <button type="button" className={estilos.quitarFiltro} onClick={() => setFiltroLineas('TODAS')}>
+                  Ver todas las líneas
+                </button>
+              </p>
             ) : (
-              <ol className={estilos.listaLineas}>
-                {entrada.lineas.map((linea) => (
-                  <li key={linea.id}>
-                    <LineaRevision
-                      linea={linea}
-                      moneda={entrada.factura?.moneda ?? null}
-                      editable={editable}
-                      guardar={guardarLinea(linea.id)}
-                      alAbrirProducto={() => setLineaEnProducto(linea.id)}
-                      // Una línea leída de la factura no se borra: se excluye (RF-30).
-                      alBorrar={linea.leida ? null : quitarLinea(linea.id)}
-                    />
-                  </li>
-                ))}
-              </ol>
+              <TablaRevision
+                entrada={entrada}
+                lineas={lineasVisibles}
+                estados={estadosLineas}
+                editable={editable}
+                guardar={guardarLinea}
+                alAbrirProducto={setLineaEnProducto}
+                // Una línea leída de la factura no se borra: se excluye (RF-30).
+                alBorrar={(lineaId) =>
+                  entrada.lineas.find((linea) => linea.id === lineaId)?.leida ? null : quitarLinea(lineaId)
+                }
+              />
             )}
           </Tarjeta>
         </section>
@@ -413,7 +449,7 @@ export function PaginaRevisionEntrada() {
               descripcion="Lo que dice el documento y lo que el catálogo ya tiene registrado."
               sinRelleno
             >
-              <TablaLineasLeidas lineas={entrada.lineas} moneda={entrada.factura?.moneda ?? null} />
+              <TablaLineasLeidas lineas={entrada.lineas} />
             </Tarjeta>
           </section>
         )
@@ -471,14 +507,16 @@ function SinLeer() {
 /** Cabecera de la factura: proveedor, número, fecha y totales (RF-20). */
 function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
   const factura = entrada.factura
-  const moneda = factura?.moneda ?? null
   const sugerido = entrada.proveedor_sugerido
   // Sin documento cargado no hubo lectura que fallara (PRD §8.1).
   const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
   // Se concilia contra el SUBTOTAL: el total lleva impuestos, que no están en las
   // líneas, así que compararlo con la suma marcaría siempre un descuadre falso (RN-18).
-  const descuadre =
-    factura?.subtotal && entrada.suma_lineas ? restar(factura.subtotal, entrada.suma_lineas) : null
+  const conciliacion = conciliarLineas(
+    factura?.subtotal ?? null,
+    factura?.descuento ?? null,
+    entrada.suma_lineas,
+  )
 
   return (
     <>
@@ -520,23 +558,22 @@ function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
         )}
         <DatoLeido rotulo="N.º de factura" ausente={ausente}>{factura?.numero_original}</DatoLeido>
         <DatoLeido rotulo="Fecha" ausente={ausente}>{factura?.fecha ? formatearFechaSola(factura.fecha) : null}</DatoLeido>
-        <DatoLeido rotulo="Moneda" ausente={ausente}>{moneda}</DatoLeido>
       </dl>
 
       <dl className={estilos.totales}>
-        <DatoLeido rotulo="Subtotal" ausente={ausente}>{factura?.subtotal ? formatearImporte(factura.subtotal, moneda) : null}</DatoLeido>
+        <DatoLeido rotulo="Subtotal" ausente={ausente}>{factura?.subtotal ? formatearImporte(factura.subtotal) : null}</DatoLeido>
         <DatoLeido rotulo="Descuento" ausente={ausente}>
-          {factura?.descuento ? formatearImporte(factura.descuento, moneda) : null}
+          {factura?.descuento ? formatearImporte(factura.descuento) : null}
         </DatoLeido>
-        <DatoLeido rotulo="Impuesto" ausente={ausente}>{factura?.impuesto ? formatearImporte(factura.impuesto, moneda) : null}</DatoLeido>
-        <DatoLeido rotulo="Total" ausente={ausente}>{factura?.total ? formatearImporte(factura.total, moneda) : null}</DatoLeido>
+        <DatoLeido rotulo="Impuesto" ausente={ausente}>{factura?.impuesto ? formatearImporte(factura.impuesto) : null}</DatoLeido>
+        <DatoLeido rotulo="Total" ausente={ausente}>{factura?.total ? formatearImporte(factura.total) : null}</DatoLeido>
         <DatoLeido rotulo="Suma de las líneas">
-          {entrada.suma_lineas ? formatearImporte(entrada.suma_lineas, moneda) : null}
+          {entrada.suma_lineas ? formatearImporte(entrada.suma_lineas) : null}
         </DatoLeido>
-        {descuadre !== null && (
+        {conciliacion !== null && (
           <DatoLeido rotulo="Subtotal menos líneas">
-            <span className={descuadre === '0' ? estilos.cuadra : estilos.descuadra}>
-              {formatearImporte(descuadre, moneda)}
+            <span className={conciliacion.cuadra ? estilos.cuadra : estilos.descuadra}>
+              {formatearImporte(conciliacion.diferencia)}
             </span>
           </DatoLeido>
         )}

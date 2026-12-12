@@ -156,7 +156,7 @@ export function PaginaEntradas() {
       alineacion: 'fin',
       celda: (entrada) =>
         entrada.total ? (
-          formatearImporte(entrada.total, null)
+          formatearImporte(entrada.total)
         ) : (
           <span className={estilos.sinDato}>No legible</span>
         ),

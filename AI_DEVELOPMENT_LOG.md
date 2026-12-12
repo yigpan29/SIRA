@@ -730,6 +730,78 @@ Siete, todos con su prueba: el aviso de datos incompletos dejaba un hueco con un
 
 Docker Compose da prioridad a las variables del entorno del sistema sobre las de `.env`. Una clave `OPENAI_API_KEY` definida en Windows ganaba sobre la del archivo y producía un `401` difícil de explicar. Queda documentado en el `README.md`, con el comando para comprobar qué clave recibió el contenedor.
 
+### Preparación de las dos facturas reales y dos defectos más (2026-12-09)
+
+A pedido de la dirección se dejaron las entradas n.º 6 y n.º 7 listas para confirmar: proveedor elegido, cada línea asociada a su producto del catálogo, factor de conversión y clasificación de costo. **No se confirmaron**: AGENTS §12 prohíbe que la IA mueva inventario o costos sin confirmación humana, y sin RF-35 la confirmación no se puede revertir desde la aplicación.
+
+- **El factor es 1 en las 17 líneas y no es una suposición:** el catálogo se sembró con un producto por presentación, y en cada línea la unidad de la factura es la unidad base del producto (CB→cja, GLN→gal, QT→qt, und→und). Una línea en otra unidad se habría quedado sin factor en lugar de inventarlo (RN-05).
+- Las dos líneas «cambio por cambio de producto» de Luquisa, a 0.00, quedaron **excluidas**: son reposición sin cargo, no compra, y clasificadas como normales habrían metido un costo habitual de cero en el histórico de esos productos (RN-11, RN-14).
+- **Defecto encontrado:** elegir el proveedor a mano no volvía a emparejar las líneas, porque el emparejamiento leía `factura.proveedor_id` —vacío mientras la entrada es un borrador— en vez de `entrada.proveedor_id`. Era precisamente lo que había que hacer con el RUC de Lanco mal leído. Corregido en `services/entradas.py` con su prueba de regresión; al rehacerlo, **las 12 líneas de Lanco pasaron a `EXACTA` por código del proveedor**. Suite completa del backend: **564 pruebas en verde** (232 s).
+- **Defecto de interfaz encontrado al usarla:** para asociar una línea había que **escribir** en el buscador del diálogo. Arrancaba con el código de la factura y, si ese código no estaba en el catálogo, la lista salía vacía; al resto del catálogo solo se llegaba tecleando, que es justo lo que no se sabe cuando la factura nombra el producto de otra manera. Ahora el diálogo deja **elegir sin escribir**: selector de categoría, «Ver todo el catálogo» que quita el filtro, recuento de cuántos se ven de cuántos hay y «Ver más productos». Verificado en el navegador sobre la entrada n.º 6 («Mostrando 12 de 41 productos»), con una prueba nueva. Frontend: **460 pruebas en verde**, `tsc` y `oxlint` limpios.
+
+### Confirmación de las dos facturas reales (2026-12-09)
+
+**La dirección del proyecto autorizó expresamente la confirmación** («Sí, confírmalas»). Es la confirmación humana que exige AGENTS §12; sin ella la IA no mueve inventario ni costos.
+
+`POST /entradas/6/confirmar` y `POST /entradas/7/confirmar`, las dos con `200`:
+
+- **17 movimientos de entrada**: 12 de Lanco (108 unidades base) y 5 de Luquisa (6 unidades base). Las dos líneas excluidas de Luquisa **no generaron movimiento**, comprobado en la base.
+- **17 costos habituales** escritos, todos `NORMAL` y todos con variación `SIN_REFERENCIA`: era la primera compra de cada producto, así que la variación es `N/D` y no cero (RN-13).
+- **Ningún producto ni proveedor creado** (`productos_creados: 0`, `proveedor_creado_id: null`): todo estaba ya en el catálogo.
+- Las dos facturas quedaron `CONFIRMADA` (0000194083 de Lanco, 0000051668 de Luquisa) y las dos entradas `CONFIRMADA`.
+
+**Reconciliación en PostgreSQL:** para los 37 productos con existencias, `producto.existencias` es exactamente la suma de sus movimientos. Auditoría: `ENTRADA_CONFIRMADA`, 18 `ENTRADA_REGISTRADA` y 18 `COSTO_REGISTRADO` (17 de estas dos facturas más la entrada de verificación n.º 3).
+
+**Dos defectos más, encontrados al mirar la pantalla ya confirmada:**
+
+1. La factura de Lanco se seguía pintando en rojo («Subtotal menos líneas: 171.76»). La conciliación estaba escrita **cuatro veces**: una en el backend, ya corregida, y tres en el navegador que seguían comparando solo contra el subtotal. Es exactamente lo que AGENTS §5 prohíbe. Se unificó en `frontend/src/lib/conciliacion.ts`, con la misma tolerancia de cinco centavos, y lo usan la revisión, los datos editables y la ficha de factura.
+2. Una entrada confirmada seguía ofreciendo «Volver a leer con IA» y «Sustituir documento», que el backend rechaza con `409` (RN-09). Los botones ahora solo salen mientras la entrada se puede editar.
+
+**Verificación:** `tsc` y `oxlint` limpios; **466 pruebas de frontend en verde**, con 5 nuevas de la conciliación y una del modo lectura. En el navegador: la entrada n.º 6 dice «La entrada se registró y actualizó las existencias», sin botones de lectura, con la diferencia ya no marcada como descuadre; el producto `LAN-TL1424-2` muestra 5 cja, costo habitual 38.294 USD y su movimiento de entrada.
+
+### Corrección: el MCP rechazaba facturas de más de ~3 MB (2026-12-10)
+
+**Síntoma reportado por la dirección:** al cargar una factura, la pantalla mostraba «No se pudo contactar con el servicio de lectura de facturas». Los cuatro contenedores estaban arriba y sanos.
+
+**Diagnóstico con evidencia real:** `docker compose logs mcp` mostraba `POST /mcp 200` (initialize) seguido de `POST /mcp 413 Request Entity Too Large` (tools/call); `docker compose logs backend`, un `MCPError: Server returned an error response` que el adaptador traduce a `NO_DISPONIBLE`. El 413 lo emite el middleware del propio SDK (`mcp/server/transport_security.py`), cuyo `DEFAULT_MAX_REQUEST_BODY_SIZE` es 4 MiB. El archivo viaja en base64 dentro del JSON-RPC, así que ocupa ~4/3: en la base de desarrollo, `Luquisa1.pdf` (3 479 979 B = 3,32 MiB) llegaba como ~4,43 MiB y se rechazaba antes de ejecutar la herramienta. Las facturas de 1,48 y 1,58 MiB sí se habían procesado, lo que explica que el fallo pareciera intermitente.
+
+**Corrección:** `crear_app()` declara `max_request_body_size=CUERPO_MAXIMO_BYTES`, derivado del tope defensivo que ya tenía el MCP (`TAMANO_MAXIMO_BYTES` = 25 MiB → 4/3 + 1 MiB de margen ≈ 34,3 MiB). Cubre con holgura los 20 MB de `ARCHIVO_MAXIMO_MB` del backend, que sigue siendo quien aplica el límite del negocio.
+
+**Verificación:** `docker compose up -d --build mcp`; llamada real a `procesar_factura` desde el contenedor `backend` con 8 MiB de contenido (~10,7 MiB de base64) → `is_error: False`, `{'ok': False, 'error': {'codigo': 'ARCHIVO_NO_ADMITIDO'}}`, es decir el cuerpo se acepta y la herramienta sí se ejecuta (se usó `text/plain` a propósito para no gastar una llamada a OpenAI). Suite del MCP en contenedor temporal con el repositorio montado: **21 pruebas, todas pasan**. No se añadieron pruebas: el tope es configuración del transporte y no hay doble de prueba del middleware HTTP en esta suite; queda señalado.
+
+**Reproceso de la entrada n.º 8 (autorizado por la dirección, 2026-12-10):** `POST /api/v1/entradas/8/procesar?forzar=true` → `503` en 5,1 s con «El servicio de lectura rechazó las credenciales configuradas.». El 413 **ya no aparece**: el log del MCP muestra `POST /mcp 200` y, detrás, `POST https://api.openai.com/v1/responses "HTTP/1.1 401 Unauthorized"`. Es decir, la factura de 3,32 MiB sí llega completa a la herramienta y esta sí llama a OpenAI; lo que falla ahora es otra cosa, aguas abajo del arreglo.
+
+**Causa real del 401 — una variable de entorno de Windows tapaba el `.env`:** existe `OPENAI_API_KEY` a nivel de usuario en Windows (`[Environment]::GetEnvironmentVariable('OPENAI_API_KEY','User')`), con una clave antigua. En la interpolación de Docker Compose, el entorno del shell **tiene precedencia sobre `.env`**, así que `${OPENAI_API_KEY:-}` resolvía a la clave vieja y la del archivo nunca llegaba al contenedor. Se detectó comparando el SHA-256 de los primeros 12 dígitos del valor en `.env` contra el del contenedor (`a42b479ecbfe` ≠ `9b72d77ed47b`): nunca se imprimió ni se registró la clave. El valor del sistema no se modificó: es de la dirección (AGENTS §7).
+
+**Verificación de punta a punta (2026-12-10):** tras recrear el servicio ignorando la variable del shell (`env -u OPENAI_API_KEY docker compose up -d --force-recreate mcp`), `POST /api/v1/entradas/8/procesar?forzar=true` → **`200` en 10,3 s**, modelo `gpt-5.4-mini`, `extraccion_error = null`, entrada en `PENDIENTE_REVISION`. Factura n.º `0000047256` del 2025-09-20, USD, subtotal 40,80, impuesto 2,86, total 43,66, **6 líneas** leídas (una con costo y cinco de «cambio por cambio» a costo 0, con sus observaciones). Queda así confirmado el arreglo del 413: una factura de 3,32 MiB (~4,43 MiB en base64) se lee completa.
+
+**Solución durable (autorizada por la dirección, 2026-12-10):** se eliminó `OPENAI_API_KEY` del entorno de usuario de Windows, de modo que `.env` vuelve a ser la única fuente de la clave (AGENTS §7). Detalle a recordar: `[Environment]::SetEnvironmentVariable('OPENAI_API_KEY', $null, 'User')` **no borró la variable**, le dejó un valor de longitud 0, que para Compose es igual de malo (`${VAR:-}` trata el vacío como ausente y resuelve a vacío, sin consultar `.env`). Hizo falta `Remove-ItemProperty -Path 'HKCU:\Environment' -Name 'OPENAI_API_KEY'`; comprobado con `Registry.CurrentUser.OpenSubKey('Environment').GetValueNames()`, donde el nombre ya no aparece.
+
+**Verificación final:** `docker compose up -d` corriente (sin trucos de entorno) deja en el contenedor la clave de `.env` (SHA-256 `a42b479ecbfe`, la misma del archivo) y una llamada real a `procesar_factura` con `tests/facturas/factura-ficticia.png` devuelve `ok: True`, modelo `gpt-5.4-mini`, 2 730 ms, 5 líneas. El flujo completo queda funcionando sin intervención manual.
+
+### Menos pasos para registrar una entrada (2026-12-10)
+
+**Pedido de la dirección:** «quiero que sea más fácil registrar la entrada de productos, tiene demasiadas advertencias; además la clasificación, si no hay descuento, entonces es el costo habitual y allí se compara con el precio que se registró en el sistema».
+
+Toca RN-05 y RN-16, así que **no se decidió por iniciativa propia**: se leyeron las dos reglas, se plantearon las opciones y la dirección eligió (AGENTS §1). Lo decidido: clasificación normal automática **solo sin descuento**; factor 1 automático **solo cuando la unidad de la factura coincide con la unidad base** del producto.
+
+**Lo que había.** Cada línea exigía tres cosas antes de dejar confirmar: producto, factor y clasificación. En la factura de Luquisa, de seis líneas: **19 requisitos**. Dos de los tres no había que decidirlos casi nunca.
+
+**Lo que dicen las reglas, leídas con cuidado:**
+
+- RN-05 exige confirmar el factor **«si la factura usa otra presentación»**. Cuando la unidad de la factura *es* la unidad base del producto no hay presentación que convertir; el factor 1 no es una suposición, es la misma unidad. Una caja sigue preguntándose.
+- RN-16 dice dos cosas: la persona confirma la clasificación, y **un descuento no es automáticamente una promoción**. Una línea sin descuento es un costo normal y confirmar la entrada es la confirmación; una línea con descuento sí se pregunta, porque ahí se decide si se mueve el costo habitual (RN-14).
+
+**Lo implementado.** Una regla, un sitio (AGENTS §5): `costos.clasificacion_efectiva(tipo_costo, descuento)` y `entradas.factor_efectivo(bd, detalle)`. Las consumen los requisitos, la previsualización y la confirmación; la API las expone como `factor_efectivo` y `tipo_costo_efectivo`, separadas de lo que la persona eligió, y el frontend las **muestra** sin reimplementarlas. Al confirmar, el valor efectivo se escribe en la línea: en el historial queda el dato, no una regla por volver a aplicar. De paso, una línea sin producto ya no acumula además el aviso del factor: sin unidad base con la que comparar, el único requisito es el que desbloquea la línea.
+
+**Resultado medido en la entrada n.º 8, con la factura real:** de 19 requisitos a **7** (el proveedor y un «asóciala a un producto» por línea). El selector abre en «Costo normal (por omisión)» en las seis líneas. Con el factor implícito, la variación frente al costo registrado aparece en el renglón sin escribir nada, que es la otra mitad del pedido.
+
+**Defecto encontrado y corregido en el camino:** el visor nunca mostraba el PDF. Lo bloqueaban **dos** cabeceras de nginx, no una: `object-src 'none'` y, sobre la respuesta del propio archivo, `frame-ancestors 'none'` + `X-Frame-Options: DENY` (el visor de PDF del navegador dibuja el documento en un marco interno). El texto de respaldo «Abrirlo en otra pestaña» tapaba el fallo. Se abrió lo justo: `object-src 'self'` en todo el sitio y marco del mismo origen **solo** en `/api/v1/{entradas|facturas}/{id}/archivo`, con `map` de nginx. El resto conserva `'none'` y `DENY`, y el archivo se sigue sirviendo solo con sesión válida (RNF-04, CP-18). Verificado leyendo las cabeceras servidas: la SPA responde `frame-ancestors 'none'` / `DENY` y el documento `'self'` / `SAMEORIGIN`.
+
+**Verificación:** backend **581 pruebas** (17 nuevas en `tests/test_lineas_por_omision.py`: reglas puras, requisitos, previsualización, lo que queda escrito al confirmar y que elegir «promoción» sigue mandando); frontend `tsc -b` y `oxlint` limpios y **469 pruebas** (3 nuevas sobre los valores por omisión en la tabla). En el navegador, sobre la factura real de la entrada n.º 8: el PDF se ve incrustado, los requisitos bajan a 7 y las seis líneas abren en «Costo normal (por omisión)».
+
+**Sin verificar:** no se confirmó una entrada con esta factura, porque ninguno de sus seis productos está en el catálogo y confirmarla daría de alta seis productos reales en la base de la dirección. El camino completo —factor implícito, clasificación por omisión, existencias y costo habitual— sí queda cubierto por las pruebas de integración contra PostgreSQL.
+
 ### Límites de lo entregado
 
 - No se implementó nada de la issue 06: no hay corrección de líneas, asignación de productos o proveedor, cancelación ni confirmación de entradas. Ninguna pantalla de esta issue guarda cambios.
@@ -770,11 +842,75 @@ Docker Compose da prioridad a las variables del entorno del sistema sobre las de
 
 Seis, descritos en `specs/acceptance-criteria.md`: `None` guardado como JSON `null` en JSONB rompía un `CHECK` (23 pruebas en rojo); un duplicado respondía `422` donde debía responder `409`; una entrada manual decía «Proveedor según la factura: No legible»; tras confirmar se seguía mostrando el proveedor leído y no el de la entrada; las existencias decían «Al asociar el producto» con el producto ya asociado; y el panel anunciaba «Faltan 16 datos» sobre una lista de puntos repetidos.
 
+### Prueba con facturas reales (2026-12-09)
+
+A petición de la dirección del proyecto se sembró el catálogo real (`python -m app.sembrar_catalogo`: 2 proveedores, 17 productos con su código de proveedor, 4 unidades, 2 categorías) y se leyeron con IA dos facturas reales, cargadas como entradas n.º 6 y n.º 7. Esta es la **integración real controlada** que el PRD §14 pide aparte de la suite; la suite sigue sin llamar a OpenAI.
+
+- **Entrada n.º 7 (Luquisa, 0000051668, 26/08/2025).** Proveedor identificado `EXACTA` por RUC pese a que el nombre se leyó mal («LUBRICANTES Y COMICOS S A» por «Químicos»); con el proveedor identificado, **5 de 7 líneas coincidieron `EXACTA` por código del proveedor**. Las otras dos son «cambio por cambio de producto» a 0.00: sin código en el catálogo se proponen como `NUEVO`, que es lo correcto. Totales leídos: subtotal 191.70, ITBMS 13.42, total 205.12; la suma de las líneas cuadra.
+- **Entrada n.º 6 (Lanco, 0000194083, 30/08/2025).** La IA leyó el RUC como `225121-1-399165`; el real es `226121-1-399165` (confirmado en el documento y en su CUFE). **Un dígito bastó para que el proveedor saliera `NUEVO` y, sin proveedor identificado, las 12 líneas cayeran a `AMBIGUA` con una sola candidata cada una** («código de otro proveedor»). El sistema se comportó como debe: no dio por buena una coincidencia que no podía confirmar (RN-01) y la pantalla de revisión pide elegir el proveedor.
+- **Credenciales:** la primera tentativa devolvió `503` con «El servicio de lectura rechazó las credenciales configuradas.» (OpenAI respondió `401`). La causa no estaba en la aplicación: una variable de entorno de Windows a nivel de usuario `OPENAI_API_KEY` con la clave anterior tiene prioridad sobre `.env` en la sustitución de variables de Docker Compose. El manejo de error de RF-26 funcionó: `503`, mensaje en español, sin trazas ni secretos, y la entrada intacta en `BORRADOR`.
+- **Defecto encontrado:** la factura de Lanco trae descuento y se marcaba como descuadrada sin estarlo (ver `specs/acceptance-criteria.md`). Corregido con su prueba de regresión.
+
+Las facturas reales **no se versionan**: contienen datos del comprador. En el repositorio quedó solo el catálogo (`backend/app/datos/catalogo_inicial.json`), sin existencias, sin costos y sin movimientos.
+
+### Rediseño de la revisión de entradas (2026-12-09)
+
+A pedido de la dirección, segunda pasada con la skill `frontend-design` sobre la pantalla de revisión: la información estaba dispersa, sin jerarquía y con demasiado espacio por línea.
+
+**Medido antes de tocar nada, en la pantalla real con la factura de Lanco de doce líneas:** 265 px por ficha, 3 317 px de lista, 4 944 px de página. **Después:** 51 px por renglón, 803 px de tabla, 2 319 px de página. La factura entera pasa de cinco pantallas a una.
+
+Decisiones y por qué:
+
+1. **Tabla, no fichas.** Una factura de almacén se recorre, no se lee. La ficha por línea era correcta cuando lo que importaba era explicar cada campo; con el catálogo real cargado, lo que importa es comparar renglones.
+2. **Tres tintas.** Lo leído en grafito sin marco, lo editable con su filete al tocarlo, lo calculado en una franja aparte abierta por un filete vertical. Es la respuesta a «no se distingue lo extraído de lo editable de lo calculado», y no cuesta altura.
+3. **El filete del margen** lleva el estado de la línea. Es el único gesto llamativo y es el que permite revisar cuarenta renglones sin leerlos.
+4. **Los contadores filtran.** `estadoLinea.ts` deriva el estado **de los requisitos que devuelve el backend**: «pendiente» es exactamente lo que impide confirmar. La regla no se reimplementa en el navegador (AGENTS §5).
+5. **El factor se queda a la vista** aunque la dirección lo pidió entre los plegables: es obligatorio para confirmar (RN-05) y esconderlo tras un desplegable convierte la pantalla en una caza del campo que falta. Se dijo explícitamente al entregar.
+6. **`CampoRevision` gana una variante compacta** en lugar de un campo de celda nuevo: la lógica de guardar al salir, validar y revertir se escribe una sola vez.
+
+**Defectos propios encontrados al verificar en el navegador y corregidos:** `display: flex` sobre un `<td>` le quitaba su comportamiento de celda y descuadraba el pie; los tooltips de la última columna salían por la derecha y obligaban a desplazar la tabla (ahora se abren hacia dentro, desbordamiento 0); «1 productos parecidos» no concordaba. Al pasar a tabla se perdió la frase que explica qué significa excluir una línea: se recuperó en el despliegue, con su insignia en el renglón.
+
+**Verificación:** `tsc -b` y `oxlint` sin errores; `vitest run` → 41 archivos, **459 pruebas**, con 5 nuevas de los contadores, el filtro, el despliegue y el pie. En el navegador, sobre las dos facturas reales: contadores correctos, filtrar por pendientes oculta la línea excluida, excluir e incluir de vuelta deja la entrada como estaba (12 de 12 líneas).
+
 ### Límites de lo entregado
 
 - **RF-35 (reversión de una entrada confirmada) no está implementado.** Es complementario en el PRD §4 y no se pidió en esta issue. La columna `movimiento_inventario.movimiento_revertido_id` ya está prevista.
 - **RN-20:** `costo_habitual` solo lo mueve una línea normal en la moneda operativa (USD/PAB). Otra moneda se registra en `historial_costo` tal cual y no se convierte: el PRD no define tipo de cambio.
-- La base de desarrollo quedó con los datos de la verificación (producto `CP11-TOR`, proveedor `Proveedor CP-11`, entradas n.º 3 confirmada y n.º 4 cancelada).
+- La base de desarrollo quedó con los datos de la verificación (producto `CP11-TOR`, proveedor `Proveedor CP-11`, entradas n.º 3 confirmada y n.º 4 cancelada) y con las dos facturas reales ya confirmadas (entradas n.º 6 y n.º 7). **Sin RF-35 esas dos confirmaciones no se pueden revertir desde la aplicación.**
 - No se hicieron commits, push ni Pull Requests: quedan para la dirección del proyecto.
 
 **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: solo dólares
+
+- **Herramienta:** Claude Code.
+- **Tarea:** quitar la moneda de la aplicación porque todo es en dólares (pedido de la dirección).
+- **Resultado:** se retira el campo, el aviso y la excepción de costos por moneda; los importes se muestran con `$`. Sin cambios de esquema ni del contrato de extracción.
+- **Evidencia:** pytest backend 578 pruebas superadas; MCP 21; Vitest 469; `tsc -b` y `oxlint` sin errores. Sin comprobación visual en el navegador (requiere iniciar sesión).
+- **PRD:** con aprobación de la dirección se actualizaron RF-21, RN-20 y la propuesta equivalente de `PRD_SIRA.md`.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: visor del PDF y ficha del proveedor
+
+- **Herramienta:** Claude Code.
+- **Tarea:** que se vea el PDF en sí y ordenar «Datos de la factura», con el alta de proveedor desde un botón (pedido de la dirección).
+- **Resultado:** visor sin barra ni miniaturas; `DialogoProveedor` nuevo y ficha de proveedor; importes reorganizados.
+- **Evidencia:** Vitest 42 archivos, 469 pruebas; `tsc -b` y `oxlint` sin errores. Revisión visual en el navegador con datos ficticios simulados dentro de la página, sin tocar la base. El visor de PDF no se comprobó visualmente.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: error interno al confirmar
+
+- **Herramienta:** Claude Code.
+- **Tarea:** la confirmación de la entrada n.º 9 respondía 500 (reportado por la dirección).
+- **Causa:** `AssertionError` en `services/confirmacion.py`: producto nuevo sin factor escrito.
+- **Resultado:** orden corregido y prueba de regresión en `tests/test_lineas_por_omision.py`.
+- **Evidencia:** la prueba falló antes del cambio y pasa después; pytest backend 579 pruebas superadas; ensayo de la confirmación sobre una copia temporal de la base (4 productos creados), ya eliminada. La entrada real no se confirmó.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: aspecto de las líneas leídas
+
+- **Herramienta:** Claude Code.
+- **Tarea:** hacer más vistosa la tabla de líneas de una entrada (pedido de la dirección).
+- **Resultado:** `TablaLineasLeidas` y sus estilos rediseñados, sin cambios de datos ni de backend.
+- **Evidencia:** Vitest 469 pruebas superadas; `tsc -b` y `oxlint` sin errores. Revisión visual en escritorio y móvil con datos simulados dentro de la página, sin tocar la base.
+- **Revisión humana:** pendiente.

@@ -37,6 +37,67 @@
   gap: var(--e-3);
 }
 
+.filtros {
+  display: grid;
+  grid-template-columns: 1fr minmax(11rem, 15rem);
+  gap: var(--e-3);
+  align-items: end;
+}
+
+@media (max-width: 40rem) {
+  .filtros {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Cuántos se ven de cuántos hay: sin esto, una lista acotada parece el catálogo entero. */
+.recuento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-2);
+  margin: 0;
+  color: var(--grafito-suave);
+  font-size: var(--texto-xs);
+}
+
+.verTodo {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--azul-calco-hundido);
+  font-family: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.masProductos {
+  justify-self: start;
+  padding: var(--e-2) var(--e-3);
+  border: 1px dashed var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--azul-calco-hundido);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.masProductos:hover:not(:disabled) {
+  border-color: var(--azul-calco);
+  background: var(--azul-calco-tenue);
+}
+
+.masProductos:disabled {
+  cursor: progress;
+  color: var(--grafito-suave);
+}
+
 .resultados {
   display: grid;
   gap: var(--e-1);
@@ -77,6 +138,11 @@
   cursor: not-allowed;
   color: var(--grafito-suave);
   background: var(--papel-tenue);
+}
+
+/* Un proveedor no lleva columna de código: nombre y, debajo, el detalle. */
+.resultadoSimple {
+  grid-template-columns: 1fr;
 }
 
 .codigoProducto {

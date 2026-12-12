@@ -150,8 +150,8 @@ export default function CatalogoComponentes() {
             <Alerta tono="error" titulo="No se pudo guardar el producto" accion={<Boton>Reintentar</Boton>}>
               El código interno ya está en uso por otro producto.
             </Alerta>
-            <Alerta tono="advertencia" titulo="La factura está en otra moneda">
-              Revisa el tipo de cambio antes de confirmar.
+            <Alerta tono="advertencia" titulo="Los totales no cuadran">
+              Revisa los importes antes de confirmar.
             </Alerta>
             <Alerta tono="info" titulo="Los datos extraídos requieren revisión" />
             <Alerta tono="exito" titulo="Entrada confirmada" />

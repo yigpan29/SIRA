@@ -100,7 +100,7 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    const cantidad = screen.getByLabelText('Cantidad')
+    const cantidad = screen.getByLabelText('Cantidad de la línea 1')
     await usuario.clear(cantidad)
     await usuario.type(cantidad, '1,5')
     await usuario.tab()
@@ -134,12 +134,16 @@ describe('Corrección de una entrada en revisión', () => {
         }),
       ),
     )
-    renderizar()
+    const usuario = renderizar()
     await cargada()
 
-    // Dos cajas de doce son 24 unidades base, no 2 (RN-05, CP-11).
+    // Dos cajas de doce son 24 unidades base, no 2 (RN-05, CP-11). Lo que entra y el
+    // costo neto van en el renglón; el costo habitual y las existencias, al desplegarlo.
     expect(within(principal()).getByText('24 sco')).toBeInTheDocument()
-    expect(within(principal()).getByText('12.00 USD')).toBeInTheDocument()
+    expect(within(principal()).getByText('$12.00')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
+
     expect(within(principal()).getByText('Sube +20 %')).toBeInTheDocument()
     expect(within(principal()).getByText('124')).toBeInTheDocument()
   })
@@ -161,8 +165,9 @@ describe('Corrección de una entrada en revisión', () => {
         }),
       ),
     )
-    renderizar()
+    const usuario = renderizar()
     await cargada()
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
 
     expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
     expect(within(principal()).getByText('Sin costo anterior ·')).toBeInTheDocument()
@@ -179,14 +184,16 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    await usuario.click(screen.getByRole('button', { name: 'Excluir de la entrada' }))
+    await usuario.click(screen.getByRole('button', { name: 'Excluir la línea 1 de la entrada' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ incluido: false })
     expect(await screen.findByText('Excluida')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
     expect(
       within(principal()).getByText('Esta línea se queda en la factura y no moverá existencias ni costos.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Incluir en la entrada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Incluir la línea 1 en la entrada' })).toBeInTheDocument()
   })
 
   it('una línea leída de la factura no se puede borrar, solo excluir (RF-30)', async () => {
@@ -195,7 +202,7 @@ describe('Corrección de una entrada en revisión', () => {
     await cargada()
 
     expect(screen.queryByRole('button', { name: 'Borrar la línea 1' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Excluir de la entrada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Excluir la línea 1 de la entrada' })).toBeInTheDocument()
   })
 
   it('una línea escrita a mano sí se borra', async () => {
@@ -224,7 +231,7 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    await usuario.click(screen.getByRole('button', { name: 'Elegir producto' }))
+    await usuario.click(screen.getByRole('button', { name: 'Elegir el producto de la línea 1' }))
     const dialogo = await screen.findByRole('dialog')
     await usuario.click(await within(dialogo).findByRole('button', { name: /CEM-001/ }))
 
@@ -232,6 +239,42 @@ describe('Corrección de una entrada en revisión', () => {
     // excluyentes, y así lo exige también la base de datos.
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
       producto_id: 5,
+      producto_nuevo: null,
+    })
+  })
+
+  it('deja elegir del catálogo sin escribir cuando lo leído no coincide con nada', async () => {
+    // El código de la factura no está en el catálogo: antes la lista salía vacía y solo se
+    // llegaba al resto escribiendo, que es justo lo que no se sabe cuando la factura nombra
+    // el producto de otra manera.
+    const espia = simularApi(
+      conEntrada(entradaDetalle(), {
+        'GET /api/v1/productos': (_opciones, consulta) =>
+          respuestaJson(
+            consulta.get('busqueda')
+              ? PAGINA_VACIA
+              : {
+                  ...PAGINA_VACIA,
+                  elementos: [productoResumen(), productoResumen({ id: 6, codigo_interno: 'ARE-002', nombre: 'Arena fina' })],
+                  total: 2,
+                },
+          ),
+        'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(entradaLista()),
+      }),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Elegir el producto de la línea 1' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(await within(dialogo).findByText(/Ningún producto del catálogo coincide/)).toBeInTheDocument()
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Ver todo el catálogo' }))
+
+    await usuario.click(await within(dialogo).findByRole('button', { name: /ARE-002/ }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
+      producto_id: 6,
       producto_nuevo: null,
     })
   })
@@ -263,7 +306,7 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    await usuario.click(screen.getByRole('button', { name: 'Elegir producto' }))
+    await usuario.click(screen.getByRole('button', { name: 'Elegir el producto de la línea 1' }))
     const dialogo = await screen.findByRole('dialog')
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
     expect(within(dialogo).getByText(/El producto se crea/)).toBeInTheDocument()
@@ -292,12 +335,9 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    // El selector espera al catálogo de proveedores antes de dejar elegir.
-    await screen.findByRole('option', { name: 'Ferretería El Clavo' })
-    await usuario.selectOptions(
-      screen.getByLabelText(/Proveedor de esta entrada/),
-      'Ferretería El Clavo',
-    )
+    await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /Ferretería El Clavo/ }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({
       proveedor_id: 7,
@@ -319,12 +359,11 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    await screen.findByRole('option', { name: 'Registrar un proveedor nuevo…' })
-    await usuario.selectOptions(screen.getByLabelText(/Proveedor de esta entrada/), 'nuevo')
+    await usuario.click(screen.getByRole('button', { name: 'Registrar proveedor nuevo' }))
     const dialogo = await screen.findByRole('dialog')
     // El nombre y el RUC vienen de lo leído: no se teclean otra vez.
     expect(within(dialogo).getByLabelText('Nombre comercial')).toHaveValue('Materiales del Istmo, S.A.')
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar el proveedor' }))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este proveedor nuevo' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({
       proveedor_nuevo: {
@@ -352,7 +391,7 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(screen.getByRole('button', { name: 'Añadir una línea' }))
 
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')[0].cuerpo).toEqual({ cantidad: '1' })
-    expect(await screen.findByText('Línea 2')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Cantidad de la línea 2')).toBeInTheDocument()
   })
 })
 
@@ -502,5 +541,160 @@ describe('Confirmación y cancelación de una entrada', () => {
     expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Añadir una línea' })).not.toBeInTheDocument()
     expect(within(principal()).getByText('La entrada se registró y actualizó las existencias.')).toBeInTheDocument()
+  })
+})
+
+describe('Documento de una entrada cerrada', () => {
+  it('no ofrece cargar la factura cuando ya no se puede editar (RN-09)', async () => {
+    simularApi(conEntrada(entradaLista({ estado: 'CONFIRMADA', archivo: null })))
+    renderizar()
+    await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
+
+    expect(screen.queryByRole('button', { name: 'Cargar factura' })).not.toBeInTheDocument()
+    expect(
+      within(principal()).getByText(
+        'Esta entrada se registró sin documento: sus datos se escribieron a mano.',
+      ),
+    ).toBeInTheDocument()
+  })
+})
+
+/**
+ * Una factura de almacén trae doce o cuarenta renglones. Lo que se comprueba aquí es que
+ * la pantalla deja trabajarlos: dice cuántos van, cuántos faltan, y permite quedarse solo
+ * con un grupo. Los contadores salen de los requisitos del backend, de modo que
+ * «pendientes» es exactamente lo que impide confirmar (AGENTS §5).
+ */
+describe('Revisión de una factura con muchas líneas', () => {
+  const entradaDeTresLineas = () =>
+    entradaLista({
+      lineas: [
+        lineaLista({ id: 1, orden: 1, descripcion: 'Cemento gris 42.5 kg' }),
+        lineaLista({ id: 2, orden: 2, descripcion: 'Arena lavada', factor_conversion: null }),
+        lineaLista({ id: 3, orden: 3, descripcion: 'Bloque de 6', incluido: false }),
+      ],
+      requisitos: [
+        { mensaje: 'Línea 2: confirma cuántas unidades base trae cada sco de la factura.', linea_id: 2 },
+      ],
+      puede_confirmarse: false,
+    })
+
+  it('cuenta las líneas listas, las pendientes y las excluidas', async () => {
+    simularApi(conEntrada(entradaDeTresLineas()))
+    renderizar()
+    await cargada()
+
+    const resumen = within(principal()).getByRole('group', { name: 'Estado de las líneas' })
+    expect(within(resumen).getByText('3 líneas')).toBeInTheDocument()
+    expect(within(resumen).getByText('1 pendiente')).toBeInTheDocument()
+    expect(within(resumen).getByText('1 lista')).toBeInTheDocument()
+    expect(within(resumen).getByText('1 excluida')).toBeInTheDocument()
+  })
+
+  it('filtrar por pendientes deja a la vista solo las que impiden confirmar', async () => {
+    simularApi(conEntrada(entradaDeTresLineas()))
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: '1 pendiente' }))
+
+    expect(within(principal()).getByText('Arena lavada')).toBeInTheDocument()
+    expect(within(principal()).queryByText('Cemento gris 42.5 kg')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Bloque de 6')).not.toBeInTheDocument()
+
+    // El filtro se quita volviéndolo a pulsar: no deja la pantalla a medias sin salida.
+    await usuario.click(screen.getByRole('button', { name: '1 pendiente' }))
+    expect(within(principal()).getByText('Cemento gris 42.5 kg')).toBeInTheDocument()
+  })
+
+  it('un grupo vacío no se ofrece como filtro', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista()] })))
+    renderizar()
+    await cargada()
+
+    expect(screen.getByText('0 pendientes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '0 pendientes' })).not.toBeInTheDocument()
+  })
+
+  it('el costo habitual y las existencias se despliegan por línea, no ocupan el renglón', async () => {
+    simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    // En reposo el renglón enseña lo que entra y el costo neto, no el resto.
+    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
+    expect(within(principal()).getByText('Costo habitual')).toBeInTheDocument()
+    expect(within(principal()).getByText('Existencias')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ocultar los detalles de la línea 1' }))
+    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+  })
+
+  it('sin factor escrito el renglón enseña el que se aplicaría, no un hueco', async () => {
+    // RN-05: la factura viene en la unidad base del producto, así que el factor es 1 y
+    // nadie tiene que escribirlo. El backend lo dice en `factor_efectivo`.
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [lineaLista({ factor_conversion: null, factor_efectivo: '1.000000' })],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    const factor = screen.getByLabelText('Factor de conversión de la línea 1')
+    expect(factor).toHaveValue('')
+    expect(factor).toHaveAttribute('placeholder', '1')
+  })
+
+  it('una línea sin descuento se clasifica como normal por omisión', async () => {
+    // RN-16: la persona confirma la clasificación al confirmar la entrada; la pantalla no
+    // la obliga a elegir de una lista vacía cuando no hay nada que decidir.
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [lineaLista({ tipo_costo: null, tipo_costo_efectivo: 'NORMAL' })],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    const selector = screen.getByLabelText('Clasificación de la línea 1')
+    expect(within(selector).getByRole('option', { name: 'Costo normal (por omisión)' })).toBeInTheDocument()
+    expect(within(selector).queryByRole('option', { name: 'Sin clasificar' })).not.toBeInTheDocument()
+  })
+
+  it('una línea con descuento sí pide clasificarla', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({ descuento: '3.00', tipo_costo: null, tipo_costo_efectivo: null }),
+          ],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    const selector = screen.getByLabelText('Clasificación de la línea 1')
+    expect(within(selector).getByRole('option', { name: 'Sin clasificar' })).toBeInTheDocument()
+  })
+
+  it('el pie coteja lo que suman los renglones con el subtotal de la factura', async () => {
+    // La factura imprime 170.00 y los renglones suman 165.00: el pie pone las dos cifras
+    // una al lado de la otra, que es la comprobación que se hace con el papel delante.
+    simularApi(conEntrada(entradaLista({ suma_lineas: '165.00' })))
+    renderizar()
+    await cargada()
+
+    const pie = within(principal()).getByText('1 línea entra al inventario').closest('tr')
+    expect(pie).not.toBeNull()
+    expect(within(pie as HTMLElement).getByText('Subtotal de la factura $170.00')).toBeInTheDocument()
+    expect(within(pie as HTMLElement).getByText('$165.00')).toBeInTheDocument()
   })
 })

@@ -273,7 +273,6 @@ def test_procesar_una_factura_legible_deja_un_borrador_con_sus_datos(
     assert factura["numero_original"] == "A-00123"
     assert factura["numero_normalizado"] == "A00123"
     assert factura["fecha"] == "2026-11-28"
-    assert factura["moneda"] == "USD"
     assert factura["total"] == "513.60"
     assert factura["estado"] == "BORRADOR"
     # El proveedor no se asigna solo: lo confirma la persona (RN-01).
@@ -414,6 +413,46 @@ def test_un_producto_con_el_codigo_del_proveedor_se_sugiere(
     assert coincidencia["producto"]["id"] == producto["id"]
     # El factor conocido se ofrece como referencia; lo confirma la persona (RN-05).
     assert coincidencia["factor_conversion_conocido"] == "42.500000"
+
+
+def test_elegir_el_proveedor_a_mano_vuelve_a_emparejar_las_lineas(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Cuando la IA lee mal el RUC, el proveedor se elige a mano y los códigos del
+    documento tienen que emparejar con los de ese proveedor (RF-28).
+
+    Caso real: una factura de Lanco cuyo RUC se leyó con un dígito de menos. El
+    proveedor salía «nuevo» y las doce líneas quedaban ambiguas; elegirlo a mano no
+    cambiaba nada porque el emparejamiento miraba el proveedor de la factura, que
+    mientras la entrada es un borrador todavía está vacío.
+    """
+    proveedor_id = crear_proveedor(api, "Pinturas Lanco", ruc="226121-1-399165")
+    unidad = crear_unidad(api, "Galón", "gal")
+    producto = crear_producto(
+        api,
+        unidad,
+        "LAN-1",
+        nombre="Total Látex Blanco",
+        codigos_proveedor=[{"proveedor_id": proveedor_id, "codigo": "CEM-42"}],
+    )
+    # La lectura no identifica al proveedor: el nombre y el RUC del documento no son los
+    # suyos, así que la línea no puede emparejar por el código de ese proveedor.
+    otro_nombre = {
+        **LECTURA_COMPLETA,
+        "proveedor": {"nombre": "Pinturas Lanko", "ruc": "225121-1-399165"},
+    }
+    extractor.programar(lectura(otro_nombre))
+    entrada = cargar_ok(api)
+    resultado = procesar_ok(api, entrada["id"])
+    assert resultado["lineas"][0]["coincidencia"]["tipo"] != "EXACTA"
+
+    respuesta = api.patch(f"{URL}/{entrada['id']}", json={"proveedor_id": proveedor_id})
+    assert respuesta.status_code == 200
+
+    coincidencia = respuesta.json()["lineas"][0]["coincidencia"]
+    assert coincidencia["tipo"] == "EXACTA"
+    assert coincidencia["motivo"] == "código del proveedor"
+    assert coincidencia["producto"]["id"] == producto["id"]
 
 
 def test_un_producto_con_el_mismo_codigo_interno_se_sugiere(
@@ -580,17 +619,29 @@ def test_se_avisa_cuando_las_lineas_no_cuadran_con_el_subtotal(
     assert avisos_de(resultado, "TOTALES_NO_CUADRAN")
 
 
-def test_una_moneda_distinta_a_la_operativa_se_senala(
+def test_un_descuento_aplicado_por_linea_no_descuadra_la_factura(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:
-    """RN-20: no se convierte nada automáticamente."""
-    en_euros = {**LECTURA_COMPLETA, "factura": {**LECTURA_COMPLETA["factura"], "moneda": "EUR"}}
-    extractor.programar(lectura(en_euros))
+    """Hay facturas que listan el subtotal antes de descontar y ya traen el descuento
+    aplicado en cada línea: la suma cuadra con subtotal menos descuento y no debe
+    avisar. Caso real: una factura de Lanco de 2025-08-30 avisaba por el importe
+    exacto del descuento."""
+    con_descuento = {
+        **LECTURA_COMPLETA,
+        "factura": {
+            **LECTURA_COMPLETA["factura"],
+            "subtotal": "528.00",
+            "descuento": "48.00",
+        },
+    }
+    extractor.programar(lectura(con_descuento))
     entrada = cargar_ok(api)
 
     resultado = procesar_ok(api, entrada["id"])
 
-    assert "EUR" in avisos_de(resultado, "MONEDA")[0]["mensaje"]
+    # 360 + 120 = 480 = 528 - 48: la factura cuadra, solo descuenta antes del subtotal.
+    assert resultado["suma_lineas"] == "480.00"
+    assert avisos_de(resultado, "TOTALES_NO_CUADRAN") == []
 
 
 # --- Errores del servicio de IA (RF-26; CP-03) ---------------------------------------

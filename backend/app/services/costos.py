@@ -44,10 +44,9 @@ ESCALA_IMPORTE = Decimal("0.01")
 # Un punto porcentual con dos decimales basta para leerlo: "+20.00 %".
 ESCALA_PORCENTAJE = Decimal("0.01")
 
-# Moneda operativa del MVP (RN-20). Una factura en otra moneda conserva la suya en el
-# historial, pero no mueve el costo habitual: compararlo exigiría una tasa validada.
-MONEDA_OPERATIVA = "USD"
-MONEDAS_OPERATIVAS = frozenset({"USD", "PAB"})
+# Todos los importes de SIRA están en dólares; la columna `moneda` del historial
+# guarda siempre este código.
+MONEDA = "USD"
 
 
 class DatosInsuficientes(Exception):
@@ -58,8 +57,25 @@ class CostoNegativo(Exception):
     """El descuento de la línea supera su importe: el costo neto saldría negativo (422)."""
 
 
-def es_moneda_operativa(moneda: str | None) -> bool:
-    return (moneda or MONEDA_OPERATIVA).upper() in MONEDAS_OPERATIVAS
+def clasificacion_efectiva(
+    tipo_costo: TipoCosto | None, descuento: Decimal | None
+) -> TipoCosto | None:
+    """Clasificación con la que se registraría la línea, o `None` si falta decidirla.
+
+    RN-16 dice dos cosas: la persona confirma la clasificación y **un descuento no se
+    considera automáticamente una promoción**. De ahí la regla, decidida por la dirección
+    del proyecto el 2026-12-10: una línea sin descuento es un costo normal, y confirmar la
+    entrada es la confirmación de la persona. Una línea **con** descuento no se clasifica
+    sola: ahí la diferencia entre rebaja y promoción cambia el costo habitual (RN-14), así
+    que se sigue pidiendo que la persona elija.
+
+    Es la única definición de esta regla: requisitos, previsualización y confirmación la
+    consumen (AGENTS §5)."""
+    if tipo_costo is not None:
+        return tipo_costo
+    if descuento is None or descuento == CERO:
+        return TipoCosto.NORMAL
+    return None
 
 
 # --- Cálculo (puro: sin base de datos) -----------------------------------------------
@@ -170,7 +186,6 @@ def registrar(
     producto: Producto,
     *,
     costo_nuevo: Decimal,
-    moneda: str | None,
     tipo: TipoCosto,
     proveedor_id: int | None,
     entrada_detalle_id: int | None,
@@ -181,13 +196,10 @@ def registrar(
     **No confirma la transacción.** El producto debe venir bloqueado por el servicio de
     inventario (la confirmación de una entrada ya lo hace para mover existencias).
 
-    El costo habitual se actualiza solo con una compra **normal** en la moneda operativa:
-    una promoción nunca lo sustituye (RN-14) y una factura en otra moneda no se convierte
-    sin una tasa validada (RN-20), así que su costo queda en el historial con su moneda y
-    el habitual no se toca."""
-    divisa = (moneda or MONEDA_OPERATIVA).upper()
+    El costo habitual se actualiza solo con una compra **normal**: una promoción nunca
+    lo sustituye (RN-14)."""
     anterior = producto.costo_habitual
-    actualiza_habitual = tipo is TipoCosto.NORMAL and es_moneda_operativa(divisa)
+    actualiza_habitual = tipo is TipoCosto.NORMAL
 
     registro = HistorialCosto(
         producto_id=producto.id,
@@ -195,7 +207,7 @@ def registrar(
         entrada_detalle_id=entrada_detalle_id,
         costo_anterior=anterior,
         costo_nuevo=costo_nuevo,
-        moneda=divisa,
+        moneda=MONEDA,
         tipo=tipo,
         estado=EstadoCosto.VIGENTE,
     )
@@ -216,7 +228,6 @@ def registrar(
             "costo_habitual": producto.costo_habitual,
             "historial_costo_id": registro.id,
             "costo_nuevo": costo_nuevo,
-            "moneda": divisa,
             "tipo": tipo,
             "diferencia": variacion.diferencia,
             "porcentaje": variacion.porcentaje,

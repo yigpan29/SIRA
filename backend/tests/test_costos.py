@@ -141,7 +141,6 @@ def test_el_primer_costo_normal_establece_el_habitual(bd: Session, motor: Engine
         bd,
         producto,
         costo_nuevo=D("9.0000"),
-        moneda="USD",
         tipo=TipoCosto.NORMAL,
         proveedor_id=None,
         entrada_detalle_id=None,
@@ -163,7 +162,6 @@ def test_una_promocion_entra_en_el_historial_y_no_sustituye_al_habitual(
         bd,
         producto,
         costo_nuevo=D("12.0000"),
-        moneda="USD",
         tipo=TipoCosto.NORMAL,
         proveedor_id=None,
         entrada_detalle_id=None,
@@ -173,7 +171,6 @@ def test_una_promocion_entra_en_el_historial_y_no_sustituye_al_habitual(
         bd,
         producto,
         costo_nuevo=D("8.0000"),
-        moneda="USD",
         tipo=TipoCosto.PROMOCIONAL,
         proveedor_id=None,
         entrada_detalle_id=None,
@@ -196,11 +193,11 @@ def test_el_historial_guarda_el_costo_anterior_de_cada_compra(bd: Session, motor
     producto = _producto(bd, motor)
     actor = id_actor(motor)
     primero = costos.registrar(
-        bd, producto, costo_nuevo=D("10.0000"), moneda="USD", tipo=TipoCosto.NORMAL,
+        bd, producto, costo_nuevo=D("10.0000"), tipo=TipoCosto.NORMAL,
         proveedor_id=None, entrada_detalle_id=None, actor_id=actor,
     )
     segundo = costos.registrar(
-        bd, producto, costo_nuevo=D("12.0000"), moneda="USD", tipo=TipoCosto.NORMAL,
+        bd, producto, costo_nuevo=D("12.0000"), tipo=TipoCosto.NORMAL,
         proveedor_id=None, entrada_detalle_id=None, actor_id=actor,
     )
     bd.commit()
@@ -210,41 +207,6 @@ def test_el_historial_guarda_el_costo_anterior_de_cada_compra(bd: Session, motor
     assert producto.costo_habitual == D("12.0000")
 
 
-def test_una_factura_en_otra_moneda_no_mueve_el_costo_habitual(
-    bd: Session, motor: Engine
-) -> None:
-    """RN-20: SIRA no convierte sin una tasa validada, así que el costo queda en el
-    historial con su moneda y el habitual no se toca."""
-    producto = _producto(bd, motor)
-    actor = id_actor(motor)
-    costos.registrar(
-        bd, producto, costo_nuevo=D("9.0000"), moneda="USD", tipo=TipoCosto.NORMAL,
-        proveedor_id=None, entrada_detalle_id=None, actor_id=actor,
-    )
-    registro = costos.registrar(
-        bd, producto, costo_nuevo=D("7.5000"), moneda="EUR", tipo=TipoCosto.NORMAL,
-        proveedor_id=None, entrada_detalle_id=None, actor_id=actor,
-    )
-    bd.commit()
-
-    assert registro.moneda == "EUR"
-    assert producto.costo_habitual == D("9.0000")
-
-
-def test_sin_moneda_legible_se_registra_en_la_moneda_operativa(
-    bd: Session, motor: Engine
-) -> None:
-    producto = _producto(bd, motor)
-    registro = costos.registrar(
-        bd, producto, costo_nuevo=D("9.0000"), moneda=None, tipo=TipoCosto.NORMAL,
-        proveedor_id=None, entrada_detalle_id=None, actor_id=id_actor(motor),
-    )
-    bd.commit()
-
-    assert registro.moneda == costos.MONEDA_OPERATIVA
-    assert producto.costo_habitual == D("9.0000")
-
-
 def test_la_variacion_de_una_linea_usa_el_costo_habitual_del_producto(
     bd: Session, motor: Engine
 ) -> None:
@@ -252,7 +214,7 @@ def test_la_variacion_de_una_linea_usa_el_costo_habitual_del_producto(
     registrará."""
     producto = _producto(bd, motor)
     costos.registrar(
-        bd, producto, costo_nuevo=D("10.0000"), moneda="USD", tipo=TipoCosto.NORMAL,
+        bd, producto, costo_nuevo=D("10.0000"), tipo=TipoCosto.NORMAL,
         proveedor_id=None, entrada_detalle_id=None, actor_id=id_actor(motor),
     )
     bd.commit()

@@ -185,7 +185,7 @@ export function PaginaFacturas() {
       alineacion: 'fin',
       celda: (factura) =>
         factura.total ? (
-          formatearImporte(factura.total, factura.moneda)
+          formatearImporte(factura.total)
         ) : (
           <span className={estilos.sinDato}>No legible</span>
         ),

@@ -171,6 +171,10 @@ def _linea(linea: LineaRevisada) -> LineaSalida:
         importe=detalle.importe,
         promocion_sugerida=_promocion_sugerida(detalle),
         tipo_costo=detalle.tipo_costo.value if detalle.tipo_costo is not None else None,
+        factor_efectivo=linea.factor_efectivo,
+        tipo_costo_efectivo=(
+            linea.tipo_costo_efectivo.value if linea.tipo_costo_efectivo is not None else None
+        ),
         observaciones=_observaciones(detalle),
         incluido=detalle.incluido,
         leida=detalle.datos_originales is not None,
@@ -197,7 +201,6 @@ def _factura(revision: Revision) -> FacturaExtraidaSalida | None:
         numero_original=factura.numero_original,
         numero_normalizado=factura.numero_normalizado,
         fecha=factura.fecha,
-        moneda=factura.moneda,
         subtotal=factura.subtotal,
         descuento=factura.descuento,
         impuesto=factura.impuesto,

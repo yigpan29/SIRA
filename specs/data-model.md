@@ -95,7 +95,7 @@ Las transiciones de estado y la confirmación atómica e idempotente (RN-07) se 
 | `entrada_id` | FK, **único** (`uq_factura_entrada_id`): una factura por entrada; una entrada manual sin factura no tiene fila (RN-10) |
 | `proveedor_id` | FK, nullable mientras está en borrador |
 | `numero_original`, `numero_normalizado` | nullable mientras está en borrador |
-| `fecha`, `moneda` | `moneda` conserva el código original (RN-20) |
+| `fecha`, `moneda` | `moneda` ya no se escribe ni se expone: todos los importes de SIRA están en dólares (decisión de la dirección, 2026-12-12) |
 | `subtotal`, `descuento`, `impuesto`, `total` | NUMERIC(14,2), `CHECK >= 0`, nullable (null = desconocido, PRD §8.1) |
 | `estado` | `BORRADOR` \| `CONFIRMADA` \| `CANCELADA` \| `REVERTIDA`; def. `BORRADOR` |
 
@@ -145,7 +145,7 @@ La conciliación `producto.existencias` = saldo del libro mayor la garantiza el 
 Las pruebas de reconciliación comprueban que `existencias` = Σ `cantidad`, y que cada movimiento parte del saldo posterior del anterior, también con salidas simultáneas.
 
 ### historial_costo
-`producto_id`, `proveedor_id` (nullable), `entrada_detalle_id` (nullable), `costo_anterior` (nullable: sin costo previo la variación es N/D, RN-13), `costo_nuevo` (`>= 0`; una bonificación puede costar 0, RN-14), `moneda`, `tipo` (`NORMAL` \| `PROMOCIONAL`), `fecha` y `estado` (`VIGENTE` \| `REVERTIDO`, def. `VIGENTE`, RN-19).
+`producto_id`, `proveedor_id` (nullable), `entrada_detalle_id` (nullable), `costo_anterior` (nullable: sin costo previo la variación es N/D, RN-13), `costo_nuevo` (`>= 0`; una bonificación puede costar 0, RN-14), `moneda` (siempre `USD`), `tipo` (`NORMAL` \| `PROMOCIONAL`), `fecha` y `estado` (`VIGENTE` \| `REVERTIDO`, def. `VIGENTE`, RN-19).
 
 ### auditoria
 `actor_id` (FK → cuenta_acceso, obligatorio), `accion`, `entidad`, `entidad_id`, `valores_anteriores` y `valores_posteriores` (JSONB) y `fecha`. Índices en `fecha`, `accion`, `actor_id` y (`entidad`, `entidad_id`) para los filtros de RF-51. Nunca contiene contraseñas, claves, cookies ni contenido de archivos.

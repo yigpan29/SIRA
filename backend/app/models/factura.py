@@ -55,7 +55,7 @@ class Factura(MarcasTiempo, Base):
     numero_original: Mapped[str | None] = mapped_column(String(100))
     numero_normalizado: Mapped[str | None] = mapped_column(String(100))
     fecha: Mapped[date | None] = mapped_column(Date, index=True)
-    # Moneda original conservada (RN-20); la operativa es USD/PAB.
+    # Sin uso: todo está en dólares. Se conserva para no borrar datos ya registrados.
     moneda: Mapped[str | None] = mapped_column(String(3))
     subtotal: Mapped[Decimal | None] = mapped_column(Importe)
     descuento: Mapped[Decimal | None] = mapped_column(Importe)

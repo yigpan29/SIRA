@@ -11,7 +11,8 @@ import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
 import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useConsulta } from '../../hooks/useConsulta'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
-import { conUnidad, formatearCantidad, formatearImporte, restar } from '../../lib/cantidades'
+import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantidades'
+import { conciliarLineas } from '../../lib/conciliacion'
 import { formatearFechaHora, formatearFechaSola } from '../../lib/fechas'
 import type { LineaFactura } from '../../types/facturas'
 import { DatoLeido, ValorLeido } from '../entradas/DatoLeido'
@@ -64,12 +65,10 @@ export function PaginaFactura() {
     )
   }
 
-  const moneda = factura.moneda
   // Sin documento adjunto nadie intentó leer nada: el hueco es un dato que no se
   // escribió, no una lectura fallida (PRD §8.1).
   const ausente = factura.archivo ? 'No legible' : 'Sin dato'
-  const descuadre =
-    factura.subtotal && factura.suma_lineas ? restar(factura.subtotal, factura.suma_lineas) : null
+  const conciliacion = conciliarLineas(factura.subtotal, factura.descuento, factura.suma_lineas)
 
   return (
     <>
@@ -123,29 +122,28 @@ export function PaginaFactura() {
               <DatoLeido rotulo="Fecha" ausente={ausente}>
                 {factura.fecha ? formatearFechaSola(factura.fecha) : null}
               </DatoLeido>
-              <DatoLeido rotulo="Moneda" ausente={ausente}>{moneda}</DatoLeido>
             </dl>
 
             <dl className={estilos.totales}>
               <DatoLeido rotulo="Subtotal" ausente={ausente}>
-                {factura.subtotal ? formatearImporte(factura.subtotal, moneda) : null}
+                {factura.subtotal ? formatearImporte(factura.subtotal) : null}
               </DatoLeido>
               <DatoLeido rotulo="Descuento" ausente={ausente}>
-                {factura.descuento ? formatearImporte(factura.descuento, moneda) : null}
+                {factura.descuento ? formatearImporte(factura.descuento) : null}
               </DatoLeido>
               <DatoLeido rotulo="Impuesto" ausente={ausente}>
-                {factura.impuesto ? formatearImporte(factura.impuesto, moneda) : null}
+                {factura.impuesto ? formatearImporte(factura.impuesto) : null}
               </DatoLeido>
               <DatoLeido rotulo="Total" ausente={ausente}>
-                {factura.total ? formatearImporte(factura.total, moneda) : null}
+                {factura.total ? formatearImporte(factura.total) : null}
               </DatoLeido>
               <DatoLeido rotulo="Suma de las líneas incluidas" ausente={ausente}>
-                {factura.suma_lineas ? formatearImporte(factura.suma_lineas, moneda) : null}
+                {factura.suma_lineas ? formatearImporte(factura.suma_lineas) : null}
               </DatoLeido>
-              {descuadre !== null && (
+              {conciliacion !== null && (
                 <DatoLeido rotulo="Subtotal menos líneas">
-                  <span className={descuadre === '0' ? estilos.cuadra : estilos.descuadra}>
-                    {formatearImporte(descuadre, moneda)}
+                  <span className={conciliacion.cuadra ? estilos.cuadra : estilos.descuadra}>
+                    {formatearImporte(conciliacion.diferencia)}
                   </span>
                 </DatoLeido>
               )}
@@ -176,7 +174,7 @@ export function PaginaFactura() {
           descripcion="Lo que dice el documento y lo que entró de verdad al inventario."
           sinRelleno
         >
-          <TablaLineasFactura lineas={factura.lineas} moneda={moneda} />
+          <TablaLineasFactura lineas={factura.lineas} />
         </Tarjeta>
       </section>
     </>
@@ -184,7 +182,7 @@ export function PaginaFactura() {
 }
 
 /** Las líneas del documento, con lo que cada una movió (RF-37). */
-function TablaLineasFactura({ lineas, moneda }: { lineas: LineaFactura[]; moneda: string | null }) {
+function TablaLineasFactura({ lineas }: { lineas: LineaFactura[] }) {
   const columnas: ColumnaTabla<LineaFactura>[] = [
     {
       clave: 'orden',
@@ -251,7 +249,7 @@ function TablaLineasFactura({ lineas, moneda }: { lineas: LineaFactura[]; moneda
       prioridad: 'secundaria',
       celda: (linea) => (
         <ValorLeido>
-          {linea.costo_unitario ? formatearImporte(linea.costo_unitario, moneda) : null}
+          {linea.costo_unitario ? formatearImporte(linea.costo_unitario) : null}
         </ValorLeido>
       ),
     },
@@ -261,7 +259,7 @@ function TablaLineasFactura({ lineas, moneda }: { lineas: LineaFactura[]; moneda
       alineacion: 'fin',
       celda: (linea) =>
         linea.costo_neto ? (
-          <span className={estilos.cifraFuerte}>{formatearImporte(linea.costo_neto, moneda)}</span>
+          <span className={estilos.cifraFuerte}>{formatearImporte(linea.costo_neto)}</span>
         ) : (
           <span className={estilos.sinDato}>No se registró</span>
         ),
@@ -282,7 +280,7 @@ function TablaLineasFactura({ lineas, moneda }: { lineas: LineaFactura[]; moneda
       encabezado: 'Importe',
       alineacion: 'fin',
       celda: (linea) => (
-        <ValorLeido>{linea.importe ? formatearImporte(linea.importe, moneda) : null}</ValorLeido>
+        <ValorLeido>{linea.importe ? formatearImporte(linea.importe) : null}</ValorLeido>
       ),
     },
   ]

@@ -20,7 +20,6 @@ export interface FacturaResumen {
   numero_original: string | null
   fecha: string | null
   proveedor: ProveedorBreve | null
-  moneda: string | null
   subtotal: TextoDecimal | null
   descuento: TextoDecimal | null
   impuesto: TextoDecimal | null
@@ -59,7 +58,6 @@ export interface FacturaDetalle {
   numero_normalizado: string | null
   fecha: string | null
   proveedor: ProveedorBreve | null
-  moneda: string | null
   subtotal: TextoDecimal | null
   descuento: TextoDecimal | null
   impuesto: TextoDecimal | null

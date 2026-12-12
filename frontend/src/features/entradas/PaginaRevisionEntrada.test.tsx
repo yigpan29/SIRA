@@ -48,7 +48,7 @@ const registrada = (cambios: Partial<EntradaDetalle> = {}): EntradaDetalle =>
 
 const principal = () => screen.getByRole('main')
 const filaDe = (concepto: string) => screen.getByText(concepto).closest('tr')!
-/** El valor que acompaña a un rótulo de la ficha ("Total" → "181.90 USD"). */
+/** El valor que acompaña a un rótulo de la ficha ("Total" → "$181.90"). */
 const valorDe = (rotulo: string) =>
   within(principal()).getByText(rotulo).parentElement!.querySelector('dd')!.textContent
 
@@ -64,7 +64,10 @@ describe('Revisión de una factura leída', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })).toBeInTheDocument()
     // El PDF se incrusta pidiéndolo al backend, que lo sirve solo con sesión (RNF-04).
     const incrustado = principal().querySelector('object')!
-    expect(incrustado).toHaveAttribute('data', '/api/v1/entradas/1/archivo')
+    expect(incrustado).toHaveAttribute(
+      'data',
+      '/api/v1/entradas/1/archivo#toolbar=0&navpanes=0&view=FitH',
+    )
     expect(incrustado).toHaveAttribute('type', 'application/pdf')
     expect(within(principal()).getByText('factura-a-00123.pdf')).toBeInTheDocument()
     expect(within(principal()).getByText('PDF · 180 kB')).toBeInTheDocument()
@@ -99,14 +102,13 @@ describe('Revisión de una factura leída', () => {
     expect(valorDe('Proveedor')).toContain('RUC 8-NT-2-2024')
     expect(valorDe('N.º de factura')).toBe('A-00123')
     expect(valorDe('Fecha')).toBe('5 de diciembre de 2026')
-    expect(valorDe('Moneda')).toBe('USD')
-    expect(valorDe('Subtotal')).toBe('170.00 USD')
-    expect(valorDe('Impuesto')).toBe('11.90 USD')
-    expect(valorDe('Total')).toBe('181.90 USD')
+    expect(valorDe('Subtotal')).toBe('$170.00')
+    expect(valorDe('Impuesto')).toBe('$11.90')
+    expect(valorDe('Total')).toBe('$181.90')
     // La suma de las líneas se concilia con el SUBTOTAL, no con el total: el total lleva
     // el impuesto, que no está en las líneas. Aquí cuadran, y se ve sin hacer cuentas.
-    expect(valorDe('Suma de las líneas')).toBe('170.00 USD')
-    expect(valorDe('Subtotal menos líneas')).toBe('0.00 USD')
+    expect(valorDe('Suma de las líneas')).toBe('$170.00')
+    expect(valorDe('Subtotal menos líneas')).toBe('$0.00')
     expect(within(principal()).getByText(/Leída el .* con gpt-5.4-mini/)).toBeInTheDocument()
   })
 
@@ -140,7 +142,7 @@ describe('Revisión de una factura leída', () => {
 
     // Cuatro campos sin leer: ninguno aparece como 0.00 (PRD §8.1).
     expect(within(principal()).getAllByText('No legible').length).toBeGreaterThanOrEqual(4)
-    expect(within(principal()).queryByText('0.00 USD')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('$0.00')).not.toBeInTheDocument()
   })
 
   it('cada línea dice si el producto ya está en el catálogo, es nuevo o hay que decidir (RF-23)', async () => {
@@ -305,9 +307,8 @@ describe('Revisión de una factura leída', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Leer con IA' }))
 
-    expect(
-      await within(principal()).findByRole('heading', { level: 3, name: 'Cemento gris 42.5 kg' }),
-    ).toBeInTheDocument()
+    // La línea leída aparece como renglón de la tabla, no como ficha con su título.
+    expect(await within(principal()).findByText('Cemento gris 42.5 kg')).toBeInTheDocument()
     expect(within(principal()).getByLabelText('N.º de factura')).toHaveValue('A-00123')
     // Primera lectura: sin forzar.
     expect(Object.fromEntries(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')[0].consulta).forzar).toBe('false')
@@ -325,6 +326,16 @@ describe('Revisión de una factura leída', () => {
     await usuario.click(boton)
 
     expect(Object.fromEntries(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')[0].consulta).forzar).toBe('true')
+  })
+
+  it('una entrada confirmada no ofrece volver a leerla ni cambiar su documento (RN-09)', async () => {
+    // El backend responde 409 a las dos cosas: ofrecerlas sería ofrecer un error.
+    simularApi(conEntrada(registrada()))
+    renderizar()
+    await screen.findByText('Entrada n.º 1')
+
+    expect(screen.queryByRole('button', { name: /leer con IA/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sustituir documento' })).not.toBeInTheDocument()
   })
 
   it('un fallo del servicio de lectura se explica y se puede reintentar (RF-26)', async () => {

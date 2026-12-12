@@ -57,7 +57,7 @@ describe('Listado de facturas', () => {
     expect(fila.getByRole('link', { name: 'A-00123' })).toHaveAttribute('href', '/facturas/1')
     expect(fila.getByText('5 de diciembre de 2026')).toBeInTheDocument()
     expect(fila.getByText('Ferretería El Clavo')).toBeInTheDocument()
-    expect(fila.getByText('181.90 USD')).toBeInTheDocument()
+    expect(fila.getByText('$181.90')).toBeInTheDocument()
     expect(fila.getByText('Confirmada')).toBeInTheDocument()
     expect(fila.getByText('Con documento')).toBeInTheDocument()
   })
@@ -78,7 +78,7 @@ describe('Listado de facturas', () => {
     await screen.findByRole('heading', { level: 1, name: 'Facturas' })
 
     expect(within(await filaDe('A-00123')).getAllByText('No legible')).toHaveLength(2)
-    expect(within(principal()).queryByText('0.00 USD')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('$0.00')).not.toBeInTheDocument()
   })
 
   it('la búsqueda viaja al backend y queda en la URL (RF-39)', async () => {

@@ -32,7 +32,6 @@ export type TipoAviso =
   | 'DATOS_INCOMPLETOS'
   | 'TOTALES_NO_CUADRAN'
   | 'LECTURA'
-  | 'MONEDA'
 
 export interface ArchivoFactura {
   id: number
@@ -142,6 +141,15 @@ export interface LineaEntrada {
   factor_conversion: TextoDecimal | null
   /** Clasificación confirmada por la persona, no por la IA (RN-16). */
   tipo_costo: TipoCosto | null
+  /**
+   * Con qué se registraría la línea si se confirmara ahora, aunque nadie lo haya
+   * escrito: el factor implícito cuando la factura ya viene en la unidad base del
+   * producto (RN-05) y `NORMAL` cuando la línea no tiene descuento (RN-16). `null`
+   * significa que falta decidirlo, y hay un requisito que lo dice. Lo calcula el
+   * backend: la regla no se reimplementa aquí (AGENTS §5).
+   */
+  factor_efectivo: TextoDecimal | null
+  tipo_costo_efectivo: TipoCosto | null
   /** Lo que entraría al confirmar: cantidad × factor (RN-05). */
   cantidad_base: TextoDecimal | null
   /** Costo neto por unidad base (RN-12) y su variación frente al habitual (RF-40). */
@@ -163,7 +171,6 @@ export interface FacturaExtraida {
   numero_original: string | null
   numero_normalizado: string | null
   fecha: string | null
-  moneda: string | null
   subtotal: TextoDecimal | null
   descuento: TextoDecimal | null
   impuesto: TextoDecimal | null
@@ -231,7 +238,6 @@ export interface CambiosEntrada {
   motivo?: string | null
   numero?: string | null
   fecha?: string | null
-  moneda?: string | null
   subtotal?: TextoDecimal | null
   descuento?: TextoDecimal | null
   impuesto?: TextoDecimal | null

@@ -1,0 +1,78 @@
+/* Contadores de la revisión: fichas de archivador, no botones de acción. Marcan el
+   estado de la cuenta y, al pulsarlas, dejan a la vista solo ese grupo. */
+
+.resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.contador {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  padding: 3px var(--e-2);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--papel);
+  color: var(--grafito-suave);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  font-stretch: 87.5%;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duracion-corta),
+    border-color var(--duracion-corta);
+}
+
+button.contador:hover {
+  border-color: var(--linea-fuerte);
+  background: var(--papel-tenue);
+}
+
+.contador:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+/* El color dice de qué grupo es el contador; el texto lo dice igual sin el color. */
+.pendientes {
+  border-color: var(--ambar-borde);
+  color: var(--ambar);
+}
+
+.listas {
+  border-color: var(--verde-conforme);
+  color: var(--verde-conforme);
+}
+
+.excluidas {
+  color: var(--grafito-suave);
+}
+
+.todas {
+  color: var(--grafito);
+}
+
+/* Filtro puesto: la ficha se invierte, como la pestaña del archivador que está abierta. */
+.activo {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--tinta-texto);
+}
+
+button.activo:hover {
+  border-color: var(--tinta-elevada);
+  background: var(--tinta-elevada);
+}
+
+/* Cero de ese grupo: queda como dato, no invita a filtrar por nada. */
+.inerte {
+  border-style: dashed;
+  background: none;
+  cursor: default;
+  opacity: 0.7;
+}

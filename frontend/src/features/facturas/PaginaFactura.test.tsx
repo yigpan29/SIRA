@@ -44,9 +44,9 @@ describe('Detalle de una factura registrada', () => {
     expect(valorDe('Proveedor')).toContain('Ferretería El Clavo')
     expect(valorDe('N.º de factura')).toContain('A-00123')
     expect(valorDe('Fecha')).toBe('5 de diciembre de 2026')
-    expect(valorDe('Total')).toBe('181.90 USD')
-    expect(valorDe('Suma de las líneas incluidas')).toBe('170.00 USD')
-    expect(valorDe('Subtotal menos líneas')).toBe('0.00 USD')
+    expect(valorDe('Total')).toBe('$181.90')
+    expect(valorDe('Suma de las líneas incluidas')).toBe('$170.00')
+    expect(valorDe('Subtotal menos líneas')).toBe('$0.00')
     expect(within(principal()).getByText('Confirmada')).toBeInTheDocument()
 
     const fila = within(await filaDe(/^Cemento gris 42.5 kg/))
@@ -56,7 +56,7 @@ describe('Detalle de una factura registrada', () => {
     expect(fila.getAllByText('20 sco')).toHaveLength(2)
     // Costo unitario de la factura y costo neto por unidad base: iguales con factor 1
     // y sin descuento (RN-12).
-    expect(fila.getAllByText('8.50 USD')).toHaveLength(2)
+    expect(fila.getAllByText('$8.50')).toHaveLength(2)
     expect(fila.getByText('Costo normal')).toBeInTheDocument()
   })
 
@@ -66,7 +66,7 @@ describe('Detalle de una factura registrada', () => {
     await screen.findByRole('heading', { level: 1, name: 'Factura A-00123' })
 
     const incrustado = principal().querySelector('object')!
-    expect(incrustado).toHaveAttribute('data', '/api/v1/facturas/1/archivo')
+    expect(incrustado).toHaveAttribute('data', '/api/v1/facturas/1/archivo#toolbar=0&navpanes=0&view=FitH')
     expect(within(principal()).getByRole('link', { name: 'Descargar' })).toHaveAttribute(
       'href',
       '/api/v1/facturas/1/archivo?descargar=1',

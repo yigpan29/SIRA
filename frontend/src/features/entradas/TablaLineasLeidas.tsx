@@ -1,11 +1,20 @@
 import { TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
-import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantidades'
+import { formatearCantidad, formatearImporte } from '../../lib/cantidades'
 import type { LineaEntrada } from '../../types/entradas'
 import { ValorLeido } from './DatoLeido'
 import { InsigniaCoincidencia, InsigniaPromocion } from './InsigniasEntrada'
 import estilos from './TablaLineasLeidas.module.css'
+
+const columnaDescuento: ColumnaTabla<LineaEntrada> = {
+  clave: 'descuento',
+  encabezado: 'Descuento',
+  alineacion: 'fin',
+  prioridad: 'secundaria',
+  celda: (linea) =>
+    linea.descuento ? formatearImporte(linea.descuento) : <span className={estilos.cero}>Sin descuento</span>,
+}
 
 /**
  * Las líneas leídas de la factura (RF-21, RF-22), con lo que el catálogo dice de cada una
@@ -14,7 +23,9 @@ import estilos from './TablaLineasLeidas.module.css'
  * Es una lectura, no un formulario: nada de aquí se guarda ni modifica existencias o
  * costos. Corregir una línea y confirmar la entrada son la issue 06.
  */
-export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; moneda: string | null }) {
+export function TablaLineasLeidas({ lineas }: { lineas: LineaEntrada[] }) {
+  // Una columna entera de «Sin descuento» no dice nada: solo aparece si alguna línea lo trae.
+  const hayDescuento = lineas.some((linea) => linea.descuento)
   const columnas: ColumnaTabla<LineaEntrada>[] = [
     {
       clave: 'orden',
@@ -31,9 +42,12 @@ export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; 
           <span className={estilos.principal}>
             <ValorLeido>{linea.descripcion}</ValorLeido>
           </span>
-          <span className={estilos.codigo}>
-            {linea.codigo ? `Código ${linea.codigo}` : 'Sin código en la factura'}
-          </span>
+          {linea.codigo ? (
+            <span className={estilos.etiqueta}>Código {linea.codigo}</span>
+          ) : (
+            <span className={estilos.sinCodigo}>Sin código en la factura</span>
+          )}
+          {!linea.incluido && <span className={estilos.excluida}>Excluida de la entrada</span>}
           {linea.observaciones.length > 0 && (
             <ul className={estilos.observaciones}>
               {linea.observaciones.map((observacion) => (
@@ -53,11 +67,12 @@ export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; 
       alineacion: 'fin',
       celda: (linea) => (
         <ValorLeido>
-          {linea.cantidad
-            ? linea.unidad
-              ? conUnidad(linea.cantidad, linea.unidad)
-              : formatearCantidad(linea.cantidad)
-            : null}
+          {linea.cantidad ? (
+            <span className={estilos.cantidad}>
+              <strong>{formatearCantidad(linea.cantidad)}</strong>
+              {linea.unidad && <> {linea.unidad}</>}
+            </span>
+          ) : null}
         </ValorLeido>
       ),
     },
@@ -67,28 +82,21 @@ export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; 
       alineacion: 'fin',
       celda: (linea) => (
         <div className={estilos.cifra}>
-          <ValorLeido>{linea.costo_unitario ? formatearImporte(linea.costo_unitario, moneda) : null}</ValorLeido>
+          <ValorLeido>{linea.costo_unitario ? formatearImporte(linea.costo_unitario) : null}</ValorLeido>
           {linea.promocion_sugerida && <InsigniaPromocion />}
         </div>
       ),
     },
-    {
-      clave: 'descuento',
-      encabezado: 'Descuento',
-      alineacion: 'fin',
-      prioridad: 'secundaria',
-      celda: (linea) =>
-        linea.descuento ? (
-          formatearImporte(linea.descuento, moneda)
-        ) : (
-          <span className={estilos.cero}>Sin descuento</span>
-        ),
-    },
+    ...(hayDescuento ? [columnaDescuento] : []),
     {
       clave: 'importe',
       encabezado: 'Importe',
       alineacion: 'fin',
-      celda: (linea) => <ValorLeido>{linea.importe ? formatearImporte(linea.importe, moneda) : null}</ValorLeido>,
+      celda: (linea) => (
+        <ValorLeido>
+          {linea.importe ? <strong className={estilos.importe}>{formatearImporte(linea.importe)}</strong> : null}
+        </ValorLeido>
+      ),
     },
     {
       clave: 'catalogo',
@@ -104,6 +112,7 @@ export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; 
       columnas={columnas}
       filas={lineas}
       claveFila={(linea) => linea.id}
+      filaAtenuada={(linea) => !linea.incluido}
       vacio={{
         titulo: 'La factura no dejó leer ninguna línea',
         descripcion:
@@ -119,32 +128,38 @@ export function TablaLineasLeidas({ lineas, moneda }: { lineas: LineaEntrada[]; 
  */
 function EnElCatalogo({ linea }: { linea: LineaEntrada }) {
   const { coincidencia } = linea
+  const { producto, candidatos, motivo } = coincidencia
+  const factor = coincidencia.factor_conversion_conocido
+  // Si el catálogo lo llama igual que la factura, repetir el nombre solo mete ruido.
+  const mismoNombre =
+    producto !== null && producto.nombre.trim().toLowerCase() === linea.descripcion?.trim().toLowerCase()
   return (
     <div className={estilos.catalogo}>
-      <InsigniaCoincidencia tipo={coincidencia.tipo} />
-      {coincidencia.producto ? (
-        <Link className={estilos.producto} to={`/productos/${coincidencia.producto.id}`}>
-          {coincidencia.producto.codigo_interno} · {coincidencia.producto.nombre}
-        </Link>
-      ) : coincidencia.candidatos.length > 0 ? (
-        <span className={estilos.pista}>
-          {coincidencia.candidatos.length === 1
-            ? '1 producto parecido'
-            : `${coincidencia.candidatos.length} productos parecidos`}
-          : {coincidencia.candidatos.map((candidato) => candidato.codigo_interno).join(', ')}
-        </span>
-      ) : (
-        <span className={estilos.pista}>No está en el catálogo. Habrá que registrarlo.</span>
-      )}
-      {coincidencia.motivo && coincidencia.tipo !== 'NUEVO' && (
+      <div className={estilos.hallazgo}>
+        <InsigniaCoincidencia tipo={coincidencia.tipo} />
+        {producto && (
+          <Link className={estilos.producto} to={`/productos/${producto.id}`}>
+            {mismoNombre ? `Ver producto ${producto.codigo_interno}` : `${producto.codigo_interno} · ${producto.nombre}`}
+          </Link>
+        )}
+      </div>
+      {!producto &&
+        (candidatos.length > 0 ? (
+          <span className={estilos.pista}>
+            {candidatos.length === 1 ? '1 producto parecido' : `${candidatos.length} productos parecidos`}:{' '}
+            {candidatos.map((candidato) => candidato.codigo_interno).join(', ')}
+          </span>
+        ) : (
+          <span className={estilos.pista}>No está en el catálogo. Habrá que registrarlo.</span>
+        ))}
+      {motivo && coincidencia.tipo !== 'NUEVO' && (
         // El backend devuelve el motivo como sustantivo ("nombre", "código del
         // proveedor"): aquí se convierte en una frase que se pueda leer sola.
-        <span className={estilos.pista}>Encontrado por {coincidencia.motivo}.</span>
+        <span className={estilos.pista}>Encontrado por {motivo}.</span>
       )}
-      {coincidencia.factor_conversion_conocido && (
-        <span className={estilos.pista}>
-          Factor registrado para este proveedor: {formatearCantidad(coincidencia.factor_conversion_conocido)}
-        </span>
+      {/* Un factor de 1 significa que no hay nada que convertir. */}
+      {factor && formatearCantidad(factor) !== '1' && (
+        <span className={estilos.pista}>Factor registrado para este proveedor: {formatearCantidad(factor)}</span>
       )}
     </div>
   )

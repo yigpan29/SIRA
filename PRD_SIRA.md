@@ -97,7 +97,7 @@ No se mostrarán listados de productos ni de facturas dentro de Proveedores. Est
 |---|---|---|
 | RF-19 | Cargar facturas en PDF, JPEG o PNG. | Se valida formato y tamaño; un archivo inválido no se procesa. |
 | RF-20 | Procesar la factura con OpenAI API mediante una herramienta MCP. | El backend recibe datos estructurados y validados; la IA no modifica directamente la base de datos. |
-| RF-21 | Extraer datos generales de factura. | Se obtienen proveedor, identificador fiscal si está disponible, número, fecha, moneda, subtotal, impuestos, descuentos y total cuando sean legibles. |
+| RF-21 | Extraer datos generales de factura. | Se obtienen proveedor, identificador fiscal si está disponible, número, fecha, subtotal, impuestos, descuentos y total cuando sean legibles. Los importes se entienden en dólares (RN-20). |
 | RF-22 | Extraer líneas de productos. | Se obtienen código, descripción, cantidad, unidad, costo unitario, descuentos y monto de línea cuando estén disponibles. |
 | RF-23 | Identificar proveedor y productos existentes o nuevos. | Coincidencias exactas se sugieren; las ambiguas o inexistentes requieren decisión del usuario. |
 | RF-24 | Detectar datos incompletos, ilegibles o inconsistentes. | Los campos dudosos se señalan; la aplicación nunca inventa valores para completar la factura. |
@@ -184,7 +184,7 @@ Se limitará el alcance a tres reportes, reutilizando tablas y filtros. No se cr
 - RN-17. Los costos históricos se mantienen vinculados al producto, proveedor y línea de factura. Las líneas excluidas no actualizan el historial operativo de costos.
 - RN-18. Se utilizan tipos decimales, nunca coma flotante para importes. Los totales extraídos se conservan y cualquier diferencia de conciliación se muestra antes de confirmar.
 - RN-19. El costo habitual se actualiza según el orden de confirmación de compras normales. Si se revierte una entrada, se recupera el último costo normal confirmado no revertido o la referencia inicial vigente.
-- RN-20. El MVP trabaja en USD/PAB como moneda operativa equivalente. Una factura en otra moneda se señala para revisión; no se convierte automáticamente sin una tasa validada. La moneda original se conserva.
+- RN-20. SIRA trabaja únicamente en dólares (USD). Los importes de facturas y costos se registran y se muestran en dólares; no se pide, no se muestra ni se convierte ninguna otra moneda.
 
 ### 6.3 Puntos de reorden y alertas
 
@@ -501,7 +501,7 @@ El MVP se considera listo cuando puede ejecutarse desde el repositorio con Docke
 ## 17. Decisiones técnicas propuestas y pendientes de validación
 
 - Nombre oficial: SIRA. La expansión propuesta del acrónimo es Sistema de Inventario y Registro Automatizado. El cambio de nombre no modifica el alcance funcional ni técnico.
-- Cuenta única preconfigurada, almacenamiento de archivos en volumen privado, SQLAlchemy/Alembic, límite inicial de 20 MB, moneda operativa USD/PAB y stock no negativo: propuestas de implementación para concretar el MVP.
+- Cuenta única preconfigurada, almacenamiento de archivos en volumen privado, SQLAlchemy/Alembic, límite inicial de 20 MB, importes en dólares (USD) y stock no negativo: propuestas de implementación para concretar el MVP.
 - MCP se conserva por el backlog actualizado; los multiagentes se limitan al proceso de desarrollo. Esto reemplaza la decisión inicial de excluir MCP del sistema.
 - La sincronización con la nube queda fuera de esta versión, según el backlog actualizado.
 - Los tres reportes son obligatorios; exportación PDF/Excel, reversión y comparación avanzada entre proveedores son complementarios para evitar ampliar el alcance innecesariamente.
