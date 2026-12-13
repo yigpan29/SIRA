@@ -5,7 +5,7 @@ import { formatearTamano, nombreDeTipo } from './validacionArchivo'
 import estilos from './VisorDocumento.module.css'
 
 // Parámetros de apertura de PDF que entiende el visor del navegador.
-const SOLO_LA_HOJA = '#toolbar=0&navpanes=0&view=FitH'
+const AL_ANCHO = '#navpanes=0&view=FitH'
 
 /**
  * El documento original, al lado de lo que se leyó de él (RF-27).
@@ -14,9 +14,9 @@ const SOLO_LA_HOJA = '#toolbar=0&navpanes=0&view=FitH'
  * del propio navegador, sin traer una biblioteca de PDF al paquete (AGENTS §12). Si el
  * navegador no sabe mostrarlo, queda el enlace para abrirlo en otra pestaña.
  *
- * Incrustado se ve solo la hoja, al ancho del recuadro: sin barra de herramientas ni
- * miniaturas, que le quitan sitio a la factura. «Ampliar» abre el visor completo, con
- * zoom, rotación e impresión.
+ * Incrustado se ve la hoja al ancho del recuadro, con la barra de herramientas del visor
+ * (zoom, rotación, impresión) y sin miniaturas, que le quitan sitio a la factura.
+ * «Ampliar» lo abre en otra pestaña.
  *
  * El archivo se pide al backend con la cookie de sesión: no está en ninguna ruta pública
  * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación. La URL la da
@@ -62,7 +62,7 @@ export function VisorDocumento({
         ) : (
           <object
             className={estilos.pdf}
-            data={`${url}${SOLO_LA_HOJA}`}
+            data={`${url}${AL_ANCHO}`}
             type={archivo.tipo_mime}
             aria-label={`Factura ${archivo.nombre_original}`}
           >

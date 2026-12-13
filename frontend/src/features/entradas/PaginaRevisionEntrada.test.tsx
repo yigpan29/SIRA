@@ -66,7 +66,7 @@ describe('Revisión de una factura leída', () => {
     const incrustado = principal().querySelector('object')!
     expect(incrustado).toHaveAttribute(
       'data',
-      '/api/v1/entradas/1/archivo#toolbar=0&navpanes=0&view=FitH',
+      '/api/v1/entradas/1/archivo#navpanes=0&view=FitH',
     )
     expect(incrustado).toHaveAttribute('type', 'application/pdf')
     expect(within(principal()).getByText('factura-a-00123.pdf')).toBeInTheDocument()

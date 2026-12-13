@@ -59,6 +59,41 @@ async function cargada() {
 }
 
 describe('Corrección de una entrada en revisión', () => {
+  it.each([true, false])('filtra los productos solo cuando hay proveedor elegido: %s', async (conProveedor) => {
+    const propio = productoResumen({ nombre: 'Producto del proveedor' })
+    const otro = productoResumen({ id: 6, codigo_interno: 'OTRO-001', nombre: 'Producto de otro proveedor' })
+    const espia = simularApi(conEntrada(entradaDetalle(), {
+      'GET /api/v1/productos': (_opciones, consulta) => respuestaJson({
+        ...PAGINA_VACIA,
+        elementos: consulta.get('proveedor_id') === '7' ? [propio] : [propio, otro],
+        total: consulta.get('proveedor_id') === '7' ? 1 : 2,
+      }),
+    }))
+    const usuario = renderizar('/entradas/nueva')
+    await screen.findByRole('heading', { name: 'Nueva entrada manual' })
+    if (conProveedor) {
+      await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
+      const proveedorDialogo = await screen.findByRole('dialog')
+      await usuario.click(await within(proveedorDialogo).findByRole('button', { name: /Ferretería El Clavo/ }))
+    }
+    await usuario.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    const dialogo = await screen.findByRole('dialog')
+    await within(dialogo).findByRole('button', { name: /Producto del proveedor/ })
+    expect(llamadasA(espia, 'GET /api/v1/productos').at(-1)?.consulta.get('proveedor_id')).toBe(conProveedor ? '7' : null)
+    expect(within(dialogo).queryByRole('button', { name: /Producto de otro proveedor/ }) !== null).toBe(!conProveedor)
+    if (conProveedor) {
+      await usuario.type(within(dialogo).getByLabelText('Buscar un producto por código o nombre'), 'Producto')
+      await usuario.click(await within(dialogo).findByRole('button', { name: 'Limpiar búsqueda' }))
+      expect(llamadasA(espia, 'GET /api/v1/productos').at(-1)?.consulta.get('proveedor_id')).toBe('7')
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar' }))
+      await usuario.click(screen.getByRole('button', { name: 'Quitar' }))
+      await usuario.click(screen.getByRole('button', { name: 'Añadir producto' }))
+      const completo = await screen.findByRole('dialog')
+      expect(await within(completo).findByRole('button', { name: /Producto de otro proveedor/ })).toBeInTheDocument()
+      expect(llamadasA(espia, 'GET /api/v1/productos').at(-1)?.consulta.get('proveedor_id')).toBeNull()
+    }
+  })
+
   it('abrir una entrada manual y volver no crea registros', async () => {
     const espia = simularApi(conEntrada(entradaDetalle(), {
       'GET /api/v1/entradas': () => respuestaJson(PAGINA_VACIA),

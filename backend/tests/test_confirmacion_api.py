@@ -176,6 +176,7 @@ def test_una_entrada_manual_nace_lista_para_escribirle_lineas(api: TestClient) -
     assert entrada["motivo"] == "Donación de material"
     assert entrada["factura"] is None, "sin factura no se crea un documento fiscal (RN-10)"
     assert entrada["lineas"] == []
+    assert not any(aviso['tipo'] == 'DATOS_INCOMPLETOS' for aviso in entrada['avisos'])
 
 
 def test_una_entrada_sin_factura_exige_el_motivo(api: TestClient) -> None:

@@ -368,7 +368,7 @@ Un archivo que ya está en otra entrada abre «Este archivo ya se cargó antes»
 
 El documento a la izquierda y lo que se leyó de él a la derecha, para comparar sin cambiar de pantalla (RF-27). Por debajo de 68 rem las columnas se apilan y el documento va primero: sin verlo no se revisa nada.
 
-- **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Incrustado se ve solo la hoja, al ancho del recuadro, sin barra de herramientas ni miniaturas (`#toolbar=0&navpanes=0&view=FitH`); zoom, rotación e impresión están en «Ampliar». Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
+- **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Incrustado se ve la hoja al ancho del recuadro, con la barra de herramientas del visor (zoom, rotación, impresión) y sin miniaturas (`#navpanes=0&view=FitH`). Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
 - **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. La conciliación compara la suma de las líneas con el **subtotal**, no con el total.
 - **Líneas:** una tabla con el concepto, las cifras a la derecha y una columna "En el catálogo" que dice, con insignia y una frase, si el producto ya está registrado, si hay varios parecidos o si es nuevo.
 

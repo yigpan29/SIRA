@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ChevronLeft, CircleSlash, FileUp, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
+import { ChevronLeft, CircleSlash, FileUp, PackagePlus, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
 import { ErrorApi } from '../../api/cliente'
 import {
   agregarLinea,
@@ -325,11 +325,11 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       <EnlaceVolver />
       <EncabezadoPagina
         titulo={nueva ? 'Nueva entrada manual' : `Entrada n.º ${entrada.id}`}
-        descripcion={manualSinFactura ? 'Entrada manual: elige el proveedor, indica el motivo y añade los productos que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
-        icono={<ScanText strokeWidth={1.75} />}
+        descripcion={manualSinFactura ? 'Registra la mercancía que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
+        icono={manualSinFactura ? <PackagePlus strokeWidth={1.75} /> : <ScanText strokeWidth={1.75} />}
         acciones={
           <div className={estilos.accionesEncabezado}>
-            <InsigniaEstadoEntrada estado={entrada.estado} />
+            {nueva ? <span className={estilos.sinGuardar}>Sin guardar</span> : <InsigniaEstadoEntrada estado={entrada.estado} />}
             {/* Sin leer aún no hay panel de confirmación: se descarta desde aquí. */}
             {editable && !corregible && (
               <Boton
@@ -424,9 +424,9 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
 
         <div className={estilos.datos}>
           <Tarjeta
-            titulo={manualSinFactura ? 'Proveedor y motivo de la entrada' : 'Datos de la factura'}
+            titulo={manualSinFactura ? 'Datos de la entrada' : 'Datos de la factura'}
             descripcion={
-              manualSinFactura ? 'Selecciona quién entregó la mercancía y escribe por qué ingresa al almacén.' : corregible
+              manualSinFactura ? undefined : corregible
                 ? 'Corrige lo que haga falta: cada dato se guarda al salir del campo. Nada se ha registrado todavía.'
                 : yaLeida
                   ? 'Así quedó registrado el documento.'
@@ -465,10 +465,10 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         <section className={estilos.lineas}>
           <Tarjeta
             titulo={manualSinFactura ? 'Productos recibidos' : 'Líneas de la factura'}
-            descripcion={manualSinFactura ? 'Añade cada producto con la cantidad recibida y el costo por unidad. Puedes corregir los datos antes de confirmar.' : 'Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar.'}
+            descripcion={manualSinFactura ? (entrada.proveedor ? `Catálogo de ${entrada.proveedor.nombre_comercial}` : 'Sin proveedor: puedes elegir cualquier producto.') : 'Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar.'}
             acciones={
-              <Boton
-                variante="secundario"
+              (!manualSinFactura || entrada.lineas.length > 0) && <Boton
+                variante={manualSinFactura ? 'primario' : 'secundario'}
                 cargando={agregando}
                 icono={<Plus aria-hidden="true" size={16} />}
                 onClick={manualSinFactura ? () => setEligiendoProducto(true) : nuevaLinea}
@@ -484,10 +484,14 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
               </div>
             )}
             {entrada.lineas.length === 0 ? (
-              <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
-                {manualSinFactura ? 'Todavía no has añadido productos. Pulsa «Añadir producto», elige del catálogo y completa la cantidad y el costo.' : <>Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
+              manualSinFactura ? <div className={estilos.vacioManual}>
+                <div className={estilos.selloProducto}><PackagePlus size={32} strokeWidth={1.5} aria-hidden="true" /></div>
+                <div><h3>¿Qué recibiste?</h3><p>Elige un producto e indica la cantidad y el costo.</p></div>
+                <Boton variante="primario" icono={<Plus size={18} aria-hidden="true" />} onClick={() => setEligiendoProducto(true)}>Añadir producto</Boton>
+              </div> : <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
+                <>Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
                 hay que indicar el producto, la cantidad, cuántas unidades base trae cada
-                unidad de la factura y el costo.</>}
+                unidad de la factura y el costo.</>
               </p>
             ) : lineasVisibles.length === 0 ? (
               <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
@@ -533,16 +537,18 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       )}
 
       {nueva && (
-        <p className={estilos.explicacion}>La entrada se guarda al añadir el primer producto. Puedes volver al listado sin crear ningún registro.</p>
+        <p className={estilos.notaManual}>Se guarda al añadir el primer producto.</p>
       )}
 
       {eligiendoProducto && (
-        <DialogoAgregarProducto catalogos={catalogos.datos ?? null}
+        <DialogoAgregarProducto key={entrada.proveedor?.id ?? 'todos'} catalogos={catalogos.datos ?? null}
+          proveedor={entrada.proveedor}
           alCerrar={() => setEligiendoProducto(false)} alAgregar={agregarProducto} />
       )}
 
       {lineaDelDialogo && (
         <DialogoProductoLinea
+          proveedorId={manualSinFactura ? entrada.proveedor?.id : undefined}
           abierto
           linea={lineaDelDialogo}
           catalogos={catalogos.datos ?? null}

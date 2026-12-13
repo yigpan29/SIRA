@@ -66,7 +66,7 @@ describe('Detalle de una factura registrada', () => {
     await screen.findByRole('heading', { level: 1, name: 'Factura A-00123' })
 
     const incrustado = principal().querySelector('object')!
-    expect(incrustado).toHaveAttribute('data', '/api/v1/facturas/1/archivo#toolbar=0&navpanes=0&view=FitH')
+    expect(incrustado).toHaveAttribute('data', '/api/v1/facturas/1/archivo#navpanes=0&view=FitH')
     expect(within(principal()).getByRole('link', { name: 'Descargar' })).toHaveAttribute(
       'href',
       '/api/v1/facturas/1/archivo?descargar=1',

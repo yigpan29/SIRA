@@ -392,7 +392,7 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     suma = _suma_de_lineas(entrada.detalles)
     avisos = [
         *_avisos_de_lectura(entrada),
-        *_avisos_de_datos(entrada, factura, proveedor),
+        *(_avisos_de_datos(entrada, factura, proveedor) if factura is not None or archivo is not None else []),
         *_avisos_de_duplicado(bd, entrada, factura),
         *_avisos_de_archivo(bd, entrada, archivo),
         *_avisos_de_conciliacion(factura, suma),
@@ -434,7 +434,7 @@ def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | Non
         )
     except (costos.DatosInsuficientes, costos.CostoNegativo):
         neto = None
-    variacion = costos.comparar(producto.costo_habitual, neto) if producto and neto else None
+    variacion = costos.comparar(producto.costo_habitual, neto) if producto and neto is not None else None
     anterior = producto.existencias if producto is not None else None
     resultantes = anterior + base if anterior is not None and base is not None and detalle.incluido else None
     return LineaRevisada(

@@ -15,6 +15,7 @@ import type {
   EstadoExistencias,
 } from '../types/inventario'
 import { enviar, obtenerJson } from './cliente'
+import type { VariacionCosto } from '../types/entradas'
 
 type ValorParametro = string | number | boolean | null | undefined
 
@@ -102,6 +103,10 @@ export function listarProductos(filtros: FiltrosProductos, senal?: AbortSignal):
 
 export function consultarProducto(id: number, senal?: AbortSignal): Promise<ProductoDetalle> {
   return obtenerJson<ProductoDetalle>(`/productos/${id}`, { senal })
+}
+
+export function consultarVariacionCosto(id: number, costoNuevo: string, senal?: AbortSignal): Promise<VariacionCosto> {
+  return obtenerJson<VariacionCosto>(`/productos/${id}/variacion-costo${consulta({ costo_nuevo: costoNuevo })}`, { senal })
 }
 
 export function crearProducto(datos: ProductoEntrada): Promise<ProductoDetalle> {

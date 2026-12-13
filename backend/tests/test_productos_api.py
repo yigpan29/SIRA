@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, event
+from sqlalchemy import Engine, event, text
 
 from app.db.session import obtener_motor
 from tests.utilidades_api import (  # noqa: F401  (fixtures reutilizados)
@@ -27,6 +27,38 @@ from tests.utilidades_api import (  # noqa: F401  (fixtures reutilizados)
 )
 
 URL = "/api/v1/productos"
+
+
+@pytest.mark.parametrize('anterior,nuevo,sentido,diferencia,porcentaje', [
+    ('10', '12', 'AUMENTO', '2.0000', '20.00'),
+    ('10', '8', 'DISMINUCION', '-2.0000', '-20.00'),
+    ('10', '10', 'IGUAL', '0.0000', '0.00'),
+    (None, '8', 'SIN_REFERENCIA', None, None),
+    ('0', '8', 'AUMENTO', '8.0000', None),
+    ('10', '0', 'DISMINUCION', '-10.0000', '-100.00'),
+])
+def test_previsualizar_variacion_sin_modificar_datos(api, motor, anterior, nuevo, sentido, diferencia, porcentaje):
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, 'COSTO-001')
+    with motor.begin() as con:
+        con.execute(text('UPDATE producto SET costo_habitual=:costo WHERE id=:id'), {'costo': anterior, 'id': producto['id']})
+    auditorias = escalar(motor, 'SELECT count(*) FROM auditoria')
+    respuesta = api.get(f"{URL}/{producto['id']}/variacion-costo", params={'costo_nuevo': nuevo})
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert (datos['sentido'], datos['diferencia'], datos['porcentaje']) == (sentido, diferencia, porcentaje)
+    assert escalar(motor, 'SELECT count(*) FROM auditoria') == auditorias
+    assert escalar(motor, 'SELECT count(*) FROM historial_costo') == 0
+    assert api.get(f"{URL}/{producto['id']}").json()['costo_habitual'] == (None if anterior is None else f'{anterior}.0000')
+
+
+def test_previsualizar_costo_valida_datos(api):
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, 'COSTO-001')
+    ruta = f"{URL}/{producto['id']}/variacion-costo"
+    for costo in ['-1', 'abc', '1.00001']:
+        assert api.get(ruta, params={'costo_nuevo': costo}).status_code == 422
+    assert api.get(f'{URL}/999999/variacion-costo', params={'costo_nuevo': '1'}).status_code == 404
 
 
 def _url(producto_id: int) -> str:

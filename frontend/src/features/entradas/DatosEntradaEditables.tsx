@@ -47,7 +47,7 @@ export function DatosEntradaEditables({
   )
 
   return (
-    <>
+    <div className={sinFactura ? estilos.manual : undefined}>
       <SelectorProveedor
         entrada={entrada}
         catalogos={catalogos}
@@ -126,12 +126,11 @@ export function DatosEntradaEditables({
         />
         {entrada.origen === 'MANUAL' && !factura && (
           <p className={estilos.ayudaMotivo}>
-            Esta entrada no tiene factura: el motivo es lo que identifica de dónde salió la
-            mercancía. No se inventa ningún documento fiscal.
+            Ej.: compra de contado, donación o material recibido.
           </p>
         )}
       </div>
-    </>
+    </div>
   )
 }
 

@@ -32,12 +32,14 @@ export function DialogoProductoLinea({
   catalogos,
   alCerrar,
   alGuardar,
+  proveedorId,
 }: {
   abierto: boolean
   linea: LineaEntrada
   catalogos: CatalogosProducto | null
   alCerrar: () => void
   alGuardar: (cambios: CambiosLinea) => Promise<void>
+  proveedorId?: number
 }) {
   const [pestana, setPestana] = useState<'catalogo' | 'nuevo'>(
     linea.producto_nuevo ? 'nuevo' : 'catalogo',
@@ -104,6 +106,7 @@ export function DialogoProductoLinea({
 
       {pestana === 'catalogo' ? (
         <BuscadorProductos
+          proveedorId={proveedorId}
           linea={linea}
           catalogos={catalogos}
           guardando={guardando}
@@ -134,12 +137,14 @@ export function BuscadorProductos({
   guardando,
   alElegir,
   mensajeVacio = 'Afina la búsqueda, elige otra categoría o, si el producto todavía no está en el catálogo, regístralo en la otra pestaña.',
+  proveedorId,
 }: {
   linea: Pick<LineaEntrada, 'codigo' | 'descripcion' | 'producto_id'>
   catalogos: CatalogosProducto | null
   guardando: boolean
   alElegir: (productoId: number, producto: ProductoResumen) => void
   mensajeVacio?: string
+  proveedorId?: number
 }) {
   const [busqueda, setBusqueda] = useState(linea.codigo ?? linea.descripcion ?? '')
   const [categoria, setCategoria] = useState('')
@@ -150,12 +155,13 @@ export function BuscadorProductos({
         {
           busqueda: busqueda.trim() || undefined,
           categoria_id: categoria ? Number(categoria) : undefined,
+          proveedor_id: proveedorId,
           orden: 'nombre',
           por_pagina: porPagina,
         },
         senal,
       ),
-    [busqueda, categoria, porPagina],
+    [busqueda, categoria, porPagina, proveedorId],
   )
   const productos = consulta.datos?.elementos ?? []
   const total = consulta.datos?.total ?? 0
@@ -221,7 +227,7 @@ export function BuscadorProductos({
             </span>
             {acotado && (
               <button type="button" className={estilos.verTodo} onClick={verTodo}>
-                Ver todo el catálogo
+                {proveedorId ? 'Limpiar búsqueda' : 'Ver todo el catálogo'}
               </button>
             )}
           </p>

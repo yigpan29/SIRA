@@ -27,7 +27,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ### Cambiado — Revisión de entradas (2026-12-12)
 
-- El PDF incrustado muestra solo la hoja, al ancho y en un recuadro más alto; sin barra ni miniaturas.
+- El PDF incrustado muestra la hoja al ancho y en un recuadro más alto, con la barra de opciones del visor y sin miniaturas.
 - El proveedor deja de elegirse en una lista desplegable: es una ficha con botones que abren un diálogo como el de producto. Los proveedores inactivos no se pueden elegir (RN-08).
 - «Datos de la factura»: importes en una fila, cotejo en una franja aparte y valores sin la sangría que dejaba el navegador.
 

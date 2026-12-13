@@ -8,6 +8,41 @@
   border-bottom: 1px solid var(--linea-suave);
 }
 
+.manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--e-5);
+  align-items: start;
+}
+
+.manual .proveedor {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.manual .ficha {
+  border: 0;
+  padding: 0;
+  align-items: flex-start;
+}
+
+.manual .motivo {
+  margin: 0;
+  padding: 0 0 0 var(--e-5);
+  border: 0;
+  border-left: 1px solid var(--linea-suave);
+}
+
+@media (max-width: 50rem) {
+  .manual { grid-template-columns: 1fr; }
+  .manual .motivo {
+    padding: var(--e-3) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--linea-suave);
+  }
+}
+
 /* A quién se le compró, a la izquierda; qué se puede hacer con ello, a la derecha. */
 .ficha {
   display: flex;

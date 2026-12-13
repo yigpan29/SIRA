@@ -1,0 +1,54 @@
+.productoElegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  border-radius: var(--radio-control);
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco-hundido);
+}
+
+.productoElegido > div {
+  display: grid;
+  gap: var(--e-1);
+  flex: 1 1 12rem;
+}
+
+.codigo,
+.unidad {
+  font-size: var(--texto-xs);
+  font-weight: 400;
+  color: var(--grafito-suave);
+}
+
+.productoElegido strong {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+}
+
+.alcance {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin-bottom: var(--e-4);
+  padding: var(--e-2) var(--e-3);
+  border-left: 3px solid var(--azul-calco);
+  background: var(--azul-calco-tenue);
+  font-size: var(--texto-s);
+  color: var(--azul-calco-hundido);
+}
+
+.comparacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  padding: var(--e-3);
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-control);
+  font-size: var(--texto-s);
+  color: var(--grafito-suave);
+}
+
+.comparacion strong { color: var(--grafito); }

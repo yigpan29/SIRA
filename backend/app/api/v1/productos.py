@@ -14,7 +14,8 @@ from app.api.errores import error_en_campo
 from app.db.session import obtener_sesion
 from app.models.enums import EstadoExistencias, TipoMovimiento
 from app.models.producto import Producto
-from app.schemas.comunes import Pagina
+from app.schemas.comunes import CantidadNoNegativa, Pagina
+from app.schemas.entradas import VariacionSalida
 from app.schemas.errores import ErrorRespuesta
 from app.schemas.productos import (
     CodigoProveedorEntrada,
@@ -28,7 +29,7 @@ from app.schemas.productos import (
     ResultadoMovimientoSalida,
 )
 from app.schemas.proveedores import ProveedorBreve
-from app.services import inventario, productos, reorden
+from app.services import costos, inventario, productos, reorden
 from app.services.autenticacion import SesionActiva
 from app.services.productos import CodigoDeProveedor
 
@@ -247,6 +248,26 @@ def consultar(producto_id: int, bd: Session = Depends(obtener_sesion)) -> Produc
         return _detalle(productos.obtener(bd, producto_id))
     except ERRORES_NEGOCIO as error:
         raise _error_http(error) from None
+
+
+@router.get("/{producto_id}/variacion-costo", response_model=VariacionSalida, responses=ERRORES)
+def comparar_costo(
+    producto_id: int,
+    costo_nuevo: CantidadNoNegativa,
+    bd: Session = Depends(obtener_sesion),
+) -> VariacionSalida:
+    try:
+        producto = productos.obtener(bd, producto_id)
+    except ERRORES_NEGOCIO as error:
+        raise _error_http(error) from None
+    variacion = costos.comparar(producto.costo_habitual, costo_nuevo)
+    return VariacionSalida(
+        costo_anterior=variacion.costo_anterior,
+        costo_nuevo=variacion.costo_nuevo,
+        diferencia=variacion.diferencia,
+        porcentaje=variacion.porcentaje,
+        sentido=variacion.sentido,
+    )
 
 
 @router.patch("/{producto_id}", response_model=ProductoDetalle, responses=ERRORES)

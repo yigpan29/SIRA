@@ -41,6 +41,38 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.sinGuardar {
+  padding: var(--e-1) var(--e-3);
+  border-radius: var(--radio-control);
+  background: var(--amarillo-tenue);
+  color: var(--grafito);
+  font-size: var(--texto-xs);
+}
+
+.vacioManual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-4);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background: var(--azul-calco-tenue);
+}
+
+.selloProducto {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--papel);
+  color: var(--azul-calco);
+}
+
+.vacioManual > div:nth-child(2) { flex: 1 1 14rem; }
+.vacioManual h3 { margin: 0 0 var(--e-1); color: var(--azul-calco-hundido); }
+.vacioManual p { margin: 0; font-size: var(--texto-s); color: var(--grafito-suave); }
+.notaManual { margin: var(--e-3) 0 0; font-size: var(--texto-xs); color: var(--grafito-suave); }
+
 .documento,
 .datos {
   display: grid;
