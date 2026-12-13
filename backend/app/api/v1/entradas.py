@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.api import presentacion
 from app.api.dependencias import requerir_sesion
 from app.api.documentos import directorio_archivos, respuesta_de_documento
 from app.api.errores import error_en_campo
@@ -139,15 +140,7 @@ def _promocion_sugerida(detalle: Any) -> bool | None:
 
 
 def _variacion(variacion: costos.Variacion | None) -> VariacionSalida | None:
-    if variacion is None:
-        return None
-    return VariacionSalida(
-        costo_anterior=variacion.costo_anterior,
-        costo_nuevo=variacion.costo_nuevo,
-        diferencia=variacion.diferencia,
-        porcentaje=variacion.porcentaje,
-        sentido=variacion.sentido,
-    )
+    return presentacion.variacion_salida(variacion) if variacion is not None else None
 
 
 def _producto_propuesto(detalle: Any) -> ProductoPropuestoSalida | None:

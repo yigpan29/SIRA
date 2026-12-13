@@ -6,6 +6,7 @@ import { ProveedorAvisos } from '../../components/ui/ProveedorAvisos'
 import { RutasApp } from '../../routes/RutasApp'
 import type { ProductoDetalle } from '../../types/inventario'
 import {
+  historialCostos,
   movimiento,
   pagina,
   productoDetalle,
@@ -26,6 +27,7 @@ function rutasProducto(producto: () => ProductoDetalle, extra: TablaApi = {}): T
   return {
     'GET /api/v1/productos/5': () => respuestaJson(producto()),
     'GET /api/v1/productos/5/movimientos': () => respuestaJson(MOVIMIENTOS),
+    'GET /api/v1/productos/5/costos': () => respuestaJson(historialCostos([])),
     'GET /api/v1/proveedores': () => respuestaJson(pagina([proveedor()])),
     ...extra,
   }

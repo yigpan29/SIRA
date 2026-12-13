@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Variaciones de costo en la ficha del producto (issue 07, 2026-12-12)
+
+- La ficha de cada producto tiene una sección **Variaciones de costo**: fecha, proveedor, origen, costo anterior, costo pagado por unidad base y diferencia. El origen enlaza con la factura, o con la entrada manual cuando la compra no tuvo documento.
+- **Solo los cambios de precio.** Toda compra confirmada se sigue registrando —es parte del historial de entradas—, pero una compra al mismo costo no es una variación y no se lista. La primera sí: es la que establece el costo habitual, con la variación en **N/D** y la insignia «Primer costo», sin porcentajes inventados.
+- Se filtra por tipo (todos, costos normales, promociones), por proveedor y por rango de fechas. El selector de proveedor ofrece solo a quien movió el costo de ese producto.
+- Una promoción se distingue con su insignia y conserva su costo real: no sustituye el costo habitual.
+- Nueva ruta `GET /productos/{id}/costos` con esos filtros, paginada. `desde` y `hasta` son instantes, no fechas, porque la columna es `timestamptz`.
+- Un producto sin variaciones lo explica: el costo habitual se establece con la primera compra normal que se confirme.
+
+Sin migración y sin tabla nueva: `historial_costo` ya existía, la confirmación de entradas (issue 06) ya la llenaba y esta issue añade su consulta y su pantalla sobre esos mismos registros.
+
 ### Cambiado — Entrada manual y código previsto (2026-12-12)
 
 - El diálogo «Registrar uno nuevo» y la tabla muestran el código interno que se asignará al confirmar. Es una previsión: no se reserva.

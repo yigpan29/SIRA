@@ -166,7 +166,7 @@ api/v1/{productos,proveedores,catalogos}.py   router privado; traducen excepcion
 - **Lo que no se adopta:**
   - Repositorio genérico o paginador abstracto: hay dos listados paginados y comparten `Pagina[T]`.
   - Capa de dominio separada: se mantiene la decisión de la issue 01.
-  - `GET /productos/{id}/costos` (RF-15, parte de costos) se deja a la issue 07, que crea el servicio de costos.
+  - `GET /productos/{id}/costos` (RF-15, parte de costos) se añadió en la issue 07, sobre el servicio de costos que creó la 06.
 
 ## Frontend
 
@@ -258,4 +258,14 @@ Tres servicios nuevos, cada regla en un solo sitio (AGENTS §5):
 
 La confirmación **llama** a `services/inventario.py` (el mismo servicio que usan los movimientos manuales de la issue 04) y a `services/costos.py`; no reimplementa ninguno de los dos. El servicio de facturas (`services/facturas.py`) es solo consulta: una factura nace dentro de la transacción de confirmación.
 
-Dependencias entre issues: el servicio de costos es la pieza que la issue 07 ampliará con sus pantallas e informes. Aquí ya queda escrito en `historial_costo` todo lo que esas pantallas necesitarán leer.
+Dependencias entre issues: el servicio de costos es la pieza que la issue 07 amplía con sus pantallas. Aquí ya queda escrito en `historial_costo` todo lo que esas pantallas necesitan leer.
+
+### Control e historial de costos (issue 07)
+
+La issue 07 **no añade capa ni módulo**: amplía el lado de consulta del servicio de costos que ya existía y lo presenta donde la mercancía se registra y se consulta.
+
+- **Sin migración.** `historial_costo` nació con el modelo inicial y la issue 06 ya la llenaba al confirmar. No había estructura que cambiar, y por eso esta issue no crea una revisión de Alembic.
+- **`services/costos.py`** gana el lado de lectura: `FiltrosHistorial` (tipo, proveedor, rango de instantes), `CAMBIO_DE_COSTO` —la condición que deja fuera las compras al mismo costo, porque el historial lista **variaciones**, no compras; la primera queda dentro, porque ahí `costo_anterior` es nulo (decisión de la dirección del proyecto, 2026-12-12)—, `historial(...)` —que trae cargados el proveedor y, por la línea de origen, la entrada y su factura, para que la pantalla enlace al documento sin una consulta por fila— y `proveedores_del_historial(...)`, las opciones de su filtro. La escritura (`registrar`) no cambia: sigue siendo la confirmación la que la invoca, dentro de su transacción.
+- **`api/presentacion.variacion_salida(...)`** es la única traducción de una `Variacion` al contrato de la API. La consumen la revisión de una entrada, el comparador de un producto y el historial: tres pantallas, una aritmética (AGENTS §5). Vive en la capa de API y no en el contrato porque `app.schemas` no puede importar servicios ni `app.services` importar contratos; la API es la única capa que ve a las dos, y `tests/test_arquitectura.py` lo comprueba.
+- **`schemas/costos.py`** existe porque sus contratos mezclan producto, proveedor y factura y no caben en ninguno de los tres. Importa de `facturas`, que importa de `entradas`, que importa de `productos`: queda como hoja del grafo y no introduce un ciclo.
+- **Frontend:** `features/productos/HistorialCostos.tsx`, la sección «Variaciones de costo» de la ficha del producto. Reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas: la misma variación se lee igual en las dos pantallas. No recalcula nada; la variación y el porcentaje llegan del backend.

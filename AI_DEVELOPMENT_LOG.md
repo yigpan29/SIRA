@@ -970,3 +970,55 @@ Decisiones y por qué:
 - **Resultado:** el backend calcula el código previsto con la misma regla que la confirmación; con número la entrada manual lleva factura (fecha opcional) y sin número queda sin factura, con motivo (RN-10). Sin migración.
 - **Evidencia:** pytest backend 619 superadas; Vitest 490 superadas; `tsc -b` y `oxlint` sin errores; probado en el navegador sobre una copia aislada con datos ficticios (se previó CEM-005 y la confirmación asignó CEM-005).
 - **Revisión humana:** pendiente. Validar que la fecha sea opcional en una factura escrita a mano.
+
+## 2026-12-12 — Issue 07: Control e historial de costos
+
+**Rama:** `issue-07-costos` · **Dirección del proyecto:** responsable humana del repositorio. · **Requisitos:** RF-40 a RF-44, RN-11 a RN-19.
+
+**Punto de partida.** El servicio de costos y la escritura en `historial_costo` ya existían: la issue 06 no podía confirmar una entrada sin ellos. La issue 07 añade el **lado de consulta** —`GET /productos/{id}/costos` y la sección Variaciones de costo en la ficha del producto— y revisa que las reglas que la 06 dejó escritas se cumplan de verdad. Sin migración: la tabla no cambió.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Lectura del PRD §6 y §7.4, de la issue #7 en GitHub y de lo implementado en las issues 04 a 06. Inventario de qué faltaba realmente | Casi todas las reglas de negocio de la issue ya estaban aplicadas en `services/costos.py`; faltaban la consulta del historial, sus filtros y su pantalla | Pendiente: revisión del PR |
+| 2 | Claude Code, sesión principal, con la skill `architecture-patterns` | Arquitectura | Decidir dónde viven la consulta y sus contratos sin crear un módulo de costos | Lado de lectura en `services/costos.py` (donde ya estaba `historial`), contratos en `schemas/costos.py` como hoja del grafo de dependencias, y la traducción `Variacion → VariacionSalida` en `api/presentacion.py` | Pendiente |
+| 3 | Claude Code, sesión principal | Desarrollo | Backend: `FiltrosHistorial`, `historial(...)` con carga anticipada de proveedor, entrada y factura, `proveedores_del_historial(...)`, `FacturaBreve`, `CostoHistoricoSalida`, `HistorialCostosSalida` y el endpoint | Código y 24 pruebas nuevas en `test_historial_costos_api.py` | Pendiente |
+| 4 | Claude Code, sesión principal, con la skill `frontend-design` | Desarrollo | Frontend: sección Variaciones de costo en la ficha del producto, con pestañas por tipo, filtros de proveedor y fechas, y la variación presentada con palabra e icono | `HistorialCostos.tsx` y 11 pruebas; reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas, sin duplicar presentación | Pendiente |
+| 5 | Claude Code, sesión principal | Pruebas / QA | Suite completa de backend y frontend; verificación manual en el navegador y en PostgreSQL con los datos reales de la verificación de la issue 06, ampliados con dos compras escritas a mano | Ver «Evidencia». Se detectó y corrigió que la columna Origen (el enlace a la factura) se ocultaba al estrecharse la tabla | — |
+| 6 | Subagente de Claude Code (general-purpose, Claude Opus 5), en modo solo lectura | Revisión de código | Revisión independiente del diff frente al PRD, AGENTS, seguridad y alcance | 0 bloqueantes, 1 importante y 4 menores (detalle abajo) | — |
+| 7 | Claude Code, sesión principal | Desarrollo | Corrección de los cinco hallazgos y nuevas pruebas para cada uno | Ver la tabla de hallazgos | Pendiente |
+| 8 | Claude Code, sesión principal | Desarrollo | Resolución de la decisión escalada: el historial pasa a listar **solo los cambios de precio**, sin dejar de registrar ninguna compra | Condición `CAMBIO_DE_COSTO` en la consulta del servicio y en las opciones de su filtro; la sección se llama ahora «Variaciones de costo» y dice que las compras al mismo costo quedan en el historial de entradas. 2 pruebas de API nuevas, 1 reescrita | Pendiente |
+
+### Uso de las skills
+
+- **`architecture-patterns`.** Se aplicó al decidir dónde poner los contratos y la traducción del cálculo. El primer intento puso un constructor `VariacionSalida.de(...)` en `schemas/entradas.py`, que importaba `app.services.costos` bajo `TYPE_CHECKING`; `tests/test_arquitectura.py` lo rechazó, porque analiza el código con `ast` y no le importa que el import sea solo de tipos. **La regla de dependencias de la skill encontró el error antes que ninguna persona.** La traducción se movió a `api/presentacion.py`: la capa de API es la única que ve a los contratos y a los servicios a la vez. También se consideró mover las consultas del historial a `repositories/costos.py` y **se decidió no hacerlo**: `historial` ya vivía en el servicio desde la issue 06 y varios servicios del proyecto consultan directamente cuando la consulta es parte de la regla; moverlo habría sido churn sin requisito detrás.
+- **`frontend-design`.** SIRA ya tiene una identidad decidida y documentada en `specs/interfaz.md` («albarán de almacén», tinta azul calco, DIN para las cifras). La skill dice que las indicaciones del encargo mandan, así que no se inventó un lenguaje visual nuevo: se aplicó el que hay. La única decisión de énfasis fue dar al costo pagado la cifra en DIN —es el dato que se viene a buscar— y dejar todo lo demás sobrio, con la variación en una insignia con palabra e icono, nunca solo color (PRD §11).
+
+### Hallazgos de la revisión de código y su resolución
+
+| Hallazgo | Severidad | Resolución |
+|---|---|---|
+| `desde`/`hasta` aceptaban un instante **sin zona horaria**, que PostgreSQL interpretaba con la zona de la sesión: la ventana podía salir desplazada 5 horas sin error visible | Importante | Corregido: los dos parámetros son `AwareDatetime`; sin zona, `422`. Prueba `test_un_instante_sin_zona_horaria_se_rechaza` |
+| El rango era cerrado con `23:59:59.999` y la columna tiene microsegundos: una fila en los últimos 999 µs del día quedaba fuera | Menor | Corregido: rango **semiabierto** (`desde <= fecha < hasta`) y `finDelDiaLocal` devuelve la medianoche del día siguiente. Pruebas en `fechas.test.ts` y en las dos suites |
+| `textoDiferencia` volvía a decidir «no hubo cambio» comparando el importe con cero, en vez de usar el `sentido` que ya calcula el backend | Menor | Corregido: usa `sentido === 'IGUAL'`. Una sola definición de la regla (AGENTS §5) |
+| Cuando se implemente la reversión (RF-35), esta consulta devolverá los costos `REVERTIDO` como si siguieran vigentes, y el aviso solo estaba en el spec | Menor | Corregido: el aviso está ahora en el docstring de `historial()`, que es donde lo leerá quien toque el servicio |
+| El backend no rechazaba `desde > hasta`; la interfaz sí lo impedía | Menor | Corregido: `422` en el campo `hasta`. La misma regla en las dos capas, con el backend como autoridad (AGENTS §6) |
+
+### Evidencia (salidas reales)
+
+- Backend: `643 passed in 304.72s` (`pytest -q` contra PostgreSQL real; 24 de ellas nuevas, en `test_historial_costos_api.py`).
+- Frontend: `504 passed` en 44 archivos (Vitest), `tsc -b`, `oxlint` y `vite build` sin errores.
+- **PostgreSQL**, producto n.º 45 tras dos compras escritas a mano: la promocional (2 cajas de 10 a 30.00 → **3.0000** por unidad base) quedó en `historial_costo` como `PROMOCIONAL` y **`producto.costo_habitual` siguió en 4.1000**; la normal al mismo costo quedó con `sentido IGUAL`. Existencias finales 52.0000, reconciliadas con el libro mayor.
+- **API real**, `GET /productos/45/costos`: `tipo=NORMAL` → 3, `tipo=PROMOCIONAL` → 1, `proveedor_id=2` → 1, `proveedor_id=10` → 3, rangos y combinaciones correctos, `pagina=2&por_pagina=2` → las dos más antiguas. `404` para un producto inexistente, `422` para un tipo inválido, `401` sin sesión.
+- **Navegador** (`http://127.0.0.1:8080/productos/45`, pila completa en Docker): la tabla muestra las compras con su origen; el enlace «T-00981 · 12 de diciembre de 2026» abre `/facturas/11`; la pestaña «Promociones» deja una fila; un producto sin compras muestra su estado vacío sin filtros.
+
+#### Tras la decisión de la dirección (solo cambios de precio)
+
+- **PostgreSQL / API, producto n.º 45:** `historial_costo` conserva **4** filas (la n.º 25 es la compra a 4.1000 con el habitual ya en 4.1000) y `GET /productos/45/costos` devuelve **3**. La compra sigue entera: entrada n.º 17 `CONFIRMADA`, línea n.º 50, 5 und a 4.1000.
+- **Filtros, vueltos a comprobar:** `tipo=NORMAL` → 2, `tipo=PROMOCIONAL` → 1, `proveedor_id=10` → 2, `proveedor_id=2` → 1, `desde=2026-12-13T00:00:00Z` → 2, `pagina=2&por_pagina=2` → la más antigua.
+- **Navegador:** la sección dice «Variaciones de costo» y «3 variaciones», mientras el libro mayor que tiene debajo sigue mostrando las **4** entradas en la misma pantalla; con «Desde 14/12/2026», «0 variaciones» y «Ninguna variación coincide»; un producto sin compras muestra «Sin variaciones de costo».
+
+### Observaciones
+
+- **Decisión de la dirección (2026-12-12), resuelta.** Sobre «si el costo no cambia, evitar generar registros de variación innecesarios», la dirección resolvió: **se mantiene el registro de todas las compras**, porque forman parte del historial de entradas, **y el historial de variaciones muestra únicamente los cambios de precio**, con costo anterior, nuevo, diferencia, fecha y proveedor. Implementado como una condición de **consulta**, no de escritura (`costo_anterior IS NULL OR costo_anterior <> costo_nuevo`): filtrar al escribir perdería para siempre el dato de qué se pagó. No se añadió tabla ni campo; la lista se arma con los registros de compra que ya existían, como pidió la dirección. La primera compra se mantiene en la lista porque es la que explica de dónde salió el costo habitual (RN-15); la insignia «Sin cambio» sigue viva en la revisión de una entrada, donde sí hace falta avisar de que el costo no se movería.
+- La segunda frase de RN-19 (recuperar el último costo normal al revertir una entrada) no se implementó: depende de RF-35, que es complementario y no se pidió aquí.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.

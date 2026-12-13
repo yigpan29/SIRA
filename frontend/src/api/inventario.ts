@@ -13,9 +13,10 @@ import type {
   ResultadoMovimiento,
   UnidadMedida,
   EstadoExistencias,
+  HistorialCostos,
 } from '../types/inventario'
 import { enviar, obtenerJson } from './cliente'
-import type { VariacionCosto } from '../types/entradas'
+import type { TipoCosto, VariacionCosto } from '../types/entradas'
 
 type ValorParametro = string | number | boolean | null | undefined
 
@@ -127,4 +128,25 @@ export function listarMovimientos(
 
 export function registrarMovimiento(id: number, datos: MovimientoEntrada): Promise<ResultadoMovimiento> {
   return enviar<ResultadoMovimiento>('POST', `/productos/${id}/movimientos`, { cuerpo: datos })
+}
+
+// ---------- historial de costos (RF-43, RF-44) ----------
+
+export interface FiltrosHistorialCostos {
+  /** Cadena vacía: normales y promocionales. */
+  tipo?: TipoCosto | ''
+  proveedor_id?: number | ''
+  /** Instantes, no fechas: los calcula `lib/fechas` desde el día elegido. */
+  desde?: string
+  hasta?: string
+  pagina?: number
+  por_pagina?: number
+}
+
+export function listarHistorialCostos(
+  id: number,
+  filtros: FiltrosHistorialCostos,
+  senal?: AbortSignal,
+): Promise<HistorialCostos> {
+  return obtenerJson<HistorialCostos>(`/productos/${id}/costos${consulta({ ...filtros })}`, { senal })
 }

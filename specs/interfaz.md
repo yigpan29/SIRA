@@ -444,3 +444,25 @@ El detalle es la factura tal como quedó registrada: el documento original a la 
 | `DialogoProductoLinea` | Elegir el producto del catálogo o proponer uno nuevo |
 | `PanelConfirmacion` | Requisitos, confirmar, cancelar y resumen de lo registrado |
 | `PaginaFacturas` / `PaginaFactura` | Archivador de facturas y detalle con su documento |
+
+## Variaciones de costo — issue 07 (RF-40 a RF-44)
+
+El control de costos no tiene pantalla propia: se integra donde ya se trabajaba con ellos.
+
+### En la revisión de una entrada (RF-32, RF-40, RF-41)
+
+Ya estaba en la issue 06 y no cambia: al desplegar un renglón se ve el costo habitual, el costo nuevo y la variación con palabra e icono —«Sube +12 %», «Baja −8 %», «Sin cambio», «Primer costo»—, nunca solo con color. La clasificación normal/promocional la elige la persona en el selector de la línea; una línea con descuento no se clasifica sola (RN-16).
+
+### En la ficha del producto (`/productos/:id`, RF-43, RF-44)
+
+Una sección **Variaciones de costo** entre los códigos de proveedor y el libro mayor de movimientos: primero a qué costo entra la mercancía, después cuánta hay. Es la misma tabla de albarán del resto del sistema, sin voz propia.
+
+**Solo los cambios de precio** (decisión de la dirección del proyecto, 2026-12-12). Toda compra confirmada se sigue registrando —es parte del historial de entradas—, pero una compra al mismo costo no es una variación y llenaría la tabla de filas que no dicen nada. La primera compra sí aparece: es la que explica de dónde salió el costo habitual.
+
+- **Encabezado:** «Compras confirmadas que cambiaron el costo, por *und* y sin impuesto. Las compras al mismo costo no aparecen aquí; quedan registradas en el historial de entradas. Una promoción conserva su costo real, pero no sustituye el costo habitual.» Dice qué se lista —para que nadie busque una compra que no va a encontrar— y las dos cosas que más se malinterpretan: la unidad de comparación (RN-12) y qué hace una promoción (RN-14).
+- **Columnas:** Fecha · Proveedor · Origen · Costo anterior · **Costo por \<unidad base\>** · Variación: de qué costo a qué costo, cuánto cambió, cuándo y a quién. El costo pagado es la única cifra en DIN grande: es el dato que se viene a buscar. Ninguna se oculta al estrecharse la tabla; el costo anterior es la mitad de la comparación.
+- **Origen** es el enlace a la factura (número y fecha) o a la entrada manual cuando la compra no tuvo documento. Es lo que permite comprobar una variación extraña contra el papel, así que **no se oculta** al estrecharse la tabla.
+- **Variación:** el importe con su signo y, debajo, la insignia. Sin costo anterior: *Costo anterior* dice **N/D** y la insignia «Primer costo», sin porcentaje inventado (RN-13). La insignia «Sin cambio» sigue existiendo en la revisión de una entrada, donde sí hace falta avisar de que el costo no se movería; en esta tabla no aparece, porque esas compras no se listan.
+- **Promoción:** insignia junto al costo que califica, no en una columna aparte, porque es una propiedad de esa cifra.
+- **Filtros:** pestañas Todos / Costos normales / Promociones sobre la tabla, y encima el proveedor y el rango de fechas, que se aplican solos. El día elegido en «Desde» y «Hasta» se envía como el instante en que ese día empieza en la zona del navegador (`lib/fechas.ts`), no como fecha suelta: la columna guarda marcas de tiempo en UTC. El selector de proveedor ofrece **solo a quien vendió este producto**, no el catálogo entero, y no se vacía al filtrar. Los filtros aplicados se muestran como marcas que se quitan de una en una. Viven en el estado de la sección, no en la URL: la ficha del producto ya usa la URL para volver al listado como se dejó.
+- **Sin variaciones:** «Sin variaciones de costo. El costo habitual se establece con la primera compra normal que confirmes. A partir de ahí, cada compra que cambie el costo aparece aquí…». Sin filtros ni pestañas que no filtrarían nada. Es la misma idea que la ficha de kárdex, donde el costo habitual dice «Pendiente de la primera compra normal».

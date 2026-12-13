@@ -19,6 +19,7 @@ import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantid
 import { formatearFecha, formatearFechaHora } from '../../lib/fechas'
 import type { Movimiento, ProductoDetalle, ResultadoMovimiento, TipoMovimiento } from '../../types/inventario'
 import { DialogoMovimiento, type TipoOperacion } from './DialogoMovimiento'
+import { HistorialCostos } from './HistorialCostos'
 import { FormularioProducto } from './FormularioProducto'
 import { InsigniaActivo, InsigniaExistencias } from './InsigniaEstado'
 import { PRESENTACION_ESTADO } from './presentacionEstado'
@@ -269,6 +270,12 @@ export function PaginaDetalleProducto() {
             </ul>
           )}
         </Tarjeta>
+      </div>
+
+      <div className={estilos.seccion}>
+        {/* `key`: al pasar de un producto a otro los filtros del historial vuelven a cero;
+            el proveedor elegido para uno no tiene por qué existir en el siguiente. */}
+        <HistorialCostos key={datos.id} productoId={datos.id} unidadBase={unidad} />
       </div>
 
       <div className={estilos.seccion}>

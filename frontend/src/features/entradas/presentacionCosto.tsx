@@ -1,4 +1,4 @@
-import { formatearCantidad } from '../../lib/cantidades'
+import { formatearCantidad, formatearImporte } from '../../lib/cantidades'
 import type { TipoCosto, VariacionCosto } from '../../types/entradas'
 
 /**
@@ -18,4 +18,18 @@ export const PRESENTACION_TIPO_COSTO: Record<TipoCosto, string> = {
 export function textoPorcentaje(variacion: VariacionCosto): string {
   if (variacion.porcentaje === null) return 'N/D'
   return `${formatearCantidad(variacion.porcentaje, { conSigno: true })} %`
+}
+
+/**
+ * La diferencia monetaria con su signo ("+$2.00", "-$2.00"), o `null` cuando no hay una
+ * variación que anunciar: sin costo anterior con el que comparar, o costo que no se movió.
+ * En esos dos casos la insignia ya dice lo que pasó («Primer costo», «Sin cambio») y una
+ * cifra de 0 solo añadiría ruido.
+ */
+export function textoDiferencia(variacion: VariacionCosto): string | null {
+  const { diferencia, sentido } = variacion
+  // Que el costo no se moviera lo decide el backend (`sentido`), no una comparación con
+  // cero escrita aquí: la regla vive en un solo sitio (AGENTS §5).
+  if (diferencia === null || sentido === 'IGUAL') return null
+  return `${diferencia.startsWith('-') ? '' : '+'}${formatearImporte(diferencia)}`
 }
