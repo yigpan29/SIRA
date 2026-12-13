@@ -39,6 +39,7 @@ from app.services.entradas import (
     MENSAJE_NO_EDITABLE,
     EstadoNoPermitido,
     NoEncontrada,
+    asociar_productos_reconocidos,
     normalizar_numero,
     obtener,
     recalcular_totales,
@@ -254,13 +255,23 @@ def _asegurar_factura(bd: Session, entrada: Entrada) -> Factura:
 
 def _aplicar_proveedor(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]) -> None:
     """Asocia un proveedor del catálogo o propone uno nuevo. Son excluyentes: elegir uno
-    borra la otra opción, para que no quede un borrador con las dos cosas."""
+    borra la otra opción, para que no quede un borrador con las dos cosas.
+
+    Elegir el proveedor cambia lo que el catálogo reconoce: los códigos de la factura son
+    los suyos. Las líneas que con ese proveedor coinciden sin ambigüedad quedan asociadas
+    en el mismo momento, igual que al leer el documento (`entradas`, RF-23). Era el caso
+    de la factura cuyo RUC se leyó mal: se elegía el proveedor a mano y las líneas
+    seguían pidiendo que se eligiera producto por producto lo que ya estaba identificado.
+    """
     if "proveedor_id" in cambios:
         proveedor_id = cambios["proveedor_id"]
         if proveedor_id is not None:
             _validar_proveedor(bd, proveedor_id)
             entrada.proveedor_nuevo = None
+        cambia = proveedor_id != entrada.proveedor_id
         entrada.proveedor_id = proveedor_id
+        if proveedor_id is not None and cambia:
+            asociar_productos_reconocidos(bd, entrada, list(entrada.detalles))
     if "proveedor_nuevo" in cambios:
         propuesto = cambios["proveedor_nuevo"]
         if propuesto is None:

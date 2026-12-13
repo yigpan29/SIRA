@@ -8,8 +8,13 @@ Lo que **no** hace, y es deliberado:
 
 - no toca `producto.existencias`, `movimiento_inventario` ni `historial_costo`: ningún
   estado anterior a CONFIRMADA modifica inventario o costos (PRD §7.4);
-- no crea proveedores ni productos, ni asigna `producto_id` a una línea: las
-  coincidencias se calculan al consultar y las confirma una persona (RN-01, RF-23);
+- no crea proveedores ni productos: las coincidencias se calculan al consultar y lo que
+  no está en el catálogo lo da de alta la confirmación (RN-01, RF-23). Lo que sí deja
+  hecho al **leer** el documento es lo que el catálogo reconoce sin ambigüedad: el
+  proveedor de la entrada (`_preseleccionar_proveedor`) y el producto de cada línea
+  cuya coincidencia es exacta (`_asociar_productos_reconocidos`). Son puntos de partida
+  revisables, no decisiones tomadas: se cambian en la revisión y nada entra al
+  inventario hasta confirmar;
 - no confirma ni cancela nada: eso lo hacen `services/confirmacion.py` (RF-33, RF-34) y
   `services/borradores.py` (RF-28 a RF-31), que son los únicos que corrigen un borrador.
 
@@ -890,11 +895,39 @@ def _anotar_fallo(bd: Session, entrada_id: int, actor_id: int, mensaje: str) -> 
     bd.commit()
 
 
+def _preseleccionar_proveedor(
+    bd: Session, entrada: Entrada, extraida: ExtraccionFactura
+) -> int | None:
+    """Deja elegido el proveedor cuando la factura lo identifica sin ambigüedad (RF-28).
+
+    Decisión de la dirección del proyecto (2026-12-12): si la entrada ya sabe de quién es
+    la factura, se elige ese proveedor en vez de pedir que lo confirmen otra vez. Sigue
+    siendo cambiable en la revisión («Cambiar», «Quitar»), y quitarlo no se rellena solo:
+    esto ocurre una vez, al leer el documento, no en cada consulta de la revisión.
+
+    No lo decide la IA: la coincidencia es exacta por RUC o por nombre contra el catálogo
+    (`services/coincidencias`), y nada se registra hasta que una persona confirma la
+    entrada (RN-01). Un proveedor ya elegido o una propuesta de proveedor nuevo manda
+    sobre esto: volver a leer el documento no deshace esa decisión.
+
+    Devuelve el id preseleccionado, para que quede en la auditoría de la lectura."""
+    if entrada.proveedor_id is not None or entrada.proveedor_nuevo is not None:
+        return None
+    coincidencia = coincidencias.identificar_proveedor(bd, extraida)
+    if coincidencia.tipo is not coincidencias.TipoCoincidencia.EXACTA:
+        return None
+    if coincidencia.proveedor is None:
+        return None
+    entrada.proveedor_id = coincidencia.proveedor.id
+    return coincidencia.proveedor.id
+
+
 def _escribir_factura(bd: Session, entrada: Entrada, extraida: ExtraccionFactura) -> Factura:
     """Datos generales leídos, en la factura en BORRADOR de la entrada (RF-21).
 
-    El proveedor **no** se asigna aquí aunque la coincidencia sea exacta: asociarlo es
-    una decisión de la persona en la revisión (RN-01, issue 06)."""
+    El proveedor no se escribe en la **factura**: se le asigna al confirmar la entrada,
+    que es cuando deja de ser un borrador (`services/confirmacion.py`). Lo que sí puede
+    quedar elegido en la entrada es el de `_preseleccionar_proveedor`."""
     factura = entrada.factura
     if factura is None:
         factura = Factura(entrada_id=entrada.id, estado=EstadoFactura.BORRADOR)
@@ -911,12 +944,15 @@ def _escribir_factura(bd: Session, entrada: Entrada, extraida: ExtraccionFactura
     return factura
 
 
-def _escribir_lineas(bd: Session, entrada: Entrada, extraida: ExtraccionFactura) -> int:
+def _escribir_lineas(
+    bd: Session, entrada: Entrada, extraida: ExtraccionFactura
+) -> list[EntradaDetalle]:
     """Líneas leídas (RF-22). `datos_originales` conserva la lectura tal cual, para que
     la pantalla de revisión pueda mostrar siempre de dónde viene cada valor."""
     repositorio.borrar_detalles(bd, entrada.id)
+    creadas: list[EntradaDetalle] = []
     for orden, linea in enumerate(extraida.lineas, start=1):
-        bd.add(
+        creadas.append(
             EntradaDetalle(
                 entrada_id=entrada.id,
                 orden=orden,
@@ -935,8 +971,48 @@ def _escribir_lineas(bd: Session, entrada: Entrada, extraida: ExtraccionFactura)
                 incluido=True,
             )
         )
+    bd.add_all(creadas)
     bd.flush()
-    return len(extraida.lineas)
+    return creadas
+
+
+def asociar_productos_reconocidos(
+    bd: Session, entrada: Entrada, lineas: list[EntradaDetalle]
+) -> int:
+    """Asocia cada línea cuyo producto el catálogo reconoce sin ambigüedad (RF-23, RF-28).
+
+    Decisión de la dirección del proyecto (2026-12-12), la misma que la del proveedor: lo
+    que la entrada ya sabe no se vuelve a preguntar. Una coincidencia `EXACTA` es el
+    código que ese proveedor usa para el producto, el código interno del catálogo o el
+    mismo nombre: no hay una segunda candidata entre la que elegir. Las ambiguas y las
+    nuevas se quedan como están, que ahí sí hay algo que decidir.
+
+    Sigue siendo revisable: en la tabla de revisión cada línea se cambia a otro producto,
+    se da de alta como nuevo o se excluye, y nada entra al inventario hasta confirmar
+    (RN-01). Un producto desactivado no se asocia: no puede recibir existencias.
+
+    Se llama al leer el documento y al elegir el proveedor a mano (`services/borradores`),
+    que es justo cuando aparecen los códigos de ese proveedor; nunca al consultar la
+    revisión, porque entonces deshacer una asociación sería imposible.
+
+    Devuelve cuántas líneas quedaron asociadas, para la auditoría de la lectura."""
+    asociadas = 0
+    for detalle in lineas:
+        if detalle.producto_id is not None or detalle.producto_nuevo is not None:
+            continue
+        coincidencia = coincidencias.identificar_producto(
+            bd, _linea_de(detalle), entrada.proveedor_id
+        )
+        producto = coincidencia.producto
+        if coincidencia.tipo is not coincidencias.TipoCoincidencia.EXACTA:
+            continue
+        if producto is None or not producto.activo:
+            continue
+        detalle.producto_id = producto.id
+        asociadas += 1
+    if asociadas:
+        bd.flush()
+    return asociadas
 
 
 def procesar(
@@ -982,7 +1058,10 @@ def procesar(
     entrada.extraccion_fecha = datetime.now(UTC)
     entrada.extraccion_error = None
     factura = _escribir_factura(bd, entrada, extraida)
-    total_lineas = _escribir_lineas(bd, entrada, extraida)
+    preseleccionado = _preseleccionar_proveedor(bd, entrada, extraida)
+    lineas = _escribir_lineas(bd, entrada, extraida)
+    asociadas = asociar_productos_reconocidos(bd, entrada, lineas)
+    total_lineas = len(lineas)
     factura.descuento = _descuento_global(
         extraida.factura, [linea.importe for linea in extraida.lineas]
     )
@@ -998,6 +1077,8 @@ def procesar(
             "estado": entrada.estado,
             "modelo": resultado.modelo,
             "lineas": total_lineas,
+            "proveedor_preseleccionado": preseleccionado,
+            "productos_asociados": asociadas,
             "advertencias": len(extraida.advertencias),
             "intento": entrada.extraccion_intentos,
         },

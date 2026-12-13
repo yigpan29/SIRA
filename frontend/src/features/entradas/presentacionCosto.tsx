@@ -33,3 +33,12 @@ export function textoDiferencia(variacion: VariacionCosto): string | null {
   if (diferencia === null || sentido === 'IGUAL') return null
   return `${diferencia.startsWith('-') ? '' : '+'}${formatearImporte(diferencia)}`
 }
+
+/**
+ * Lo más corto que dice cuánto se movió el costo, para la marca de una fila: el
+ * porcentaje, y cuando no se puede calcular —costo anterior cero, RN-13— el dinero.
+ */
+export function textoVariacionCompacta(variacion: VariacionCosto): string {
+  if (variacion.porcentaje !== null) return textoPorcentaje(variacion)
+  return textoDiferencia(variacion) ?? 'N/D'
+}

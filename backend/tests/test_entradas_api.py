@@ -368,6 +368,118 @@ def test_un_proveedor_registrado_con_el_mismo_ruc_se_sugiere(
     assert sugerido["proveedor"]["id"] == proveedor_id
 
 
+def test_el_proveedor_reconocido_queda_elegido_sin_pedirlo_otra_vez(
+    api: TestClient, extractor: ExtractorDoble, motor: Engine
+) -> None:
+    """Decisión de la dirección del proyecto (2026-12-12): si la entrada ya sabe de quién
+    es la factura, ese proveedor queda elegido y no se pide confirmarlo de nuevo.
+
+    La coincidencia exacta la da el catálogo, no la IA, y nada se registra todavía: la
+    factura sigue sin proveedor hasta que se confirme la entrada (RN-01)."""
+    proveedor_id = crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    assert resultado["proveedor"]["id"] == proveedor_id
+    assert resultado["proveedor_nuevo"] is None
+    assert not any("Elige el proveedor" in r["mensaje"] for r in resultado["requisitos"])
+    assert escalar(
+        motor, "SELECT proveedor_id FROM entrada WHERE id = :i", i=entrada["id"]
+    ) == proveedor_id
+    # La factura recibe su proveedor al confirmar, no al leer.
+    assert resultado["factura"]["proveedor"] is None
+    assert escalar(motor, "SELECT count(*) FROM movimiento_inventario") == 0
+
+
+def test_la_preseleccion_del_proveedor_queda_en_la_auditoria_de_la_lectura(
+    api: TestClient, extractor: ExtractorDoble, motor: Engine
+) -> None:
+    proveedor_id = crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
+    entrada = cargar_ok(api)
+
+    procesar_ok(api, entrada["id"])
+
+    eventos = filas(motor, "SELECT * FROM auditoria ORDER BY id")
+    assert eventos[-1]["accion"] == "FACTURA_PROCESADA"
+    assert eventos[-1]["valores_posteriores"]["proveedor_preseleccionado"] == proveedor_id
+
+
+def test_una_coincidencia_ambigua_no_elige_proveedor_por_nadie(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Con varias candidatas no hay nada que la entrada «ya sepa»: decide la persona."""
+    crear_proveedor(api, "Materiales del Istmo Norte")
+    crear_proveedor(api, "Materiales del Istmo Sur")
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    assert resultado["proveedor"] is None
+    assert any("Elige el proveedor" in r["mensaje"] for r in resultado["requisitos"])
+
+
+def test_sin_proveedor_en_el_catalogo_no_se_elige_ninguno(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    assert resultado["proveedor_sugerido"]["tipo"] == "NUEVO"
+    assert resultado["proveedor"] is None
+    assert any("Elige el proveedor" in r["mensaje"] for r in resultado["requisitos"])
+
+
+def test_quitar_el_proveedor_preseleccionado_no_lo_vuelve_a_poner(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """La preselección es un punto de partida, no una imposición: se puede quitar y la
+    siguiente consulta de la revisión no la rellena de nuevo."""
+    crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
+    entrada = cargar_ok(api)
+    procesar_ok(api, entrada["id"])
+
+    quitada = api.patch(f"{URL}/{entrada['id']}", json={"proveedor_id": None})
+    assert quitada.status_code == 200, quitada.text
+
+    assert quitada.json()["proveedor"] is None
+    assert api.get(f"{URL}/{entrada['id']}").json()["proveedor"] is None
+
+
+def test_cambiar_el_proveedor_preseleccionado_manda_sobre_la_coincidencia(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
+    otro = crear_proveedor(api, "Ferretería Central")
+    entrada = cargar_ok(api)
+    procesar_ok(api, entrada["id"])
+
+    respuesta = api.patch(f"{URL}/{entrada['id']}", json={"proveedor_id": otro})
+    assert respuesta.status_code == 200, respuesta.text
+
+    assert respuesta.json()["proveedor"]["id"] == otro
+
+
+def test_volver_a_leer_no_deshace_el_proveedor_que_eligio_la_persona(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Una propuesta de proveedor nuevo es una decisión; la lectura no la pisa."""
+    crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
+    entrada = cargar_ok(api)
+    procesar_ok(api, entrada["id"])
+    propuesta = api.patch(
+        f"{URL}/{entrada['id']}",
+        json={"proveedor_nuevo": {"nombre_comercial": "Ferretería del Istmo"}},
+    )
+    assert propuesta.status_code == 200, propuesta.text
+
+    resultado = procesar_ok(api, entrada["id"], forzar=1)
+
+    assert resultado["proveedor"] is None
+    assert resultado["proveedor_nuevo"]["nombre_comercial"] == "Ferretería del Istmo"
+
+
 def test_sin_proveedor_registrado_la_coincidencia_es_nueva(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:
@@ -461,6 +573,113 @@ def test_elegir_el_proveedor_a_mano_vuelve_a_emparejar_las_lineas(
     assert coincidencia["tipo"] == "EXACTA"
     assert coincidencia["motivo"] == "código del proveedor"
     assert coincidencia["producto"]["id"] == producto["id"]
+
+
+def test_un_producto_reconocido_sin_ambiguedad_queda_asociado(
+    api: TestClient, extractor: ExtractorDoble, motor: Engine
+) -> None:
+    """Decisión de la dirección del proyecto (2026-12-12): lo que el catálogo reconoce
+    sin ambigüedad queda asociado al leer, sin pedir confirmación línea por línea.
+
+    La línea del cemento coincide por el código de ese proveedor; la de la arena no está
+    en el catálogo y se queda como está, que ahí sí hay algo que decidir (RF-23)."""
+    proveedor_id = crear_proveedor(api, "Materiales del Istmo", ruc="8-NT-2-2024")
+    unidad = crear_unidad(api, "Saco", "sc")
+    producto = crear_producto(
+        api,
+        unidad,
+        "INT-1",
+        nombre="Cemento",
+        codigos_proveedor=[{"proveedor_id": proveedor_id, "codigo": "CEM-42"}],
+    )
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    cemento, arena = resultado["lineas"]
+    assert cemento["producto"]["id"] == producto["id"]
+    assert not any(r["linea_id"] == cemento["id"] and "asóciala" in r["mensaje"]
+                   for r in resultado["requisitos"])
+    assert arena["producto"] is None
+    assert escalar(
+        motor, "SELECT count(*) FROM entrada_detalle WHERE producto_id IS NOT NULL"
+    ) == 1
+    # Asociar no es registrar: el inventario sigue intacto hasta confirmar (PRD §7.4).
+    assert escalar(motor, "SELECT existencias FROM producto WHERE id = :i", i=producto["id"]) == 0
+
+
+def test_una_coincidencia_ambigua_deja_la_linea_sin_asociar(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    unidad = crear_unidad(api, "Saco", "sc")
+    for nombre in ("Cemento gris 42.5 kg premium", "Cemento gris 42.5 kg obra"):
+        crear_producto(api, unidad, f"INT-{nombre[-3:]}", nombre=nombre)
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    primera = resultado["lineas"][0]
+    assert primera["coincidencia"]["tipo"] == "AMBIGUA"
+    assert primera["producto"] is None
+
+
+def test_un_producto_desactivado_no_se_asocia_solo(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Un producto desactivado no puede recibir existencias: asociarlo sería dejar la
+    línea con un requisito imposible de cumplir sin reactivarlo."""
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, "CEM-42", nombre="Cemento gris")
+    assert api.patch(f"/api/v1/productos/{producto['id']}", json={"activo": False}).status_code == 200
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    assert resultado["lineas"][0]["producto"] is None
+
+
+def test_elegir_el_proveedor_asocia_las_lineas_que_ese_proveedor_identifica(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Misma decisión, en el otro momento en que la entrada pasa a saberlo: al elegir el
+    proveedor a mano, sus códigos reconocen las líneas y estas quedan asociadas."""
+    proveedor_id = crear_proveedor(api, "Pinturas Lanco", ruc="226121-1-399165")
+    unidad = crear_unidad(api, "Galón", "gal")
+    producto = crear_producto(
+        api,
+        unidad,
+        "LAN-1",
+        nombre="Total Látex Blanco",
+        codigos_proveedor=[{"proveedor_id": proveedor_id, "codigo": "CEM-42"}],
+    )
+    extractor.programar(
+        lectura({**LECTURA_COMPLETA, "proveedor": {"nombre": "Pinturas Lanko", "ruc": "225121-1-399165"}})
+    )
+    entrada = cargar_ok(api)
+    resultado = procesar_ok(api, entrada["id"])
+    assert resultado["lineas"][0]["producto"] is None
+
+    respuesta = api.patch(f"{URL}/{entrada['id']}", json={"proveedor_id": proveedor_id})
+    assert respuesta.status_code == 200, respuesta.text
+
+    assert respuesta.json()["lineas"][0]["producto"]["id"] == producto["id"]
+
+
+def test_quitar_el_producto_asociado_no_lo_vuelve_a_poner(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    unidad = crear_unidad(api)
+    crear_producto(api, unidad, "CEM-42", nombre="Cemento gris")
+    entrada = cargar_ok(api)
+    resultado = procesar_ok(api, entrada["id"])
+    linea = resultado["lineas"][0]
+    assert linea["producto"] is not None
+
+    quitada = api.patch(f"{URL}/{entrada['id']}/lineas/{linea['id']}", json={"producto_id": None})
+    assert quitada.status_code == 200, quitada.text
+
+    assert quitada.json()["lineas"][0]["producto"] is None
+    assert api.get(f"{URL}/{entrada['id']}").json()["lineas"][0]["producto"] is None
 
 
 def test_un_producto_con_el_mismo_codigo_interno_se_sugiere(

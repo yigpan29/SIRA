@@ -242,7 +242,16 @@ Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:
 
 `schemas/extraccion.py` es la **capa anticorrupción**: revalida todo lo que viene de la IA antes de que toque el dominio. Limita el número de líneas y de observaciones, recorta textos, rechaza cifras ambiguas (una coma decimal puede ser separador de miles) y convierte a `Decimal` con la escala de cada columna. `null` sigue significando «desconocido», nunca cero.
 
-`services/coincidencias.py` identifica proveedor y productos (RF-23) **sin escribir nada**: compara el RUC normalizado, el nombre, el código del proveedor y el código interno, y devuelve `EXACTA`, `AMBIGUA` o `NUEVO` con sus candidatos. No asigna `producto_id` ni `proveedor_id` ni siquiera cuando la coincidencia es exacta: asignar es decisión de la persona (RN-01).
+`services/coincidencias.py` identifica proveedor y productos (RF-23) **sin escribir nada**: compara el RUC normalizado, el nombre, el código del proveedor y el código interno, y devuelve `EXACTA`, `AMBIGUA` o `NUEVO` con sus candidatos. Es una vista del catálogo, no un cambio: no escribe en ninguna tabla.
+
+**Lo que el catálogo reconoce sin ambigüedad queda hecho** (decisión de la dirección del proyecto, 2026-12-12). Quien escribe es `services/entradas.py`, en dos momentos y solo en esos dos:
+
+| Momento | Qué deja hecho | Función |
+|---|---|---|
+| Al leer el documento (`procesar`) | El proveedor de la entrada, si la coincidencia es `EXACTA` | `_preseleccionar_proveedor` |
+| Al leer el documento y al elegir el proveedor a mano (`borradores.corregir`) | El `producto_id` de cada línea con coincidencia `EXACTA` y producto activo | `asociar_productos_reconocidos` |
+
+Nunca al **consultar** la revisión: si se escribiera ahí, quitar una asociación sería imposible —la siguiente consulta la repondría—. Y nunca sobre una decisión ya tomada: un proveedor o un producto elegido, o una propuesta de alta, mandan sobre la coincidencia. Esto no afloja RN-01: la coincidencia exacta la calcula una consulta SQL contra el catálogo (RUC, código del proveedor, código interno, nombre idéntico), no el modelo de lenguaje, y nada entra al inventario hasta que una persona confirma la entrada. Lo ambiguo y lo nuevo se quedan sin asignar, que es donde sí hay algo que decidir.
 
 `services/archivos.py` guarda el documento fuera de rutas públicas, comprueba la firma real del archivo y calcula su SHA-256 (para advertir cargas repetidas).
 

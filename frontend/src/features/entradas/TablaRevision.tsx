@@ -4,9 +4,13 @@ import {
   ChevronDown,
   Eye,
   EyeOff,
+  History,
+  Minus,
   PackagePlus,
   Pencil,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   TriangleAlert,
 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -26,7 +30,11 @@ import type { UnidadMedida } from '../../types/inventario'
 import { CampoRevision } from './CampoRevision'
 import { InsigniaCoincidencia, InsigniaPromocion, InsigniaVariacion } from './InsigniasEntrada'
 import { asociacionDeLinea, type EstadoLinea } from './estadoLinea'
-import { PRESENTACION_TIPO_COSTO, textoPorcentaje } from './presentacionCosto'
+import {
+  PRESENTACION_TIPO_COSTO,
+  textoDiferencia,
+  textoVariacionCompacta,
+} from './presentacionCosto'
 import estilos from './TablaRevision.module.css'
 
 /**
@@ -283,6 +291,7 @@ function Fila({
             alGuardar={(valor) => guardar({ costo_unitario: valor })}
           />
           <CostoNeto linea={linea} />
+          <MarcaVariacion linea={linea} desplegada={desplegada} alDesplegar={alDesplegar} />
         </td>
 
         {conDescuento && (
@@ -365,6 +374,61 @@ function CostoNeto({ linea }: { linea: LineaEntrada }) {
   const { costo_unitario: unitario, costo_neto: neto } = linea
   if (!unitario || !neto || aEscalado(unitario) === aEscalado(neto)) return null
   return <span className={estilos.calculo}>neto {formatearImporte(neto)}</span>
+}
+
+/**
+ * Marca compacta de la variación del costo, pegada al costo de la línea (RF-32, RF-40).
+ *
+ * Aparece solo cuando hay algo que mirar. Si el costo es el de siempre no se dibuja
+ * nada: en una factura de cuarenta renglones, las marcas que se ven son exactamente las
+ * que hay que revisar, y una fila callada ya dice que ese costo no se movió.
+ *
+ * No es solo color: la flecha y el signo dicen lo mismo que la tinta, para quien no
+ * distingue el rojo del verde (PRD §11).
+ *
+ * Es además el botón que despliega la fila. Quien ve la flecha y quiere saber de cuánto
+ * viene el costo abre el detalle ahí mismo, sin diálogos ni salir de la página.
+ */
+function MarcaVariacion({
+  linea,
+  desplegada,
+  alDesplegar,
+}: {
+  linea: LineaEntrada
+  desplegada: boolean
+  alDesplegar: () => void
+}) {
+  const variacion = linea.variacion
+  // Que el costo no se moviera lo decide el backend (`sentido`): aquí no se compara nada.
+  if (variacion === null || variacion.sentido === 'IGUAL') return null
+  const primero = variacion.sentido === 'SIN_REFERENCIA'
+  const sube = variacion.sentido === 'AUMENTO'
+  // «Nuevo» en la columna del costo es «no había costo anterior»; el despliegue lo dice
+  // con todas las letras («Primer costo»), que es como se nombra en el resto de SIRA.
+  const texto = primero ? 'Nuevo' : textoVariacionCompacta(variacion)
+  const anuncio = primero
+    ? 'sin costo anterior registrado'
+    : `${sube ? 'sube' : 'baja'} ${textoVariacionCompacta(variacion)} sobre el costo habitual`
+  return (
+    <button
+      type="button"
+      className={`${estilos.marca} ${
+        primero ? estilos.marcaPrimera : sube ? estilos.marcaSube : estilos.marcaBaja
+      }`}
+      aria-expanded={desplegada}
+      aria-label={`Costo de la línea ${linea.orden}: ${anuncio}. Ver el detalle`}
+      onClick={alDesplegar}
+    >
+      {primero ? (
+        <Minus aria-hidden="true" size={12} />
+      ) : sube ? (
+        <TrendingUp aria-hidden="true" size={12} />
+      ) : (
+        <TrendingDown aria-hidden="true" size={12} />
+      )}
+      {texto}
+    </button>
+  )
 }
 
 function CampoDescuento({
@@ -554,6 +618,78 @@ function TipoDeCosto({
   )
 }
 
+/**
+ * Lo que hay detrás de la marca de variación, desplegado solo cuando se pide (RF-32).
+ *
+ * De dónde viene el costo y a dónde va, en cifras: el que tenía registrado el producto,
+ * el que trae la factura ya neto y por unidad base (RN-12), cuánto cambia en dinero y en
+ * porcentaje. Con eso se decide si la factura es la de siempre o hay que llamar al
+ * proveedor; para el relato completo está el historial del producto (RF-43).
+ *
+ * Sin costo anterior el porcentaje es N/D, nunca un 0 % inventado (RN-13).
+ */
+function DetalleCosto({ linea }: { linea: LineaEntrada }) {
+  const variacion = linea.variacion
+  if (variacion === null) {
+    return (
+      <div>
+        <dt>Costo habitual</dt>
+        <dd>
+          <span className={estilos.falta}>Faltan datos</span>
+        </dd>
+      </div>
+    )
+  }
+  const diferencia = textoDiferencia(variacion)
+  const sube = variacion.sentido === 'AUMENTO'
+  return (
+    <>
+      <div>
+        <dt>Costo anterior</dt>
+        <dd>
+          {variacion.costo_anterior ? (
+            formatearImporte(variacion.costo_anterior)
+          ) : (
+            <span className={estilos.falta}>Sin registrar</span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>Costo nuevo</dt>
+        <dd>
+          <strong>{formatearImporte(variacion.costo_nuevo)}</strong>
+        </dd>
+      </div>
+      <div>
+        <dt>Diferencia</dt>
+        <dd className={diferencia ? (sube ? estilos.difSube : estilos.difBaja) : undefined}>
+          {diferencia ?? <span className={estilos.falta}>—</span>}
+        </dd>
+      </div>
+      <div>
+        <dt>Variación</dt>
+        <dd>
+          <InsigniaVariacion variacion={variacion} />
+        </dd>
+      </div>
+      {linea.producto && (
+        <div>
+          <dt>Historial</dt>
+          <dd>
+            <Link
+              className={estilos.enlaceHistorial}
+              to={`/productos/${linea.producto.id}#titulo-variaciones-costo`}
+            >
+              <History aria-hidden="true" size={13} />
+              Ver el historial de costos
+            </Link>
+          </dd>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** Lo secundario de una línea, desplegado solo cuando se pide. */
 function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactNode }) {
   const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
@@ -576,30 +712,7 @@ function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactN
       )}
 
       <dl className={estilos.datos}>
-        <div>
-          <dt>Costo habitual</dt>
-          <dd>
-            {linea.variacion ? (
-              <span className={estilos.variacion}>
-                {linea.variacion.costo_anterior ? (
-                  <>
-                    {formatearImporte(linea.variacion.costo_anterior)}
-                    <ArrowRight aria-hidden="true" size={13} />
-                  </>
-                ) : (
-                  <span className={estilos.falta}>Sin costo anterior · </span>
-                )}
-                {formatearImporte(linea.variacion.costo_nuevo)}
-                <InsigniaVariacion variacion={linea.variacion} />
-                {linea.variacion.porcentaje === null && linea.variacion.sentido !== 'SIN_REFERENCIA' && (
-                  <span className={estilos.falta}>Variación {textoPorcentaje(linea.variacion)}</span>
-                )}
-              </span>
-            ) : (
-              <span className={estilos.falta}>Faltan datos</span>
-            )}
-          </dd>
-        </div>
+        <DetalleCosto linea={linea} />
 
         <div>
           <dt>Existencias</dt>

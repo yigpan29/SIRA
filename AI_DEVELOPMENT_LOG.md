@@ -1022,3 +1022,41 @@ Decisiones y por qué:
 - **Decisión de la dirección (2026-12-12), resuelta.** Sobre «si el costo no cambia, evitar generar registros de variación innecesarios», la dirección resolvió: **se mantiene el registro de todas las compras**, porque forman parte del historial de entradas, **y el historial de variaciones muestra únicamente los cambios de precio**, con costo anterior, nuevo, diferencia, fecha y proveedor. Implementado como una condición de **consulta**, no de escritura (`costo_anterior IS NULL OR costo_anterior <> costo_nuevo`): filtrar al escribir perdería para siempre el dato de qué se pagó. No se añadió tabla ni campo; la lista se arma con los registros de compra que ya existían, como pidió la dirección. La primera compra se mantiene en la lista porque es la que explica de dónde salió el costo habitual (RN-15); la insignia «Sin cambio» sigue viva en la revisión de una entrada, donde sí hace falta avisar de que el costo no se movería.
 - La segunda frase de RN-19 (recuperar el último costo normal al revertir una entrada) no se implementó: depende de RF-35, que es complementario y no se pidió aquí.
 - Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+## 2026-12-13 — Issue 07: lo reconocido no se vuelve a preguntar, y la variación en la tabla de revisión
+
+**Rama:** `issue-07-costos` · **Pedido de la dirección del proyecto**, en dos mensajes: (1) «si en la entrada ya sabe cuál es el proveedor, que elija ese o lo pueda cambiar; no hace falta confirmar de nuevo»; (2) asociación automática del producto cuando la coincidencia es confiable, indicador compacto de variación de costo junto al costo, detalles desplegables por fila y tabla compacta, reutilizando componentes y sin salirse del alcance.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Arquitectura | Decidir **dónde** se escribe lo que el catálogo reconoce, sin romper RN-01 ni la regla de que las coincidencias se calculan al consultar | Se escribe al **leer el documento** y al **elegir el proveedor a mano**, nunca al consultar la revisión: si se escribiera en la consulta, quitar una asociación sería imposible porque la siguiente consulta la repondría | Pendiente: revisión del PR |
+| 2 | Claude Code, sesión principal | Desarrollo | Backend: `_preseleccionar_proveedor` y `asociar_productos_reconocidos` en `services/entradas.py`, y la llamada desde `_aplicar_proveedor` en `services/borradores.py` | Ambas quedan en la auditoría de la lectura (`proveedor_preseleccionado`, `productos_asociados`). 11 pruebas de API nuevas | Pendiente |
+| 3 | Claude Code, sesión principal, con la skill `frontend-design` | Desarrollo | Frontend: marca compacta de variación bajo el costo unitario y detalle desplegable con las cuatro cifras y el enlace al historial | `MarcaVariacion` y `DetalleCosto` en `TablaRevision.tsx`, sobre los componentes que ya existían (`Insignia`, `InsigniaVariacion`, `presentacionCosto`). Ninguna columna nueva. 3 pruebas nuevas, 2 actualizadas | Pendiente |
+| 4 | Claude Code, sesión principal | Pruebas / QA | Suites completas y verificación en el navegador sobre la entrada n.º 15 (factura real de TUBOTEC ya cargada, 5 líneas) | Ver «Evidencia» | — |
+
+### Uso de las skills
+
+- **`frontend-design`.** La identidad de SIRA ya está decidida (`specs/interfaz.md`); la skill dice que el encargo manda, así que no se inventó nada nuevo. Las dos decisiones de criterio: **no añadir columna** —el encargo lo pedía expresamente y una columna de variación habría estrechado las ocho que ya hay—, y **no dibujar nada cuando el costo no se movió**, que es lo que hace que las marcas visibles sean exactamente las filas que hay que mirar. El color solo acompaña: la flecha y el signo dicen lo mismo (PRD §11). La marca es además el botón que despliega la fila, para no añadir un segundo gesto donde ya había uno.
+
+### Decisiones de criterio
+
+- **«Nuevo» en la fila, «Primer costo» en el detalle.** La dirección pidió «Nuevo» para el producto sin costo anterior. En la columna del costo se escribe así, que es donde se lee; al desplegar, la insignia conserva el término que usa el resto de SIRA («Primer costo», el mismo del historial del producto), para que las dos pantallas se nombren igual.
+- **Un producto desactivado no se asocia solo:** no puede recibir existencias, y asociarlo dejaría la línea con un requisito imposible de cumplir sin reactivarlo.
+- **Lo ya decidido manda:** un proveedor o un producto elegido a mano, o una propuesta de alta, sobreviven a una nueva lectura del documento.
+
+### Evidencia (salidas reales)
+
+- Backend: `655 passed in 312.89s` (`pytest -q` contra PostgreSQL real; 11 nuevas en `test_entradas_api.py`, que pasa de 59 a 70).
+- Frontend: `507 passed` en 44 archivos (Vitest), `tsc -b` y `oxlint` sin errores.
+- **Navegador** (`http://127.0.0.1:8080/entradas/15`, pila completa en Docker, 1440×900), con la factura real de TUBOTEC de 5 líneas que la dirección mostró en su captura:
+  - Antes: «Elige el proveedor de la factura…» y las 4 primeras líneas pidiendo «Elegir», con «Sugerido: GEN-006 · …» y «Sugerido: ELE-005 · …» al lado.
+  - Al elegir TUBOTEC, S.A. del catálogo: las líneas 3, 4 y 5 quedan asociadas con su producto enlazado y el botón «Cambiar»; los contadores pasan de «4 pendientes · 1 lista» a **«2 pendientes · 3 listas»**, y los requisitos se reducen a «Completa los datos de 2 líneas: 1 y 2», que son las que no están en el catálogo.
+  - Marcas de variación en la columna del costo: `↗ +4,57 %` y `↗ +4,92 %` en rojo, `↘ −5,37 %` en verde; las líneas 1 y 2, sin producto, no llevan marca.
+  - Al pulsar la marca de la línea 5: `COSTO ANTERIOR $4.10 · COSTO NUEVO $3.88 · DIFERENCIA -$0.22 · VARIACIÓN «Baja −5.37 %» · HISTORIAL «Ver el historial de costos»`, junto a existencias `52 → 62 und`. El enlace abre `/productos/45#titulo-variaciones-costo` con la sección Variaciones de costo a la vista.
+- La verificación dejó la entrada n.º 15 con su proveedor elegido y tres líneas asociadas: es el resultado de usar la pantalla, no un dato inventado, y se deshace desde la misma pantalla.
+
+### Observaciones
+
+- Las entradas **ya leídas** antes de este cambio no se rellenan solas: la preselección ocurre al leer el documento. En una entrada ya leída basta con elegir el proveedor, que es lo que además asocia sus líneas.
+- Sin migración y sin campos nuevos: solo se escriben antes `entrada.proveedor_id` y `entrada_detalle.producto_id`, que ya existían.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.

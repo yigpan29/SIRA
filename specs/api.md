@@ -294,6 +294,8 @@ Todas las rutas son privadas (cookie de sesión) y las que modifican datos exige
 
 **Nada de esta issue toca existencias ni costos.** La IA solo sugiere (RN-01): confirmar la entrada y registrar la mercancía son la issue 06.
 
+**Lo reconocido queda elegido.** Al leer el documento, `POST /entradas/{id}/procesar` deja elegido el proveedor cuando la coincidencia es `EXACTA`, y asocia cada línea cuyo producto el catálogo reconoce sin ambigüedad (código de ese proveedor, código interno o nombre idéntico, y el producto activo). `PATCH /entradas/{id}` con `proveedor_id` asocia las líneas que ese proveedor identifica, que es cuando aparecen sus códigos. Son puntos de partida: se cambian y se quitan con el mismo `PATCH`, y quitarlos no los repone. Lo ambiguo y lo nuevo se quedan sin asignar. Decisión de la dirección del proyecto (2026-12-12).
+
 ### `GET /entradas?estado=&proveedor_id=&busqueda=&orden=&pagina=&por_pagina=`
 
 `Pagina[EntradaResumen]`, de la más reciente a la más antigua. `busqueda` mira el número de factura y el nombre del archivo. Cada elemento trae `id`, `origen`, `estado`, `fecha`, `proveedor` (el **confirmado**, no el sugerido), `numero_factura`, `fecha_factura`, `total`, `nombre_archivo`, `total_lineas` y `extraccion_error`.

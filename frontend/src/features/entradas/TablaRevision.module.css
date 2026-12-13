@@ -297,6 +297,49 @@
   color: var(--grafito-suave);
 }
 
+/* ---- Marca de variación del costo ----
+
+   Va bajo el costo de la línea y solo cuando el costo se movió: en una factura larga,
+   las marcas que se ven son las filas que hay que mirar. Es un botón porque abre el
+   detalle de esa misma fila. La flecha y el signo dicen lo mismo que el color. */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 1px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.marca:hover {
+  text-decoration: underline;
+}
+
+.marca:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.marcaSube {
+  color: var(--rojo-sello);
+}
+
+.marcaBaja {
+  color: var(--verde-conforme);
+}
+
+.marcaPrimera {
+  color: var(--grafito-suave);
+}
+
 /* El factor por omisión es un valor que se aplicará, no una sugerencia: se lee como tal. */
 .tabla .porOmision input::placeholder {
   color: var(--grafito);
@@ -419,6 +462,30 @@
   align-items: center;
   gap: var(--e-1);
   font-variant-numeric: tabular-nums;
+}
+
+/* Las cifras del costo en el despliegue: la diferencia lleva la misma tinta que la
+   marca de la fila, para que se reconozca de un vistazo que hablan de lo mismo. */
+.datos dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.difSube {
+  color: var(--rojo-sello);
+  font-weight: 600;
+}
+
+.difBaja {
+  color: var(--verde-conforme);
+  font-weight: 600;
+}
+
+.enlaceHistorial {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  color: var(--azul-calco);
+  font-size: var(--texto-s);
 }
 
 /* ---- Pie: la cuenta contra el documento ---- */

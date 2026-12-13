@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Lo que el catálogo reconoce ya no se vuelve a preguntar (2026-12-13)
+
+A pedido de la dirección, la revisión de una entrada deja hecho lo que la entrada ya sabe.
+
+- **Proveedor.** Al leer la factura, si el catálogo la identifica sin ambigüedad (mismo RUC o mismo nombre), ese proveedor queda elegido. Se cambia y se quita como siempre; quitarlo no lo repone. Con varias candidatas, o sin ninguna, sigue decidiendo la persona.
+- **Productos.** Cada línea cuyo producto el catálogo reconoce sin ambigüedad —el código de ese proveedor, el código interno o el mismo nombre— llega asociada, y se cambia desde el propio renglón. Elegir el proveedor a mano asocia las líneas que sus códigos identifican: era el caso de la factura cuyo RUC se leyó mal, en la que había que repetir producto por producto lo que ya estaba identificado.
+- Nada de esto registra nada: un producto desactivado no se asocia, lo ambiguo y lo nuevo se quedan sin asignar, y el inventario y los costos siguen moviéndose solo al confirmar la entrada.
+
+### Añadido — Indicador de variación de costo en la tabla de revisión (issue 07, 2026-12-13)
+
+- Bajo el costo unitario de cada línea, y **solo cuando el costo se movió**: `↗ +4,57 %` en rojo, `↘ −5,37 %` en verde, «Nuevo» cuando el producto no tenía costo anterior. Si el costo es el de siempre, la fila no dice nada. No es una columna nueva y no es solo color: la flecha y el signo dicen lo mismo.
+- El indicador abre el detalle de su propia fila: costo anterior, costo nuevo, diferencia, variación porcentual y un enlace al historial de costos del producto. Oculto por omisión, sin salir de la página.
+
 ### Añadido — Variaciones de costo en la ficha del producto (issue 07, 2026-12-12)
 
 - La ficha de cada producto tiene una sección **Variaciones de costo**: fecha, proveedor, origen, costo anterior, costo pagado por unidad base y diferencia. El origen enlaza con la factura, o con la entrada manual cuando la compra no tuvo documento.

@@ -346,6 +346,101 @@ describe('Corrección de una entrada en revisión', () => {
     expect(within(principal()).getByText('124')).toBeInTheDocument()
   })
 
+  it('el renglón marca que el costo subió, y la marca abre el detalle (RF-32, RF-40)', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: '10.0000',
+                costo_nuevo: '12.0000',
+                diferencia: '2.0000',
+                porcentaje: '20.00',
+                sentido: 'AUMENTO',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    // Se ve en el renglón, sin abrir nada: la factura larga se recorre con la vista.
+    const marca = screen.getByRole('button', {
+      name: 'Costo de la línea 1: sube +20 % sobre el costo habitual. Ver el detalle',
+    })
+    expect(marca).toBeInTheDocument()
+
+    await usuario.click(marca)
+
+    // Y el detalle da las cuatro cifras, con el camino al historial del producto (RF-43).
+    expect(within(principal()).getByText('Costo anterior')).toBeInTheDocument()
+    expect(within(principal()).getByText('$10.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('$12.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('+$2.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sube +20 %')).toBeInTheDocument()
+    expect(
+      within(principal()).getByRole('link', { name: 'Ver el historial de costos' }),
+    ).toHaveAttribute('href', '/productos/3#titulo-variaciones-costo')
+  })
+
+  it('el costo que no se movió no lleva marca: la fila callada ya lo dice', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: '8.5000',
+                costo_nuevo: '8.5000',
+                diferencia: '0.0000',
+                porcentaje: '0.00',
+                sentido: 'IGUAL',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    expect(
+      within(principal()).queryByRole('button', { name: /Ver el detalle/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('sin costo anterior el renglón dice «Nuevo» y el detalle, «Primer costo»', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: null,
+                diferencia: null,
+                porcentaje: null,
+                sentido: 'SIN_REFERENCIA',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    const marca = screen.getByRole('button', {
+      name: 'Costo de la línea 1: sin costo anterior registrado. Ver el detalle',
+    })
+    await usuario.click(marca)
+
+    expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sin registrar')).toBeInTheDocument()
+  })
+
   it('sin costo anterior el porcentaje es N/D, nunca un 0 % inventado (RN-13, CP-10)', async () => {
     simularApi(
       conEntrada(
@@ -368,7 +463,7 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
 
     expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
-    expect(within(principal()).getByText('Sin costo anterior ·')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sin registrar')).toBeInTheDocument()
     expect(within(principal()).queryByText(/0 %/)).not.toBeInTheDocument()
   })
 
@@ -846,20 +941,20 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(screen.queryByRole('button', { name: '0 pendientes' })).not.toBeInTheDocument()
   })
 
-  it('el costo habitual y las existencias se despliegan por línea, no ocupan el renglón', async () => {
+  it('el costo anterior y las existencias se despliegan por línea, no ocupan el renglón', async () => {
     simularApi(conEntrada(entradaLista()))
     const usuario = renderizar()
     await cargada()
 
     // En reposo el renglón enseña las cifras de la factura, no el resto.
-    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
-    expect(within(principal()).getByText('Costo habitual')).toBeInTheDocument()
+    expect(within(principal()).getByText('Costo anterior')).toBeInTheDocument()
     expect(within(principal()).getByText('Existencias')).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ocultar los detalles de la línea 1' }))
-    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
   })
 
   it('sin factor escrito el renglón enseña el que se aplicaría, no un hueco', async () => {
