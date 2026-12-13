@@ -532,11 +532,10 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     suma = _suma_de_lineas(entrada.detalles)
     avisos = [
         *_avisos_de_lectura(entrada),
-        # Los avisos de «no se pudo leer» no aplican a lo escrito a mano.
+        # Los avisos de lectura incompleta requieren una extracción realizada.
         *(
             _avisos_de_datos(entrada, factura, proveedor)
-            if archivo is not None
-            or (factura is not None and entrada.origen is not OrigenEntrada.MANUAL)
+            if entrada.extraccion
             else []
         ),
         *_avisos_de_duplicado(bd, entrada, factura),

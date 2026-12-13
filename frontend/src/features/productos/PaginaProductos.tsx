@@ -61,7 +61,7 @@ const VACIO_DE_VISTA: Record<Exclude<VistaProductos, 'activos'>, { titulo: strin
     descripcion: 'Todos los productos activos están agotados o por reabastecer.',
   },
   inactivos: { titulo: 'No hay productos desactivados', descripcion: 'Los productos que desactives aparecerán aquí.' },
-  todos: { titulo: 'Aún no hay productos', descripcion: 'Registra el primero con su código, unidad base y existencias.' },
+  todos: { titulo: 'Aún no hay productos', descripcion: 'Registra el primero con su código, medida base y existencias.' },
 }
 
 const NOMBRES = { singular: 'producto', plural: 'productos' }
@@ -244,7 +244,7 @@ export function PaginaProductos() {
             // La vista inicial solo muestra activos: puede haber productos desactivados.
             titulo: 'No hay productos activos',
             descripcion:
-              'Registra cada producto con su código, unidad base y existencias iniciales; antes, crea al menos una unidad en "Categorías y unidades". Los desactivados están en la pestaña Inactivos.',
+              'Registra cada producto con su código, medida base y existencias iniciales; antes, crea al menos una medida en "Categorías y medidas". Los desactivados están en la pestaña Inactivos.',
             accion: registrar,
           }
         : soloVista && filtros.vista !== 'activos'
@@ -264,7 +264,7 @@ export function PaginaProductos() {
         acciones={
           <>
             <Boton icono={<Tags aria-hidden="true" size={16} />} onClick={() => setCatalogosAbiertos(true)}>
-              Categorías y unidades
+              Categorías y medidas
             </Boton>
             {registrar}
           </>
@@ -275,7 +275,7 @@ export function PaginaProductos() {
         <div className={estilos.aviso}>
           <Alerta
             tono="error"
-            titulo="No se pudieron cargar las categorías, unidades y proveedores de los filtros"
+            titulo="No se pudieron cargar las categorías, medidas y proveedores de los filtros"
             accion={<Boton onClick={catalogos.recargar}>Reintentar</Boton>}
           >
             {catalogos.error}

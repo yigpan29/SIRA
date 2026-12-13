@@ -437,7 +437,7 @@ def test_unidad_desactivada_o_inexistente_responde_422(api: TestClient) -> None:
     for unidad_id in (unidad, 999):
         respuesta = api.post(URL, json={"codigo_interno": "P-002", "nombre": "X", "unidad_base_id": unidad_id})
         assert respuesta.status_code == 422
-        assert respuesta.json() == {"detail": "La unidad de medida no existe o está desactivada.", "errores": [{"campo": "unidad_base_id", "mensaje": "La unidad de medida no existe o está desactivada."}]}
+        assert respuesta.json() == {"detail": "La medida no existe o está desactivada.", "errores": [{"campo": "unidad_base_id", "mensaje": "La medida no existe o está desactivada."}]}
     # El producto que ya la usa se sigue editando.
     assert api.patch(_url(producto["id"]), json={"nombre": "Renombrado"}).status_code == 200
 
@@ -456,7 +456,7 @@ def test_la_unidad_base_solo_cambia_sin_movimientos(api: TestClient) -> None:  #
     con_movimientos = crear_producto(api, saco, "P-002", existencias_iniciales="5")
     respuesta = api.patch(_url(con_movimientos["id"]), json={"unidad_base_id": kilo})
     assert respuesta.status_code == 409
-    mensaje = "La unidad base no se puede cambiar porque el producto ya tiene movimientos en esa unidad."
+    mensaje = "La medida base no se puede cambiar porque el producto ya tiene movimientos en esa medida."
     assert respuesta.json() == {"detail": mensaje, "errores": [{"campo": "unidad_base_id", "mensaje": mensaje}]}
     assert api.get(_url(con_movimientos["id"])).json()["unidad_base"]["id"] == saco
     # Reenviar la misma unidad no es un cambio.

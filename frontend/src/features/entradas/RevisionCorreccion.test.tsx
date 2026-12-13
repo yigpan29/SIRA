@@ -95,13 +95,13 @@ describe('Corrección de una entrada en revisión', () => {
     }))
     const usuario = renderizar()
     await cargada()
-    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    const selector = screen.getByRole('combobox', { name: 'Medida de la línea 1' })
     expect(await within(selector).findByRole('option', { name: 'Caja (cja)' })).toBeInTheDocument()
     expect(within(selector).queryByRole('option', { name: /Medida antigua/ })).not.toBeInTheDocument()
     await usuario.selectOptions(selector, 'cja')
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ unidad: 'cja', factor_conversion: null })
     expect(selector).toHaveValue('cja')
-    expect(screen.getByLabelText('Factor de conversión de la línea 1')).toHaveAttribute('placeholder', 'Confirma')
+    expect(screen.getByLabelText('Unidades por medida de la línea 1')).toHaveAttribute('placeholder', 'Confirma')
   })
 
   it('mantiene la unidad original si el servidor rechaza el cambio', async () => {
@@ -110,14 +110,14 @@ describe('Corrección de una entrada en revisión', () => {
         { id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true },
         { id: 3, nombre: 'Caja', abreviatura: 'cja', activo: true },
       ]),
-      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ detail: 'No se pudo cambiar la unidad.' }, 422),
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ detail: 'No se pudo cambiar la medida.' }, 422),
     }))
     const usuario = renderizar()
     await cargada()
-    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    const selector = screen.getByRole('combobox', { name: 'Medida de la línea 1' })
     await within(selector).findByRole('option', { name: 'Caja (cja)' })
     await usuario.selectOptions(selector, 'cja')
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la unidad.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la medida.')
     expect(selector).toHaveValue('sco')
   })
 
@@ -226,11 +226,17 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
     expect(within(dialogo).getByText('Escribe la cantidad que recibiste.')).toBeInTheDocument()
+    // La cantidad se cuenta en piezas, también en metros (decisión de la dirección).
     await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (m)'), '100.5')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(within(dialogo).getByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    await usuario.clear(within(dialogo).getByLabelText('Cantidad recibida (m)'))
+    await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (m)'), '100')
     await usuario.type(within(dialogo).getByLabelText('Costo por m ($)'), '2.25')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')[0].cuerpo).toEqual({
-      producto_id: 5, descripcion: producto.nombre, codigo: 'CEM-001', cantidad: '100.5',
+      producto_id: 5, descripcion: producto.nombre, codigo: 'CEM-001', cantidad: '100',
       unidad: 'm', factor_conversion: '1', costo_unitario: '2.25', descuento: '0', tipo_costo: 'NORMAL',
     })
   })
@@ -607,7 +613,7 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
     expect(within(dialogo).getByText(/El producto se crea/)).toBeInTheDocument()
     expect(await within(dialogo).findByText('GEN-007')).toBeInTheDocument()
-    await usuario.selectOptions(within(dialogo).getByLabelText('Unidad base'), 'Saco (sco)')
+    await usuario.selectOptions(within(dialogo).getByLabelText('Medida base'), 'Saco (sco)')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
@@ -645,7 +651,7 @@ describe('Corrección de una entrada en revisión', () => {
     const dialogo = await screen.findByRole('dialog')
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
 
-    expect(await within(dialogo).findByLabelText('Unidad base')).toHaveValue('1')
+    expect(await within(dialogo).findByLabelText('Medida base')).toHaveValue('1')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toMatchObject({
@@ -899,7 +905,7 @@ describe('Revisión de una factura con muchas líneas', () => {
         lineaLista({ id: 3, orden: 3, descripcion: 'Bloque de 6', incluido: false }),
       ],
       requisitos: [
-        { mensaje: 'Línea 2: confirma cuántas unidades base trae cada sco de la factura.', linea_id: 2 },
+        { mensaje: 'Línea 2: confirma las unidades por medida: cuánto contiene cada sco de la factura en la medida base.', linea_id: 2 },
       ],
       puede_confirmarse: false,
     })
@@ -958,7 +964,7 @@ describe('Revisión de una factura con muchas líneas', () => {
   })
 
   it('sin factor escrito el renglón enseña el que se aplicaría, no un hueco', async () => {
-    // RN-05: la factura viene en la unidad base del producto, así que el factor es 1 y
+    // RN-05: la factura viene en la medida base del producto, así que el factor es 1 y
     // nadie tiene que escribirlo. El backend lo dice en `factor_efectivo`.
     simularApi(
       conEntrada(
@@ -970,9 +976,89 @@ describe('Revisión de una factura con muchas líneas', () => {
     renderizar()
     await cargada()
 
-    const factor = screen.getByLabelText('Factor de conversión de la línea 1')
+    const factor = screen.getByLabelText('Unidades por medida de la línea 1')
     expect(factor).toHaveValue('')
     expect(factor).toHaveAttribute('placeholder', '1')
+  })
+
+  it('el contador sube la cantidad de uno en uno y la guarda sin salir del campo', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Sumar 1: Cantidad de la línea 1' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ cantidad: '21' })
+  })
+
+  it('el contador del factor parte del que se aplicaría y no baja de 1', async () => {
+    // Con el campo vacío el renglón ya enseña el factor por omisión (1): «+» da 2, y «−»
+    // no tiene a dónde bajar, porque un factor de 0 no convierte nada (RN-05).
+    const espia = simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [lineaLista({ factor_conversion: null, factor_efectivo: '1.000000' })],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    expect(
+      screen.getByRole('button', { name: 'Restar 1: Unidades por medida de la línea 1' }),
+    ).toBeDisabled()
+    await usuario.click(
+      screen.getByRole('button', { name: 'Sumar 1: Unidades por medida de la línea 1' }),
+    )
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
+      factor_conversion: '2',
+    })
+  })
+
+  it('la cantidad no admite decimales: se cuenta en piezas', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    const cantidad = screen.getByLabelText('Cantidad de la línea 1')
+    await usuario.clear(cantidad)
+    await usuario.type(cantidad, '20.5')
+    await usuario.tab()
+
+    expect(await screen.findByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')).toHaveLength(0)
+  })
+
+  it('el factor no admite decimales: se cuenta en piezas', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    const factor = screen.getByLabelText('Unidades por medida de la línea 1')
+    await usuario.clear(factor)
+    await usuario.type(factor, '1.5')
+    await usuario.tab()
+
+    expect(await screen.findByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')).toHaveLength(0)
+  })
+
+  it('sin producto el despliegue dice qué falta, no tres casillas vacías', async () => {
+    simularApi(conEntrada(entradaDetalle()))
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
+
+    expect(within(principal()).getByText('Falta el producto')).toBeInTheDocument()
+    expect(
+      within(principal()).getByText(
+        'Elígelo para ver el costo habitual y las existencias de esta línea.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(principal()).queryByText('Existencias')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
   })
 
   it('sin descuentos no hay columna: se escribe en el despliegue de la línea', async () => {

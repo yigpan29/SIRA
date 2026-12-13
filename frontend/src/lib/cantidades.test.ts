@@ -5,6 +5,7 @@ import {
   desdeEscalado,
   errorCantidad,
   errorFactor,
+  sumarEntero,
   esNegativa,
   formatearCantidad,
   formatearImporte,
@@ -181,5 +182,63 @@ describe('sinCerosSobrantes y normalizarDecimal', () => {
     expect(normalizarDecimal(' 12.5 ')).toBe('12.5')
     expect(normalizarDecimal('1,250')).toBe('1,250')
     expect(normalizarDecimal('7')).toBe('7')
+  })
+})
+
+describe('errorFactor con factores enteros', () => {
+  it('rechaza los decimales: el factor cuenta piezas', () => {
+    expect(errorFactor('1.5', { entera: true })).toBe('Escribe un número entero, por ejemplo 12.')
+    expect(errorFactor('0.5', { entera: true })).toBe('Escribe un número entero, por ejemplo 12.')
+  })
+
+  it('admite el entero, el vacío y sigue rechazando el cero', () => {
+    expect(errorFactor('12', { entera: true })).toBeNull()
+    expect(errorFactor('', { entera: true })).toBeNull()
+    expect(errorFactor('0', { entera: true })).toBe('Debe ser mayor que 0.')
+  })
+
+  it('sin la opción, los decimales siguen valiendo', () => {
+    expect(errorFactor('0.5')).toBeNull()
+  })
+})
+
+describe('sumarEntero', () => {
+  it('suma y resta de uno en uno', () => {
+    expect(sumarEntero('20', 1)).toBe('21')
+    expect(sumarEntero('20', -1)).toBe('19')
+  })
+
+  it('conserva los decimales que ya tuviera la cantidad', () => {
+    expect(sumarEntero('100.5', 1)).toBe('101.5')
+    expect(sumarEntero('100.5', -1)).toBe('99.5')
+  })
+
+  it('no baja del suelo', () => {
+    expect(sumarEntero('1', -1, { minimo: '1' })).toBe('1')
+    expect(sumarEntero('1', -1)).toBe('0')
+  })
+
+  it('con el campo vacío parte de cero', () => {
+    expect(sumarEntero('', 1, { minimo: '1' })).toBe('1')
+  })
+})
+
+describe('errorCantidad con cantidades enteras', () => {
+  it('rechaza los decimales: lo que entra al inventario se cuenta en piezas', () => {
+    expect(errorCantidad('20.5', { entera: true })).toBe('Escribe un número entero, por ejemplo 12.')
+    expect(errorCantidad('0.5', { entera: true })).toBe('Escribe un número entero, por ejemplo 12.')
+  })
+
+  it('mantiene los demás avisos', () => {
+    expect(errorCantidad('20', { entera: true })).toBeNull()
+    expect(errorCantidad('0', { positiva: true, entera: true })).toBe('Debe ser mayor que 0.')
+    expect(errorCantidad('-3', { entera: true })).toBe('No puede ser negativa.')
+    expect(errorCantidad('1,250', { entera: true })).toBe(
+      'Usa punto para los decimales (12.5) y no escribas separador de miles.',
+    )
+  })
+
+  it('sin la opción, los decimales siguen valiendo', () => {
+    expect(errorCantidad('20.5')).toBeNull()
   })
 })

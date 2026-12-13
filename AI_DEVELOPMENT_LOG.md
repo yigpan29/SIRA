@@ -1060,3 +1060,68 @@ Decisiones y por qué:
 - Las entradas **ya leídas** antes de este cambio no se rellenan solas: la preselección ocurre al leer el documento. En una entrada ya leída basta con elegir el proveedor, que es lo que además asocia sus líneas.
 - Sin migración y sin campos nuevos: solo se escriben antes `entrada.proveedor_id` y `entrada_detalle.producto_id`, que ya existían.
 - Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+## 2026-12-13 — Issue 07: contador en cantidad y factor, factor entero y cajón de detalles
+
+| Agente / herramienta | Tarea | Resultado | Revisión humana |
+|---|---|---|---|
+| Claude Opus 5 (Claude Code) | Contador «− cifra +» en cantidad y factor, dentro de `CampoRevision` | Prop `contador` sobre el campo existente; sin componente nuevo ni lógica de guardado duplicada | Pendiente |
+| Claude Opus 5 (Claude Code) | Factor entero en la interfaz | `errorFactor(texto, { entera })` y `sumarEntero` en `lib/cantidades.ts`, con pruebas unitarias | Pendiente |
+| Claude Opus 5 (Claude Code), skill `frontend-design` | Cajón de detalles de la línea | Una sola tira de casillas; notas de la línea arriba, alineadas a la izquierda | Pendiente |
+
+**Skill utilizada:** `frontend-design`, dentro de la identidad ya fijada en `specs/interfaz.md` (albarán de almacén, tinta azul calco, DIN para las cifras). No se propuso paleta ni tipografía nuevas: el encargo era reparar una parte de un sistema vivo, no darle otra voz.
+
+### Decisiones de criterio
+
+- **El contador vive en `CampoRevision`, no en un componente nuevo.** El guardado al salir, la validación local, el error en español y la sincronización con el valor del servidor ya estaban resueltos ahí (AGENTS §12: no duplicar).
+- **Un paso guarda al instante.** Pulsar «+» ya es la decisión; pedir además que se salga del campo sería pedirla dos veces. Lo tecleado a mano sigue guardándose al salir.
+- **El factor entero es de pantalla, no de esquema.** La columna sigue siendo `NUMERIC(14,6)` y el backend sigue admitiendo decimales. No hubo migración ni cambio de regla de negocio.
+- **La cantidad no se volvió entera.** Hay productos que se reciben en metros y en kilos —la propia suite cubre una entrada manual de `100.5 m`—, así que el contador suma y resta de uno en uno conservando los decimales que ya tuviera. Queda dicho a la dirección por si quería lo contrario.
+- **Tres «faltan datos» no son información.** Con la línea sin producto, el cajón dice una sola vez qué falta hacer, en el sitio donde irán las cifras.
+
+### Evidencia (salidas reales)
+
+- Frontend: `511 passed` en 44 archivos (Vitest); `RevisionCorreccion.test.tsx` pasa de 45 a 49 y `lib/cantidades.test.ts` de 31 a 39. `tsc -b` y `oxlint` (`exit=0`) sin errores. `vite build`: `dist/assets/index-CVp4n9Kt.js 477.65 kB`.
+- Una ejecución anterior de `npm test` falló en una prueba del listado de productos («2 productos») y pasó al repetirla sin tocar nada: inestabilidad de esa prueba, ajena a este cambio.
+- **Navegador** (`http://127.0.0.1:8080/entradas/15`, pila completa en Docker, 1440×900), misma factura real de TUBOTEC:
+  - Cada renglón muestra `− 20 +` en cantidad y `− 1 +` en factor, en gris de filete.
+  - Pulsar «Sumar 1: Cantidad de la línea 3»: la cantidad pasa de 10 a 11, el importe de `$38.90` a `$42.79`, las existencias previstas de `10 → 20` a `10 → 21` y el total de la tabla de `$128.90` a `$132.79`. Pulsar «Restar 1» lo devuelve todo a su sitio, que es como quedó la entrada.
+  - Los diez botones «Restar 1: Factor de conversión…» de las cinco líneas están deshabilitados con el factor en 1; los de cantidad, no.
+  - Línea 1 (sin producto): el cajón es una sola tira con `FALTA EL PRODUCTO · «Elígelo para ver el costo habitual y las existencias de esta línea»` y `DESCUENTO · No legible`, con la nota de línea excluida y la observación de la IA encima, alineadas a la izquierda.
+  - Línea 3 (con producto): `COSTO ANTERIOR $3.72 · COSTO NUEVO $3.89 · DIFERENCIA +$0.17 · VARIACIÓN «Sube +4.57 %» · HISTORIAL · EXISTENCIAS 10 → 20 und · DESCUENTO No legible · FACTOR DE ESTE PROVEEDOR 1`.
+
+### Observaciones
+
+- Sin migración, sin dependencias nuevas y sin tocar el backend.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+### Añadido el mismo día: la cantidad también es entera
+
+La dirección respondió que sí a la pregunta abierta arriba: la cantidad se cuenta en piezas igual que el factor.
+
+- `errorCantidad(texto, { positiva, entera })`, aplicado en la tabla de revisión y en el alta manual de una línea, con el mismo aviso que el factor. Sin migración: la columna sigue siendo `NUMERIC(14,4)` y el backend sigue admitiendo decimales, así que lo leído de la factura se presenta tal cual y solo se rechaza lo que se escribe a mano.
+- **Consecuencia conocida y aceptada:** un producto que se recibe en metros o en kilos ya no admite `100.5` en estas pantallas. La prueba que cubría ese caso (`permite elegir proveedor y añadir metros…`) ahora comprueba que `100.5` se rechaza y que `100` se acepta.
+- Al ensanchar la ventana, los dos pasos del contador se iban a los extremos de la columna: la casilla ya no se estira a todo el ancho (`flex: 0 1 4.25rem`), así que «− 200 +» se queda junto y centrado.
+
+**Evidencia:** `522 passed` en 44 archivos (Vitest), `tsc -b` y `oxlint` (`exit=0`) sin errores. En el navegador, escribir `10.5` en la cantidad de la línea 3 de la entrada n.º 15 deja el aviso «Escribe un número entero, por ejemplo 12» bajo la casilla, el importe sin recalcular (`$38.90`) y el subtotal intacto (`$128.90`): no se envió nada.
+
+### Añadido el mismo día: el cajón reparte el renglón en dos mitades
+
+La dirección observó que el despliegue de una línea quedaba «muy largo» y pidió distribuir mejor el espacio.
+
+- `.detalles` pasa de rejilla apilada a fila: las notas a la izquierda (`flex: 1 1 26ch`, hasta 62ch), la tira de cifras a su derecha. Sin notas la tira se queda centrada; cuando no caben en una fila se apilan, como en pantallas estrechas.
+- La tira respira un punto menos (`padding` de `--e-3` a `--e-2` arriba y abajo, y `--e-3` a `--e-2` en cada casilla), con lo que las ocho casillas de una línea con producto caben en un solo renglón.
+
+**Evidencia:** medido en el navegador con el DOM, a 1440 px de ancho y con la entrada n.º 15 abierta, el despliegue de la línea 1 baja de 140 px a 94 px de alto y el de la línea 3 (ocho casillas) de 158 px a 107 px. A 900 px la tabla sigue desplazándose en horizontal y las dos mitades se apilan sin solaparse. `oxlint` sin errores, `50 passed` en `RevisionCorreccion.test.tsx` y `vite build` correcto (`index-8oOnKSwu.js 477.75 kB`).
+
+## 2026-12-13 — Barra superior fija
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Fijar la barra superior al desplazar, a pedido de la dirección | `position: sticky; top: 0` en `.barra` de `LayoutPrincipal.module.css`, con fondo propio (`--cemento`), filete inferior y `z-index: 10` |
+
+**Decisión:** `z-index: 10` deja la barra por debajo del velo (20) y del panel del menú móvil (30), que deben cubrirla, y por encima de la hoja. El fondo explícito es necesario porque la hoja de papel pasa por debajo al desplazar.
+
+**Evidencia real:** en el navegador, con la entrada n.º 15 abierta a 1440×800, tras `window.scrollTo(0, 1200)` la barra devuelve `getBoundingClientRect().top = 0` con `scrollY = 908` (fin del documento), y se ve en la captura. A 420×760, con `scrollY = 900`, la barra sigue en `top = 0`; al abrir el menú, el panel y el velo la cubren. El panel de alertas de la campana sigue abriéndose por encima del contenido. `oxlint` sin errores, `23 passed` en `LayoutPrincipal.test.tsx`, `vite build` correcto (`index-BfU05fQ5.js 477.96 kB`).
+
+**Revisión humana:** pendiente. Sin commits.

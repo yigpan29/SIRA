@@ -171,7 +171,7 @@ def test_otra_presentacion_si_pide_el_factor(api: TestClient) -> None:
     """RN-05: una caja no se presupone igual a una unidad."""
     entrada, _ = _entrada_con_linea(api, unidad_factura="caja")
 
-    assert any("unidades base trae cada caja" in m for m in requisitos(entrada))
+    assert any("unidades por medida: cuánto contiene cada caja" in m for m in requisitos(entrada))
     assert entrada["puede_confirmarse"] is False
     assert entrada["lineas"][0]["factor_efectivo"] is None
 
@@ -199,7 +199,7 @@ def test_una_linea_sin_producto_no_acumula_el_aviso_del_factor(api: TestClient) 
     mensajes = requisitos(entrada)
 
     assert any("asóciala a un producto" in m for m in mensajes)
-    assert not any("unidades base trae cada" in m for m in mensajes)
+    assert not any("unidades por medida" in m for m in mensajes)
 
 
 def test_al_confirmar_el_factor_y_la_clasificacion_quedan_escritos(api: TestClient, motor: Engine) -> None:

@@ -293,7 +293,7 @@ def test_el_factor_de_conversion_se_pide_siempre(api: TestClient) -> None:
         tipo_costo="NORMAL",
     )
 
-    assert any("cuántas unidades base trae cada caja" in m for m in requisitos(entrada))
+    assert any("confirma las unidades por medida: cuánto contiene cada caja" in m for m in requisitos(entrada))
     assert confirmar(api, entrada["id"]).status_code == 422
 
 

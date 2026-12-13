@@ -279,14 +279,14 @@ describe('Página de productos: alta', () => {
     // El código interno no se pide: lo asigna el sistema.
     expect(within(formulario).queryByLabelText('Código interno')).not.toBeInTheDocument()
     expect(within(formulario).getByText('Escribe el nombre del producto.')).toBeInTheDocument()
-    expect(within(formulario).getByText('Elige la unidad en la que se cuentan las existencias.')).toBeInTheDocument()
+    expect(within(formulario).getByText('Elige la medida en la que se cuentan las existencias.')).toBeInTheDocument()
     // Reorden y existencias iniciales no traen un 0 escrito: se piden de forma explícita.
     expect(within(formulario).getAllByText('Este dato es obligatorio.')).toHaveLength(2)
     expect(within(formulario).getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true')
     expect(within(formulario).getByLabelText('Nombre')).toHaveFocus()
 
     await usuario.type(within(formulario).getByLabelText('Nombre'), 'Cemento blanco')
-    await usuario.selectOptions(within(formulario).getByLabelText('Unidad base'), 'Saco (sco)')
+    await usuario.selectOptions(within(formulario).getByLabelText('Medida base'), 'Saco (sco)')
     // La etiqueta muestra la unidad elegida.
     const reorden = within(formulario).getByLabelText('Punto de reorden (sco)')
     const iniciales = within(formulario).getByLabelText('Existencias iniciales (sco)')
@@ -305,7 +305,7 @@ describe('Página de productos: alta', () => {
     await usuario.click(within(formulario).getByRole('button', { name: 'Agregar código de proveedor' }))
     await usuario.selectOptions(within(formulario).getByLabelText('Proveedor 1'), 'Ferretería El Clavo')
     await usuario.type(within(formulario).getByLabelText('Código 1'), 'FC-BL')
-    await usuario.type(within(formulario).getByLabelText(/^Factor 1/), '0.5')
+    await usuario.type(within(formulario).getByLabelText(/^Unidades por medida 1/), '0.5')
     await usuario.click(enviar)
 
     // Tras crear, se abre la ficha del producto nuevo.
@@ -329,7 +329,7 @@ describe('Página de productos: alta', () => {
     simularApi({
       ...CATALOGOS,
       'POST /api/v1/productos': () => {
-        const mensaje = 'La unidad de medida no existe o está desactivada.'
+        const mensaje = 'La medida no existe o está desactivada.'
         return respuestaJson({ detail: mensaje, errores: [{ campo: 'unidad_base_id', mensaje }] }, 422)
       },
     })
@@ -338,14 +338,14 @@ describe('Página de productos: alta', () => {
     await usuario.click(screen.getAllByRole('button', { name: 'Registrar producto' })[0])
     const formulario = await screen.findByRole('form', { name: 'Datos del producto' })
     await usuario.type(within(formulario).getByLabelText('Nombre'), 'Duplicado')
-    await usuario.selectOptions(within(formulario).getByLabelText('Unidad base'), 'Unidad (und)')
+    await usuario.selectOptions(within(formulario).getByLabelText('Medida base'), 'Unidad (und)')
     await usuario.type(within(formulario).getByLabelText('Punto de reorden (und)'), '0')
     await usuario.type(within(formulario).getByLabelText('Existencias iniciales (und)'), '0')
     await usuario.click(within(formulario).getByRole('button', { name: 'Registrar producto' }))
 
     // El mensaje aparece en la alerta general y junto al campo, que queda marcado.
-    expect(await within(formulario).findAllByText('La unidad de medida no existe o está desactivada.')).toHaveLength(2)
-    expect(within(formulario).getByLabelText('Unidad base')).toHaveAttribute('aria-invalid', 'true')
+    expect(await within(formulario).findAllByText('La medida no existe o está desactivada.')).toHaveLength(2)
+    expect(within(formulario).getByLabelText('Medida base')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('form', { name: 'Datos del producto' })).toBeInTheDocument()
   })
 })
@@ -362,19 +362,19 @@ describe('Página de productos: catálogos que no cargan', () => {
     })
     const usuario = renderizarEn('/productos')
     expect(
-      await screen.findByText('No se pudieron cargar las categorías, unidades y proveedores de los filtros'),
+      await screen.findByText('No se pudieron cargar las categorías, medidas y proveedores de los filtros'),
     ).toBeInTheDocument()
 
     await usuario.click(screen.getAllByRole('button', { name: 'Registrar producto' })[0])
     const dialogo = await screen.findByRole('dialog', { name: 'Registrar producto' })
-    expect(within(dialogo).getByText('No se pudieron cargar las categorías, unidades y proveedores')).toBeInTheDocument()
+    expect(within(dialogo).getByText('No se pudieron cargar las categorías, medidas y proveedores')).toBeInTheDocument()
     expect(within(dialogo).queryByRole('status')).not.toBeInTheDocument()
 
     fallar = false
     await usuario.click(within(dialogo).getByRole('button', { name: 'Reintentar' }))
     expect(await within(dialogo).findByRole('form', { name: 'Datos del producto' })).toBeInTheDocument()
     expect(
-      screen.queryByText('No se pudieron cargar las categorías, unidades y proveedores de los filtros'),
+      screen.queryByText('No se pudieron cargar las categorías, medidas y proveedores de los filtros'),
     ).not.toBeInTheDocument()
   })
 })

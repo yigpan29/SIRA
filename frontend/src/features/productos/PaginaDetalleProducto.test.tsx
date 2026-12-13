@@ -83,7 +83,7 @@ describe('Detalle de producto: ficha', () => {
     const codigos = screen.getByRole('region', { name: 'Códigos de proveedor' })
     expect(within(codigos).getByText('Ferretería El Clavo')).toBeInTheDocument()
     expect(within(codigos).getByText('FC-CEM42')).toBeInTheDocument()
-    expect(within(codigos).getByText('1 unidad del proveedor = 1 sco')).toBeInTheDocument()
+    expect(within(codigos).getByText('1 medida del proveedor = 1 sco')).toBeInTheDocument()
 
     const tabla = await screen.findByRole('table', { name: 'Movimientos de inventario' })
     expect(within(tabla).getByRole('columnheader', { name: 'Cantidad (sco)' })).toBeInTheDocument()

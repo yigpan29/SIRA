@@ -169,6 +169,10 @@ def test_cargar_una_factura_abre_un_borrador_sin_procesarla(
     assert entrada["lineas"] == []
     assert entrada["extraccion_intentos"] == 0
     assert extractor.llamadas == []
+    assert avisos_de(entrada, "DATOS_INCOMPLETOS") == []
+    consultada = api.get(f"{URL}/{entrada['id']}")
+    assert consultada.status_code == 200
+    assert avisos_de(consultada.json(), "DATOS_INCOMPLETOS") == []
 
 
 @pytest.mark.parametrize(
@@ -1035,6 +1039,7 @@ def test_un_fallo_deja_el_borrador_listo_para_reintentar(
     assert tras_el_fallo["estado"] == "BORRADOR"
     assert tras_el_fallo["extraccion_error"] == "El servicio no respondió."
     assert tras_el_fallo["archivo"] is not None
+    assert avisos_de(tras_el_fallo, "DATOS_INCOMPLETOS") == []
     assert escalar(motor, "SELECT count(*) FROM factura") == 0
 
     # El reintento funciona y limpia el error.

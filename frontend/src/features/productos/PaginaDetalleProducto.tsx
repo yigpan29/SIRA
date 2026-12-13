@@ -220,7 +220,7 @@ export function PaginaDetalleProducto() {
               <dd>{datos.categoria ? datos.categoria.nombre : 'Sin categoría'}</dd>
             </div>
             <div>
-              <dt>Unidad base</dt>
+              <dt>Medida base</dt>
               <dd>
                 {datos.unidad_base.nombre} ({unidad})
               </dd>
@@ -262,8 +262,8 @@ export function PaginaDetalleProducto() {
                   <span className={estilos.codigo}>{c.codigo}</span>
                   <span className={estilos.tenue}>
                     {c.factor_conversion
-                      ? `1 unidad del proveedor = ${conUnidad(c.factor_conversion, unidad)}`
-                      : 'Sin factor de conversión'}
+                      ? `1 medida del proveedor = ${conUnidad(c.factor_conversion, unidad)}`
+                      : 'Sin unidades por medida registradas'}
                   </span>
                 </li>
               ))}

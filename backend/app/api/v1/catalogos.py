@@ -77,7 +77,7 @@ def listar_unidades(solo_activas: bool = False, bd: Session = Depends(obtener_se
     return catalogos.listar_unidades(bd, solo_activas=solo_activas)
 
 
-MENSAJE_UNIDAD_DUPLICADA = "Ya existe una unidad con ese nombre o esa abreviatura."
+MENSAJE_UNIDAD_DUPLICADA = "Ya existe una medida con ese nombre o esa abreviatura."
 
 
 @router.post(
@@ -106,6 +106,6 @@ def actualizar_unidad(
             bd, unidad_id, activa.cuenta_id, **datos.model_dump(exclude_unset=True)
         )
     except catalogos.NoEncontrado:
-        raise _no_encontrada("unidad de medida") from None
+        raise _no_encontrada("medida") from None
     except catalogos.NombreDuplicado:
         raise HTTPException(status.HTTP_409_CONFLICT, MENSAJE_UNIDAD_DUPLICADA) from None

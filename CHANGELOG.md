@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — La barra superior se queda fija (2026-12-13)
+
+- La barra con la marca, el botón de contraer el menú, la campana y la sesión deja de irse al desplazar la página: se queda arriba, como el menú lateral. Con el menú móvil abierto, el panel y su velo siguen cubriéndola.
+
+### Cambiado — Contador en cantidad y factor, y cifras enteras (issue 07, 2026-12-13)
+
+- **Contador.** La cantidad y el factor de cada línea se ajustan con «−» y «+» a los lados de la casilla, o con las flechas ↑ ↓ del teclado. Un paso guarda al instante; lo que se escribe a mano sigue guardándose al salir del campo. El «−» se apaga cuando la cifra ya está en su suelo.
+- **La cantidad y el factor son números enteros**, a pedido de la dirección: lo que entra al inventario y las unidades base que trae cada bulto se cuentan en piezas. Rige en la tabla de revisión y en el alta manual de una línea, con el mismo aviso. Las columnas no cambian (`NUMERIC(14,4)` y `NUMERIC(14,6)`) y el backend sigue admitiendo decimales: solo se rechaza lo que se escribe a mano, no lo que se leyó de la factura.
+- **El despliegue de una línea sin producto** deja de mostrar tres casillas con «faltan datos»: dice una sola vez qué falta hacer, en el sitio donde irán las cifras. Las notas de la línea —excluida, observaciones de la lectura— pasan a renglones alineados a la izquierda y a ancho de lectura, a la izquierda del cajón, con la tira de cifras a su derecha: el despliegue ocupa el ancho del renglón en lugar de estirar la tabla hacia abajo.
+
 ### Cambiado — Lo que el catálogo reconoce ya no se vuelve a preguntar (2026-12-13)
 
 A pedido de la dirección, la revisión de una entrada deja hecho lo que la entrada ya sabe.

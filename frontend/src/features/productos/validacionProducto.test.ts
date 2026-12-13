@@ -44,7 +44,7 @@ describe('validarProducto', () => {
     const { campos } = validarProducto(valores({ codigo_interno: '  ', nombre: '', unidad_base_id: '' }), false)
     expect(campos.codigo_interno).toBe('Escribe el código interno.')
     expect(campos.nombre).toBe('Escribe el nombre del producto.')
-    expect(campos.unidad_base_id).toBe('Elige la unidad en la que se cuentan las existencias.')
+    expect(campos.unidad_base_id).toBe('Elige la medida en la que se cuentan las existencias.')
   })
 
   it('respeta los límites de longitud del backend', () => {

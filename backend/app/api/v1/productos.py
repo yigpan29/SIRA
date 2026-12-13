@@ -94,7 +94,7 @@ def _error_http(error: Exception) -> HTTPException:
         return error_en_campo(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "unidad_base_id",
-            "La unidad de medida no existe o está desactivada.",
+            "La medida no existe o está desactivada.",
         )
     if isinstance(error, productos.ProveedorNoValido):
         return HTTPException(
@@ -105,7 +105,7 @@ def _error_http(error: Exception) -> HTTPException:
         return error_en_campo(
             status.HTTP_409_CONFLICT,
             "unidad_base_id",
-            "La unidad base no se puede cambiar porque el producto ya tiene movimientos en esa unidad.",
+            "La medida base no se puede cambiar porque el producto ya tiene movimientos en esa medida.",
         )
     if isinstance(error, inventario.ProductoInactivo):
         return HTTPException(

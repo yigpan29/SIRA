@@ -50,11 +50,12 @@ export function DialogoAgregarProducto({ catalogos, proveedor, alCerrar, alAgreg
   const agregar = async () => {
     if (!producto) return
     const problemas: Record<string, string> = {}
-    const errorNumero = errorCantidad(cantidad, { positiva: true })
+    // Entera, como en la tabla de revisión: la misma cantidad en las dos pantallas.
+    const errorNumero = errorCantidad(cantidad, { positiva: true, entera: true })
     const errorCosto = errorCantidad(costo)
     if (!cantidad.trim()) problemas.cantidad = 'Escribe la cantidad que recibiste.'
     else if (errorNumero) problemas.cantidad = errorNumero
-    if (!costo.trim()) problemas.costo = 'Escribe el costo por unidad.'
+    if (!costo.trim()) problemas.costo = 'Escribe el costo por medida base.'
     else if (errorCosto) problemas.costo = errorCosto
     setErrores(problemas)
     if (Object.keys(problemas).length) return
@@ -102,7 +103,7 @@ export function DialogoAgregarProducto({ catalogos, proveedor, alCerrar, alAgreg
           </div>
           <div className={estilos.reticula}>
             <Campo etiqueta={`Cantidad recibida (${producto.unidad_base.abreviatura})`} error={errores.cantidad}>
-              <EntradaTexto autoFocus inputMode="decimal" value={cantidad} disabled={guardando} onChange={(e) => setCantidad(e.target.value)} />
+              <EntradaTexto autoFocus inputMode="numeric" value={cantidad} disabled={guardando} onChange={(e) => setCantidad(e.target.value)} />
             </Campo>
             <Campo etiqueta={`Costo por ${producto.unidad_base.abreviatura} ($)`} error={errores.costo} ayuda="Modifícalo si cambió en esta compra.">
               <EntradaTexto inputMode="decimal" value={costo} disabled={guardando} onChange={(e) => setCosto(e.target.value)} />

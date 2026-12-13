@@ -7,6 +7,7 @@ import {
   History,
   Minus,
   PackagePlus,
+  PackageSearch,
   Pencil,
   Trash2,
   TrendingDown,
@@ -99,14 +100,18 @@ export function TablaRevision({
             <th scope="col" className={estilos.columnaConcepto}>
               Producto
             </th>
-            <th scope="col" className={estilos.cifra}>
+            <th scope="col" className={`${estilos.cifra} ${estilos.columnaContador}`}>
               Cantidad
             </th>
             <th scope="col" className={estilos.columnaUnidad}>
-              Unidad
+              Medida
             </th>
-            <th scope="col" className={estilos.cifra} title="Unidades base por unidad de la factura">
-              Factor
+            <th
+              scope="col"
+              className={`${estilos.cifra} ${estilos.columnaContador} ${estilos.columnaUnidadesPorMedida}`}
+              title="Cantidad en la medida base que contiene cada medida de la factura"
+            >
+              Unidades por medida
             </th>
             <th scope="col" className={estilos.cifra}>
               Costo unit.
@@ -231,7 +236,7 @@ function Fila({
           <Concepto linea={linea} editable={editable} alAbrir={alAbrirProducto} />
         </td>
 
-        <td className={estilos.cifra}>
+        <td className={`${estilos.cifra} ${estilos.columnaContador}`}>
           <CampoRevision
             etiqueta={`Cantidad de la línea ${linea.orden}`}
             etiquetaOculta
@@ -239,7 +244,11 @@ function Fila({
             ancho="ancho"
             valor={linea.cantidad ? sinCerosSobrantes(linea.cantidad) : null}
             deshabilitado={!editable}
-            validar={(texto) => errorCantidad(texto, { positiva: true })}
+            contador
+            inputMode="numeric"
+            // Entera: lo que entra al inventario se cuenta en piezas (decisión de la
+            // dirección, 2026-12-13).
+            validar={(texto) => errorCantidad(texto, { positiva: true, entera: true })}
             alGuardar={(valor) => guardar({ cantidad: valor })}
           />
           <UnidadesQueEntran linea={linea} />
@@ -250,23 +259,23 @@ function Fila({
         </td>
 
         <td
-          className={`${estilos.cifra} ${
+          className={`${estilos.cifra} ${estilos.columnaContador} ${
             linea.factor_conversion === null && linea.factor_efectivo !== null ? estilos.porOmision : ''
           }`}
           title={
             linea.factor_conversion === null && linea.factor_efectivo !== null
-              ? `Factor por omisión: cada ${linea.unidad ?? 'unidad'} es ${sinCerosSobrantes(linea.factor_efectivo)}. Escribe otro si no es así.`
+              ? `Unidades por medida predeterminadas: cada ${linea.unidad ?? 'medida'} contiene ${sinCerosSobrantes(linea.factor_efectivo)} en la medida base. Escribe otra cantidad si no es así.`
               : undefined
           }
         >
           <CampoRevision
-            etiqueta={`Factor de conversión de la línea ${linea.orden}`}
+            etiqueta={`Unidades por medida de la línea ${linea.orden}`}
             etiquetaOculta
             compacto
             ancho="ancho"
             valor={linea.factor_conversion ? sinCerosSobrantes(linea.factor_conversion) : null}
             // Sin factor escrito, el campo muestra el que se aplicaría: 1 cuando la
-            // factura vende por unidad o en la unidad base del producto (RN-05). Lo
+            // factura vende por unidad o en la medida base del producto (RN-05). Lo
             // calcula el backend; aquí solo se presenta.
             ausente={
               linea.factor_efectivo !== null
@@ -274,7 +283,16 @@ function Fila({
                 : 'Confirma'
             }
             deshabilitado={!editable}
-            validar={errorFactor}
+            contador
+            inputMode="numeric"
+            // Con el campo vacío el contador parte del factor que ya se aplicaría, no de
+            // cero: pulsar «+» sobre un 1 por omisión da 2, que es lo que se espera.
+            partidaVacia={
+              linea.factor_efectivo !== null ? sinCerosSobrantes(linea.factor_efectivo) : null
+            }
+            // Entero: el factor cuenta cuántas unidades base trae una de la factura
+            // (RN-05), y eso se cuenta en piezas.
+            validar={(texto) => errorFactor(texto, { entera: true })}
             alGuardar={(valor) => guardar({ factor_conversion: valor })}
           />
         </td>
@@ -369,7 +387,7 @@ function UnidadesQueEntran({ linea }: { linea: LineaEntrada }) {
   )
 }
 
-/** Costo neto por unidad base (RN-12), solo si difiere del costo que se lee en la casilla. */
+/** Costo neto por medida base (RN-12), solo si difiere del costo que se lee en la casilla. */
 function CostoNeto({ linea }: { linea: LineaEntrada }) {
   const { costo_unitario: unitario, costo_neto: neto } = linea
   if (!unitario || !neto || aEscalado(unitario) === aEscalado(neto)) return null
@@ -544,18 +562,18 @@ function UnidadDeLinea({ linea, unidades, editable, guardar }: {
     try {
       await guardar({ unidad, factor_conversion: null })
     } catch (motivo) {
-      setError(motivo instanceof Error ? motivo.message : 'No se pudo cambiar la unidad.')
+      setError(motivo instanceof Error ? motivo.message : 'No se pudo cambiar la medida.')
     } finally {
       setGuardando(false)
     }
   }
   return <>
-    <label className={estilos.soloLector} htmlFor={`unidad-${linea.id}`}>Unidad de la línea {linea.orden}</label>
+    <label className={estilos.soloLector} htmlFor={`unidad-${linea.id}`}>Medida de la línea {linea.orden}</label>
     <select id={`unidad-${linea.id}`} className={estilos.selector} value={valor}
       disabled={!editable || guardando} aria-invalid={Boolean(error) || undefined}
       aria-describedby={error ? `error-unidad-${linea.id}` : undefined}
       onChange={(evento) => void cambiar(evento.target.value)}>
-      {!actual && <option value={valor} disabled>{linea.unidad || 'Elige unidad'}</option>}
+      {!actual && <option value={valor} disabled>{linea.unidad || 'Elige medida'}</option>}
       {unidades.filter((unidad) => unidad.activo || unidad.id === actual?.id).map((unidad) => (
         <option key={unidad.id} value={unidad.abreviatura} disabled={!unidad.activo}>
           {unidad.nombre} ({unidad.abreviatura}){unidad.activo ? '' : ' · inactiva'}
@@ -631,11 +649,13 @@ function TipoDeCosto({
 function DetalleCosto({ linea }: { linea: LineaEntrada }) {
   const variacion = linea.variacion
   if (variacion === null) {
+    // Con producto elegido, lo único que puede faltar para comparar es el costo de la
+    // factura. Se dice eso, no un «faltan datos» que no indica qué hacer.
     return (
       <div>
-        <dt>Costo habitual</dt>
+        <dt>Comparación de costo</dt>
         <dd>
-          <span className={estilos.falta}>Faltan datos</span>
+          <span className={estilos.falta}>Escribe el costo de la factura</span>
         </dd>
       </div>
     )
@@ -644,9 +664,9 @@ function DetalleCosto({ linea }: { linea: LineaEntrada }) {
   const sube = variacion.sentido === 'AUMENTO'
   return (
     <>
-      <div>
+      <div className={estilos.casillaCosto}>
         <dt>Costo anterior</dt>
-        <dd>
+        <dd className={estilos.costoAnterior}>
           {variacion.costo_anterior ? (
             formatearImporte(variacion.costo_anterior)
           ) : (
@@ -654,13 +674,13 @@ function DetalleCosto({ linea }: { linea: LineaEntrada }) {
           )}
         </dd>
       </div>
-      <div>
+      <div className={estilos.casillaCosto}>
         <dt>Costo nuevo</dt>
         <dd>
           <strong>{formatearImporte(variacion.costo_nuevo)}</strong>
         </dd>
       </div>
-      <div>
+      <div className={estilos.casillaCosto}>
         <dt>Diferencia</dt>
         <dd className={diferencia ? (sube ? estilos.difSube : estilos.difBaja) : undefined}>
           {diferencia ?? <span className={estilos.falta}>—</span>}
@@ -690,30 +710,59 @@ function DetalleCosto({ linea }: { linea: LineaEntrada }) {
   )
 }
 
-/** Lo secundario de una línea, desplegado solo cuando se pide. */
+/**
+ * Lo secundario de una línea, desplegado solo cuando se pide.
+ *
+ * Dos cosas distintas y por eso separadas: lo que hay que leer —lo que excluye la línea,
+ * lo que la lectura no pudo afirmar— va arriba, como se anota al margen de un albarán, en
+ * renglones alineados a la izquierda y de ancho de lectura. Las cifras van debajo, en la
+ * tira de casillas centrada bajo el renglón.
+ *
+ * Mientras la línea no tenga producto no hay costo habitual ni existencias de las que
+ * partir. Tres casillas diciendo «faltan datos» no son información: se dice una sola vez
+ * qué falta hacer para que las haya.
+ */
 function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactNode }) {
   const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
+  const sinReferencia = linea.variacion === null && linea.existencias_anterior === null
+  const factorConocido = linea.coincidencia.factor_conversion_conocido
   return (
     <div className={estilos.detalles}>
-      {!linea.incluido && (
-        <p className={estilos.notaExcluida}>
-          Esta línea se queda en la factura y no moverá existencias ni costos.
-        </p>
-      )}
-      {linea.observaciones.length > 0 && (
-        <ul className={estilos.observaciones}>
-          {linea.observaciones.map((observacion) => (
-            <li key={observacion}>
-              <TriangleAlert aria-hidden="true" size={13} />
-              {observacion}
-            </li>
-          ))}
-        </ul>
+      {(!linea.incluido || linea.observaciones.length > 0) && (
+        <div className={estilos.notas}>
+          {!linea.incluido && (
+            <p className={estilos.notaExcluida}>
+              <EyeOff aria-hidden="true" size={13} />
+              Esta línea se queda en la factura y no moverá existencias ni costos.
+            </p>
+          )}
+          {linea.observaciones.length > 0 && (
+            <ul className={estilos.observaciones}>
+              {linea.observaciones.map((observacion) => (
+                <li key={observacion}>
+                  <TriangleAlert aria-hidden="true" size={13} />
+                  {observacion}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       <dl className={estilos.datos}>
-        <DetalleCosto linea={linea} />
+        {sinReferencia ? (
+          <div className={estilos.casillaAviso}>
+            <dt>Falta el producto</dt>
+            <dd>
+              <PackageSearch aria-hidden="true" size={15} />
+              Elígelo para ver el costo habitual y las existencias de esta línea.
+            </dd>
+          </div>
+        ) : (
+          <DetalleCosto linea={linea} />
+        )}
 
+        {!sinReferencia && (
         <div>
           <dt>Existencias</dt>
           <dd>
@@ -740,6 +789,7 @@ function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactN
             )}
           </dd>
         </div>
+        )}
 
         {descuento && (
           <div className={estilos.datoDescuento}>
@@ -748,10 +798,10 @@ function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactN
           </div>
         )}
 
-        {linea.coincidencia.factor_conversion_conocido && (
+        {factorConocido && (
           <div>
-            <dt>Factor de este proveedor</dt>
-            <dd>{formatearCantidad(linea.coincidencia.factor_conversion_conocido)}</dd>
+            <dt>Unidades por medida de este proveedor</dt>
+            <dd>{formatearCantidad(factorConocido)}</dd>
           </div>
         )}
       </dl>

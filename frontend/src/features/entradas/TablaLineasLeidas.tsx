@@ -159,7 +159,7 @@ function EnElCatalogo({ linea }: { linea: LineaEntrada }) {
       )}
       {/* Un factor de 1 significa que no hay nada que convertir. */}
       {factor && formatearCantidad(factor) !== '1' && (
-        <span className={estilos.pista}>Factor registrado para este proveedor: {formatearCantidad(factor)}</span>
+        <span className={estilos.pista}>Unidades por medida registradas para este proveedor: {formatearCantidad(factor)}</span>
       )}
     </div>
   )

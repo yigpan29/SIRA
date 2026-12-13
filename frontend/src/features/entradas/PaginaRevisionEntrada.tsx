@@ -526,7 +526,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
               </div> : <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
                 <>Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
                 hay que indicar el producto, la cantidad, cuántas unidades base trae cada
-                unidad de la factura y el costo.</>
+                medida de la factura y el costo.</>
               </p>
             ) : lineasVisibles.length === 0 ? (
               <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>

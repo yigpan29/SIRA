@@ -162,8 +162,8 @@ def _requisitos_de_linea(bd: Session, detalle: EntradaDetalle) -> list[Requisito
         if detalle.producto_id is not None or detalle.producto_nuevo is not None:
             requisitos.append(
                 Requisito(
-                    f"Línea {numero}: confirma cuántas unidades base trae cada "
-                    f"{detalle.unidad or 'unidad'} de la factura.",
+                    f"Línea {numero}: confirma las unidades por medida: cuánto contiene cada "
+                    f"{detalle.unidad or 'medida'} de la factura en la medida base.",
                     detalle.id,
                 )
             )

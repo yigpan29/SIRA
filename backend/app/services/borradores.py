@@ -53,7 +53,7 @@ MENSAJE_PROVEEDOR_NO_VALIDO = (
 MENSAJE_PRODUCTO_NO_VALIDO = (
     "Ese producto no existe o está desactivado. Reactívalo antes de usarlo en una entrada."
 )
-MENSAJE_UNIDAD_NO_VALIDA = "Esa unidad de medida no existe o está desactivada."
+MENSAJE_UNIDAD_NO_VALIDA = "Esa medida no existe o está desactivada."
 MENSAJE_CATEGORIA_NO_VALIDA = "Esa categoría no existe o está desactivada."
 MENSAJE_LINEA_NO_EXISTE = "Esa línea no pertenece a esta entrada."
 MENSAJE_LINEA_LEIDA = (
