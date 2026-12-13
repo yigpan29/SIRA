@@ -33,12 +33,12 @@ export function DatosEntradaEditables({
   guardar: (cambios: CambiosEntrada) => Promise<void>
 }) {
   const factura = entrada.factura
-  const sinFactura = entrada.origen === 'MANUAL' && !entrada.archivo && !factura
+  const manual = entrada.origen === 'MANUAL' && !entrada.archivo
   // Sin documento cargado nadie intentó leer: el hueco es un dato por escribir, no una
   // lectura fallida (PRD §8.1).
   const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
   return (
-    <div className={sinFactura ? estilos.manual : undefined}>
+    <div className={manual ? estilos.manual : undefined}>
       <SelectorProveedor
         entrada={entrada}
         catalogos={catalogos}
@@ -46,7 +46,37 @@ export function DatosEntradaEditables({
         guardar={guardar}
       />
 
-      {!sinFactura && <>
+      {manual && (
+        <div className={estilos.facturaManual}>
+          <CampoRevision
+            etiqueta="N.º de factura (opcional)"
+            ancho="ancho"
+            inputMode="text"
+            valor={factura?.numero_original ?? null}
+            deshabilitado={!editable}
+            ausente="Sin factura"
+            alGuardar={(valor) => guardar({ numero: valor })}
+          />
+          <CampoRevision
+            etiqueta="Fecha de la factura (opcional)"
+            ancho="ancho"
+            tipo="date"
+            valor={factura?.fecha ?? null}
+            // Sin número no hay factura a la que ponerle fecha (RN-10).
+            deshabilitado={!editable || !factura?.numero_original}
+            ausente={factura?.numero_original ? 'Sin fecha' : 'Primero el número'}
+            alGuardar={(valor) => guardar({ fecha: valor })}
+          />
+          {!factura?.numero_original && (
+            <p className={estilos.notaFactura}>
+              Sin número, la entrada se registra sin factura y pide el motivo. La fecha se
+              habilita al escribir el número.
+            </p>
+          )}
+        </div>
+      )}
+
+      {!manual && <>
       <div className={estilos.reticula}>
         <CampoRevision
           etiqueta="N.º de factura"

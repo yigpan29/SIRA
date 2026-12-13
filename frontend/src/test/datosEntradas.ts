@@ -80,6 +80,7 @@ export function lineaEntrada(cambios: Partial<LineaEntrada> = {}): LineaEntrada 
     producto_id: null,
     producto: null,
     producto_nuevo: null,
+    codigo_previsto: null,
     coincidencia: coincidenciaProducto(),
     factor_conversion: null,
     tipo_costo: null,

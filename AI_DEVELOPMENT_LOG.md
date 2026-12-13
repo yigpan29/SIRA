@@ -962,3 +962,11 @@ Decisiones y por qué:
 - **Resultado:** `recalcular_totales` en cada cambio y al confirmar; descuento global como único importe editable; lo leído queda en el rastro de la extracción (RN-18). Sin migración.
 - **Evidencia:** pytest backend 616 superadas; Vitest 490; `tsc -b` y `oxlint` sin errores; pantalla vista en el navegador con datos ficticios.
 - **Revisión humana:** pendiente. Regla del impuesto en facturas parcialmente exentas por validar.
+
+## 2026-12-12 — Issue 06: código previsto y número de factura en la entrada manual
+
+- **Herramienta:** Claude Code.
+- **Tarea:** mostrar el código interno que recibirá un producto propuesto y permitir número y fecha de factura opcionales en la entrada manual (pedido de la dirección).
+- **Resultado:** el backend calcula el código previsto con la misma regla que la confirmación; con número la entrada manual lleva factura (fecha opcional) y sin número queda sin factura, con motivo (RN-10). Sin migración.
+- **Evidencia:** pytest backend 619 superadas; Vitest 490 superadas; `tsc -b` y `oxlint` sin errores; probado en el navegador sobre una copia aislada con datos ficticios (se previó CEM-005 y la confirmación asignó CEM-005).
+- **Revisión humana:** pendiente. Validar que la fecha sea opcional en una factura escrita a mano.

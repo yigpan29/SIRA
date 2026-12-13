@@ -127,6 +127,12 @@ class ProductoPropuestoSalida(BaseModel):
     codigo_proveedor: str | None = None
 
 
+class CodigoPrevistoSalida(BaseModel):
+    """Código interno que recibiría un producto propuesto. No queda reservado."""
+
+    codigo: str
+
+
 class ProveedorPropuestoSalida(BaseModel):
     """Proveedor que se dará de alta al confirmar la entrada (RF-29)."""
 
@@ -173,6 +179,8 @@ class LineaSalida(BaseModel):
     # Producto ya asociado a la línea (RF-28) y producto por crear al confirmar (RF-29).
     producto: ProductoCandidato | None
     producto_nuevo: ProductoPropuestoSalida | None
+    # Código que recibiría ese producto si se confirmara ahora. No queda reservado.
+    codigo_previsto: str | None
     coincidencia: CoincidenciaProductoSalida
     # Unidades base que entrarían (cantidad × factor, RN-05).
     cantidad_base: CantidadSalida | None
@@ -374,6 +382,9 @@ class EntradaManualEntrada(EntradaEstricta):
     motivo: Motivo | None = None
     proveedor_id: int | None = None
     proveedor_nuevo: ProveedorNuevoEntrada | None = None
+    # Opcionales: con número la entrada lleva factura; sin él, no (RN-10).
+    numero: NumeroFactura | None = None
+    fecha: date | None = None
     lineas: list[LineaNueva] = Field(default_factory=list)
 
 

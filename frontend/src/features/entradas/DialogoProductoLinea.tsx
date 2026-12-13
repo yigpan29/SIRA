@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PackageSearch, Plus } from 'lucide-react'
+import { consultarCodigoPrevisto } from '../../api/entradas'
 import { listarProductos } from '../../api/inventario'
 import { Alerta } from '../../components/ui/Alerta'
 import { Boton } from '../../components/ui/Boton'
@@ -28,6 +29,7 @@ const PRODUCTOS_POR_PAGINA = 12
  */
 export function DialogoProductoLinea({
   abierto,
+  entradaId,
   linea,
   catalogos,
   alCerrar,
@@ -35,6 +37,7 @@ export function DialogoProductoLinea({
   proveedorId,
 }: {
   abierto: boolean
+  entradaId: number
   linea: LineaEntrada
   catalogos: CatalogosProducto | null
   alCerrar: () => void
@@ -114,6 +117,7 @@ export function DialogoProductoLinea({
         />
       ) : (
         <FormularioProductoPropuesto
+          entradaId={entradaId}
           linea={linea}
           catalogos={catalogos}
           guardando={guardando}
@@ -282,11 +286,13 @@ export function BuscadorProductos({
 
 /** Producto por dar de alta al confirmar (RF-29). Mismos datos que el alta normal. */
 function FormularioProductoPropuesto({
+  entradaId,
   linea,
   catalogos,
   guardando,
   alProponer,
 }: {
+  entradaId: number
   linea: LineaEntrada
   catalogos: CatalogosProducto | null
   guardando: boolean
@@ -316,6 +322,20 @@ function FormularioProductoPropuesto({
     propuesta?.codigo_proveedor ?? linea.codigo ?? '',
   )
   const [errores, setErrores] = useState<Record<string, string>>({})
+  // Lo calcula el backend con la misma regla que la confirmación (AGENTS §5).
+  const previsto = useConsulta(
+    (senal) =>
+      consultarCodigoPrevisto(
+        entradaId,
+        linea.id,
+        {
+          categoria_id: categoria ? Number(categoria) : undefined,
+          codigo_proveedor: codigoProveedor.trim() || undefined,
+        },
+        senal,
+      ),
+    [entradaId, linea.id, categoria, codigoProveedor],
+  )
 
   const enviar = () => {
     const problemas: Record<string, string> = {}
@@ -340,10 +360,19 @@ function FormularioProductoPropuesto({
     <div className={estilos.formulario}>
       <p className={estilos.explicacion}>
         El producto se crea <strong>al confirmar la entrada</strong>, junto con su primer
-        movimiento, y el sistema le asigna entonces su código interno. Mientras tanto queda
-        aquí como propuesta, así que cancelar el borrador no deja productos sueltos en el
-        catálogo.
+        movimiento. Mientras tanto queda aquí como propuesta, así que cancelar el borrador
+        no deja productos sueltos en el catálogo.
       </p>
+      <div className={estilos.codigoPrevisto} role="status">
+        <span>
+          Código interno que se le asignará:{' '}
+          <strong>{previsto.cargando ? '…' : (previsto.datos?.codigo ?? 'se asigna al confirmar')}</strong>
+        </span>
+        <span className={estilos.notaCodigo}>
+          Depende de la categoría. Si antes de confirmar se registra otro producto de la
+          misma, tomará el siguiente.
+        </span>
+      </div>
       <div className={estilos.reticula}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <EntradaTexto value={nombre} onChange={(e) => setNombre(e.target.value)} />

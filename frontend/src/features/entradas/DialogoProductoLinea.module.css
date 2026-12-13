@@ -174,6 +174,17 @@
   font-size: var(--texto-s);
 }
 
+.codigoPrevisto {
+  display: grid;
+  gap: var(--e-1);
+  font-size: var(--texto-m);
+}
+
+.notaCodigo {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
 .formulario {
   display: grid;
   gap: var(--e-4);

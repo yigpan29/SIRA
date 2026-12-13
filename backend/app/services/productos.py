@@ -16,6 +16,7 @@ Reglas que se aplican aquí:
   inventario, que es el único que las toca (RN-02, AGENTS §5).
 - El estado de existencias no se guarda: lo calcula `services/reorden` (RN-25)."""
 
+import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -152,15 +153,39 @@ def siguiente_codigo_interno(
 
     El código es permanente: cambiar después la categoría no lo cambia. Un bloqueo de
     transacción por prefijo evita que dos altas simultáneas tomen el mismo número."""
-    categoria = catalogos.categoria_por_id(bd, categoria_id) if categoria_id is not None else None
-    prefijo = prefijo_de_categoria(categoria.nombre if categoria else None)
+    prefijo = _prefijo_de(bd, categoria_id)
     bd.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"codigo_interno:{prefijo}"))))
+    return _codigo_libre(bd, prefijo, excluidos)
+
+
+def prever_codigo_interno(
+    bd: Session,
+    categoria_id: int | None,
+    excluidos: Sequence[str] = (),
+    reservados: Sequence[str] = (),
+) -> str:
+    """El código que `siguiente_codigo_interno` daría ahora, sin reservarlo ni bloquear.
+
+    `reservados` son los de las altas que irán antes en la misma transacción."""
+    return _codigo_libre(bd, _prefijo_de(bd, categoria_id), excluidos, reservados)
+
+
+def _prefijo_de(bd: Session, categoria_id: int | None) -> str:
+    categoria = catalogos.categoria_por_id(bd, categoria_id) if categoria_id is not None else None
+    return prefijo_de_categoria(categoria.nombre if categoria else None)
+
+
+def _codigo_libre(
+    bd: Session, prefijo: str, excluidos: Sequence[str], reservados: Sequence[str] = ()
+) -> str:
+    patron = f"^{prefijo}-[0-9]+$"
     ultimo = bd.scalar(
         select(func.max(cast(func.split_part(Producto.codigo_interno, "-", 2), Numeric))).where(
-            Producto.codigo_interno.regexp_match(f"^{prefijo}-[0-9]+$")
+            Producto.codigo_interno.regexp_match(patron)
         )
     )
-    numero = int(ultimo or 0) + 1
+    previos = [int(c.split("-")[1]) for c in reservados if re.match(patron, c)]
+    numero = max([int(ultimo or 0), *previos]) + 1
     while (codigo := f"{prefijo}-{numero:03d}") in excluidos:
         numero += 1
     return codigo

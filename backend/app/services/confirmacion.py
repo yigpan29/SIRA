@@ -32,7 +32,13 @@ from sqlalchemy.orm import Session
 
 from app.models.entrada import Entrada
 from app.models.entrada_detalle import EntradaDetalle
-from app.models.enums import EstadoEntrada, EstadoFactura, TipoCosto, TipoMovimiento
+from app.models.enums import (
+    EstadoEntrada,
+    EstadoFactura,
+    OrigenEntrada,
+    TipoCosto,
+    TipoMovimiento,
+)
 from app.models.producto import Producto
 from app.models.producto_proveedor import ProductoProveedor
 from app.repositories import entradas as repositorio, productos as repo_productos
@@ -97,33 +103,32 @@ class Requisito:
     linea_id: int | None = None
 
 
-def _tiene_documento(bd: Session, entrada: Entrada) -> bool:
-    """Una entrada con archivo cargado o con factura abierta registra un documento
-    fiscal, y entonces el número y la fecha son obligatorios (RN-06)."""
-    if entrada.factura is not None:
-        return True
-    return repositorio.archivo_de_entrada(bd, entrada.id) is not None
+def _requisitos_generales(bd: Session, entrada: Entrada) -> list[Requisito]:
+    """Qué hace falta para registrar, según lo que la entrada tenga detrás.
 
-
-def _requisitos_generales(entrada: Entrada, *, con_documento: bool) -> list[Requisito]:
+    - Con documento cargado: proveedor, número y fecha.
+    - Manual con número de factura: es una factura y exige proveedor (RN-06); la fecha se
+      completa si se tiene (decisión de la dirección, 2026-12-12).
+    - Manual sin número: no se inventa una factura y se exige el motivo (RN-10)."""
     requisitos: list[Requisito] = []
     factura = entrada.factura
-    tiene_proveedor = entrada.proveedor_id is not None or entrada.proveedor_nuevo is not None
+    con_archivo = repositorio.archivo_de_entrada(bd, entrada.id) is not None
+    manual = entrada.origen is OrigenEntrada.MANUAL and not con_archivo
+    numero = factura.numero_original if factura is not None else None
 
-    if con_documento:
-        if not tiene_proveedor:
+    if manual and not numero:
+        if not entrada.motivo:
             requisitos.append(
-                Requisito("Elige el proveedor de la factura o regístralo como nuevo.")
+                Requisito("Escribe el motivo de esta entrada manual, que no tiene factura.")
             )
-        if factura is None or not factura.numero_original:
-            requisitos.append(Requisito("Escribe el número de la factura."))
-        if factura is None or factura.fecha is None:
-            requisitos.append(Requisito("Escribe la fecha de la factura."))
-    elif not entrada.motivo:
-        # Sin documento no se inventa una factura: se exige el motivo de la entrada (RN-10).
-        requisitos.append(
-            Requisito("Escribe el motivo de esta entrada manual, que no tiene factura.")
-        )
+        return requisitos
+
+    if entrada.proveedor_id is None and entrada.proveedor_nuevo is None:
+        requisitos.append(Requisito("Elige el proveedor de la factura o regístralo como nuevo."))
+    if not numero:
+        requisitos.append(Requisito("Escribe el número de la factura."))
+    if not manual and (factura is None or factura.fecha is None):
+        requisitos.append(Requisito("Escribe la fecha de la factura."))
     return requisitos
 
 
@@ -220,8 +225,7 @@ def requisitos(bd: Session, entrada: Entrada) -> list[Requisito]:
     interfaz y la del backend son literalmente la misma (AGENTS §6)."""
     if entrada.estado not in EDITABLES:
         return [Requisito(MENSAJE_NO_CONFIRMABLE)]
-    con_documento = _tiene_documento(bd, entrada)
-    lista = _requisitos_generales(entrada, con_documento=con_documento)
+    lista = _requisitos_generales(bd, entrada)
     incluidas = [d for d in entrada.detalles if d.incluido]
     if not incluidas:
         lista.append(

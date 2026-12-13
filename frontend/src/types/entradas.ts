@@ -138,6 +138,8 @@ export interface LineaEntrada {
   /** Producto ya asociado (RF-28) y producto por crear al confirmar (RF-29). */
   producto: ProductoCandidato | null
   producto_nuevo: ProductoPropuesto | null
+  /** Código interno que recibiría el producto nuevo si se confirmara ahora. */
+  codigo_previsto: string | null
   coincidencia: CoincidenciaProducto
   factor_conversion: TextoDecimal | null
   /** Clasificación confirmada por la persona, no por la IA (RN-16). */
@@ -272,6 +274,8 @@ export interface EntradaManualNueva {
   motivo?: string | null
   proveedor_id?: number | null
   proveedor_nuevo?: ProveedorPropuesto | null
+  numero?: string | null
+  fecha?: string | null
   lineas?: LineaNueva[]
 }
 

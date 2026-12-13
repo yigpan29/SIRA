@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Entrada manual y código previsto (2026-12-12)
+
+- El diálogo «Registrar uno nuevo» y la tabla muestran el código interno que se asignará al confirmar. Es una previsión: no se reserva.
+- A pedido de la dirección, la entrada manual admite número y fecha de factura, ambos opcionales. Con número se registra la factura (exige proveedor); sin número queda como entrada sin factura, con su motivo.
+- Al consultar una entrada manual confirmada ya no salen los importes como «Sin dato»: se ven el motivo y los totales calculados.
+
 ### Cambiado — Totales calculados (2026-12-12)
 
 - A pedido de la dirección, subtotal, impuesto y total salen de las líneas incluidas y ya no se escriben (`PATCH /entradas/{id}` los rechaza). Se recalculan al excluir una línea o cambiar cantidad, costo o descuento, que además actualiza el importe de la línea.

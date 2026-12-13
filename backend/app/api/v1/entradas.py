@@ -30,6 +30,7 @@ from app.schemas.entradas import (
     ArchivoSalida,
     AvisoSalida,
     CancelarEntrada,
+    CodigoPrevistoSalida,
     CoincidenciaProductoSalida,
     CoincidenciaProveedorSalida,
     ConfirmacionSalida,
@@ -186,6 +187,7 @@ def _linea(linea: LineaRevisada) -> LineaSalida:
             ProductoCandidato.model_validate(linea.producto) if linea.producto is not None else None
         ),
         producto_nuevo=_producto_propuesto(detalle),
+        codigo_previsto=linea.codigo_previsto,
         coincidencia=_coincidencia_producto(linea),
         cantidad_base=linea.cantidad_base,
         costo_neto=linea.costo_neto,
@@ -366,6 +368,32 @@ def consultar(entrada_id: int, bd: Session = Depends(obtener_sesion)) -> Entrada
     Las coincidencias se recalculan en cada consulta: si acabas de registrar el producto
     que faltaba, aparece aquí sin volver a procesar la factura (RNF-13)."""
     return _detalle(bd, _revisar(bd, entrada_id))
+
+
+@router.get(
+    "/{entrada_id}/lineas/{linea_id}/codigo-previsto",
+    response_model=CodigoPrevistoSalida,
+    responses=ERRORES,
+)
+def codigo_previsto(
+    entrada_id: int,
+    linea_id: int,
+    categoria_id: int | None = Query(None, ge=1),
+    codigo_proveedor: str | None = Query(None, max_length=100),
+    bd: Session = Depends(obtener_sesion),
+) -> CodigoPrevistoSalida:
+    """Qué código interno recibiría el producto que se está proponiendo para la línea.
+
+    Solo consulta: el código se asigna al confirmar (RF-29)."""
+    try:
+        entrada = entradas.obtener(bd, entrada_id)
+    except entradas.NoEncontrada:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MENSAJE_NO_EXISTE) from None
+    propuesta = {"categoria_id": categoria_id, "codigo_proveedor": codigo_proveedor}
+    previstos = entradas.codigos_previstos(bd, entrada, {linea_id: propuesta})
+    if linea_id not in previstos:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, borradores.MENSAJE_LINEA_NO_EXISTE)
+    return CodigoPrevistoSalida(codigo=previstos[linea_id])
 
 
 @router.post("/{entrada_id}/archivo", response_model=EntradaDetalleSalida, responses=ERRORES)
@@ -552,6 +580,8 @@ def crear_manual(
             proveedor_id=cuerpo.proveedor_id,
             proveedor_nuevo=_propuesta_proveedor(cuerpo.proveedor_nuevo),
             lineas=[_cambios_linea(linea) for linea in cuerpo.lineas],
+            numero=cuerpo.numero,
+            fecha=cuerpo.fecha,
         )
     except ERRORES_BORRADOR as error:
         raise _traducir_correccion(error) from None

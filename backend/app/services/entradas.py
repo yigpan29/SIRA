@@ -18,7 +18,8 @@ de vuelta a `BORRADOR` si la lectura falla, para poder reintentar o capturar a m
 
 import logging
 import re
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -38,7 +39,7 @@ from app.models.unidad_medida import UnidadMedida
 from app.repositories import entradas as repositorio
 from app.repositories.entradas import FiltrosEntrada
 from app.schemas.extraccion import ExtraccionFactura, FacturaExtraida, LineaExtraida
-from app.services import archivos, auditoria, coincidencias, costos
+from app.services import archivos, auditoria, coincidencias, costos, productos
 from app.services.archivos import ArchivoGuardado
 from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
 from app.services.extraccion import Documento, ExtractorFacturas, FalloExtraccion
@@ -229,6 +230,8 @@ class LineaRevisada:
     # que son, un valor por omisión que se puede cambiar.
     factor_efectivo: Decimal | None = None
     tipo_costo_efectivo: TipoCosto | None = None
+    # Código interno que recibiría el producto propuesto si se confirmara ahora.
+    codigo_previsto: str | None = None
 
 
 @dataclass(frozen=True)
@@ -482,8 +485,11 @@ def descartar_anotacion(bd: Session, entrada_id: int, mensaje: str) -> Entrada:
 
 
 def totales_manual(entrada: Entrada) -> costos.Totales | None:
-    if entrada.origen is not OrigenEntrada.MANUAL or entrada.factura is not None:
+    if entrada.origen is not OrigenEntrada.MANUAL:
         return None
+    if entrada.factura is not None:
+        factura = entrada.factura
+        return costos.Totales(factura.subtotal, factura.impuesto, factura.total)
     return costos.totales_manual(
         (detalle.cantidad, detalle.costo_unitario, detalle.descuento)
         for detalle in entrada.detalles if detalle.incluido
@@ -510,13 +516,24 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     if proveedor_id is None and proveedor.proveedor is not None:
         proveedor_id = proveedor.proveedor.id
 
+    previstos = codigos_previstos(bd, entrada) if entrada.estado in EDITABLES else {}
     lineas = [
-        _revisar_linea(bd, detalle, proveedor_id) for detalle in entrada.detalles
+        replace(
+            _revisar_linea(bd, detalle, proveedor_id),
+            codigo_previsto=previstos.get(detalle.id),
+        )
+        for detalle in entrada.detalles
     ]
     suma = _suma_de_lineas(entrada.detalles)
     avisos = [
         *_avisos_de_lectura(entrada),
-        *(_avisos_de_datos(entrada, factura, proveedor) if factura is not None or archivo is not None else []),
+        # Los avisos de «no se pudo leer» no aplican a lo escrito a mano.
+        *(
+            _avisos_de_datos(entrada, factura, proveedor)
+            if archivo is not None
+            or (factura is not None and entrada.origen is not OrigenEntrada.MANUAL)
+            else []
+        ),
         *_avisos_de_duplicado(bd, entrada, factura),
         *_avisos_de_archivo(bd, entrada, archivo),
         *_avisos_de_conciliacion(entrada),
@@ -532,6 +549,35 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
         avisos=avisos,
         suma_lineas=suma,
     )
+
+
+def codigos_previstos(
+    bd: Session, entrada: Entrada, propuestas: Mapping[int, Mapping[str, Any]] | None = None
+) -> dict[int, str]:
+    """Código interno de cada producto propuesto, por id de línea, en el mismo orden en
+    que la confirmación los dará de alta. Es una previsión: no reserva nada.
+
+    `propuestas` sustituye la de una línea por la que aún se está escribiendo."""
+    propuestas = propuestas or {}
+    con_proveedor = entrada.proveedor_id is not None or entrada.proveedor_nuevo is not None
+    previstos: dict[int, str] = {}
+    for detalle in sorted(entrada.detalles, key=lambda d: d.orden):
+        propuesta = propuestas.get(detalle.id)
+        if propuesta is None:
+            propuesta = detalle.producto_nuevo if detalle.incluido else None
+        if not propuesta:
+            continue
+        codigo = productos.normalizar_codigo_interno(propuesta.get("codigo_interno") or "")
+        if not codigo:
+            externo = productos.normalizar_codigo_proveedor(propuesta.get("codigo_proveedor") or "")
+            codigo = productos.prever_codigo_interno(
+                bd,
+                propuesta.get("categoria_id"),
+                [externo] if con_proveedor and externo else [],
+                list(previstos.values()),
+            )
+        previstos[detalle.id] = codigo
+    return previstos
 
 
 def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | None) -> LineaRevisada:

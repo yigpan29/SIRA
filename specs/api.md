@@ -345,10 +345,11 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id` y `motivo`. Sin factura no se inventa un documento fiscal: el motivo es lo que identifica el origen (RN-10). |
+| `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id`, `motivo`, `numero` y `fecha`. Con número, la entrada lleva factura: exige proveedor (RN-06) y la fecha es opcional. Sin número no se crea ningún documento fiscal y se exige el motivo (RN-10); enviar `fecha` sin número responde `422` y borrar el número quita la factura del borrador. |
 | `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `descuento`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
 | `POST /entradas/{id}/lineas` | Añade una línea a mano (RF-31). |
 | `PATCH /entradas/{id}/lineas/{linea_id}` | Corrige una línea: `producto_id`, `producto_nuevo`, `codigo`, `descripcion`, `cantidad`, `unidad`, `factor_conversion`, `costo_unitario`, `descuento`, `tipo_costo`, `incluido`. |
+| `GET /entradas/{id}/lineas/{linea_id}/codigo-previsto` | Código interno que recibiría el producto que se está proponiendo (`categoria_id`, `codigo_proveedor` opcionales). Solo consulta, no reserva nada. |
 | `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
 
 **Campos parciales, no un formulario completo.** Un campo ausente no se toca; un campo con `null` se borra. Así un dato ilegible sigue siendo ilegible y no pasa a ser cero (PRD §8.1).
@@ -357,6 +358,7 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 
 ### Qué añade `GET /entradas/{id}` en esta issue
 
+- `lineas[].codigo_previsto`: código interno que recibiría el producto nuevo de la línea si se confirmara ahora, contando las altas de las líneas anteriores; `null` sin propuesta, en líneas excluidas o en entradas que ya no se editan. No queda reservado.
 - `lineas[].leida`: `true` si vino del documento. La interfaz las excluye en vez de borrarlas.
 - `lineas[].producto`, `producto_nuevo`, `cantidad_base`, `costo_neto`, `variacion`, `existencias_anterior`, `existencias_resultantes`: **la previsualización de lo que entraría si se confirmara ahora** (RF-32). La calcula el mismo servicio de costos que usará la confirmación, así que lo que se ve es lo que se registrará (RN-12).
 - `variacion`: `costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje` y `sentido` (`SUBE` | `BAJA` | `IGUAL` | `SIN_REFERENCIA`). Con costo anterior nulo o cero, `porcentaje` es **`null`** y la interfaz escribe `N/D`: nunca un 0 % inventado (RN-13).

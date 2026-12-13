@@ -212,7 +212,9 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await screen.findByLabelText('Motivo de la entrada')
     expect(screen.queryByRole('button', { name: 'Cargar factura' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+    // El número es opcional y, sin él, no hay fecha que escribir (RN-10).
+    expect(screen.getByLabelText('N.º de factura (opcional)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Fecha de la factura (opcional)')).toBeDisabled()
     await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
     let dialogo = await screen.findByRole('dialog')
     await usuario.click(await within(dialogo).findByRole('button', { name: /Ferretería El Clavo/ }))
@@ -482,11 +484,14 @@ describe('Corrección de una entrada en revisión', () => {
           lineas: [lineaEntrada({ coincidencia: coincidenciaProducto({ tipo: 'NUEVO' }) })],
         }),
         {
+          'GET /api/v1/entradas/1/lineas/1/codigo-previsto': () =>
+            respuestaJson({ codigo: 'GEN-007' }),
           'PATCH /api/v1/entradas/1/lineas/1': () =>
             respuestaJson(
               entradaDetalle({
                 lineas: [
                   lineaEntrada({
+                    codigo_previsto: 'CEM-42',
                     producto_nuevo: {
                       codigo_interno: 'CEM-42',
                       nombre: 'Cemento gris 42.5 kg',
@@ -506,6 +511,7 @@ describe('Corrección de una entrada en revisión', () => {
     const dialogo = await screen.findByRole('dialog')
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
     expect(within(dialogo).getByText(/El producto se crea/)).toBeInTheDocument()
+    expect(await within(dialogo).findByText('GEN-007')).toBeInTheDocument()
     await usuario.selectOptions(within(dialogo).getByLabelText('Unidad base'), 'Saco (sco)')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
 

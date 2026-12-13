@@ -114,6 +114,20 @@ function borradorManualLocal(): EntradaDetalle {
   }
 }
 
+/** La factura del borrador sin guardar: solo existe si se escribió un número (RN-10). */
+function facturaLocal(
+  actual: EntradaDetalle['factura'],
+  cambios: CambiosEntrada,
+): EntradaDetalle['factura'] {
+  const numero = cambios.numero === undefined ? (actual?.numero_original ?? null) : cambios.numero
+  if (!numero) return null
+  return {
+    id: 0, numero_original: numero, numero_normalizado: null,
+    fecha: cambios.fecha === undefined ? (actual?.fecha ?? null) : cambios.fecha,
+    subtotal: null, descuento: null, impuesto: null, total: null, estado: 'BORRADOR', proveedor: null,
+  }
+}
+
 export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   const { id } = useParams<{ id: string }>()
   const numero = Number(id)
@@ -171,6 +185,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         proveedor: cambios.proveedor_id === undefined ? actual.proveedor :
           (catalogos.datos?.proveedores.find((p) => p.id === cambios.proveedor_id) ?? null),
         proveedor_nuevo: cambios.proveedor_nuevo === undefined ? actual.proveedor_nuevo : cambios.proveedor_nuevo,
+        factura: facturaLocal(actual.factura, cambios),
       }))
       return
     }
@@ -199,6 +214,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         motivo: borradorLocal.motivo,
         proveedor_id: borradorLocal.proveedor?.id ?? null,
         proveedor_nuevo: borradorLocal.proveedor_nuevo,
+        numero: borradorLocal.factura?.numero_original,
+        fecha: borradorLocal.factura?.fecha,
         lineas: [datos],
       })
       navegar(`/entradas/${creada.id}`, { replace: true })
@@ -329,15 +346,15 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   // escribe a mano desde «Entrada sin factura». Así no se ofrece rellenar a ciegas lo
   // que la IA va a rellenar en un clic (RNF-13).
   const corregible = editable && (yaLeida || entrada.origen === 'MANUAL')
-  const manualSinFactura = entrada.origen === 'MANUAL' && !entrada.archivo && !entrada.factura
+  const manualSinDocumento = entrada.origen === 'MANUAL' && !entrada.archivo
 
   return (
     <>
       <EnlaceVolver />
       <EncabezadoPagina
         titulo={nueva ? 'Nueva entrada manual' : `Entrada n.º ${entrada.id}`}
-        descripcion={manualSinFactura ? 'Registra la mercancía que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
-        icono={manualSinFactura ? <PackagePlus strokeWidth={1.75} /> : <ScanText strokeWidth={1.75} />}
+        descripcion={manualSinDocumento ? 'Registra la mercancía que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
+        icono={manualSinDocumento ? <PackagePlus strokeWidth={1.75} /> : <ScanText strokeWidth={1.75} />}
         acciones={
           <div className={estilos.accionesEncabezado}>
             {nueva ? <span className={estilos.sinGuardar}>Sin guardar</span> : <InsigniaEstadoEntrada estado={entrada.estado} />}
@@ -411,8 +428,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         </div>
       ))}
 
-      <div className={manualSinFactura ? estilos.manual : estilos.columnas}>
-        {!manualSinFactura && <div className={estilos.documento}>
+      <div className={manualSinDocumento ? estilos.manual : estilos.columnas}>
+        {!manualSinDocumento && <div className={estilos.documento}>
           {entrada.archivo ? (
             <VisorDocumento
               archivo={entrada.archivo}
@@ -442,9 +459,9 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
 
         <div className={estilos.datos}>
           <Tarjeta
-            titulo={manualSinFactura ? 'Datos de la entrada' : 'Datos de la factura'}
+            titulo={manualSinDocumento ? 'Datos de la entrada' : 'Datos de la factura'}
             descripcion={
-              manualSinFactura ? undefined : corregible
+              manualSinDocumento ? undefined : corregible
                 ? 'Corrige lo que haga falta: cada dato se guarda al salir del campo. Nada se ha registrado todavía.'
                 : yaLeida
                   ? 'Así quedó registrado el documento.'
@@ -458,14 +475,14 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
                 editable={editable}
                 guardar={guardarEntrada}
               />
-            ) : yaLeida ? (
+            ) : yaLeida || manualSinDocumento ? (
               <DatosFactura entrada={entrada} />
             ) : (
               <SinLeer />
             )}
           </Tarjeta>
 
-          {corregible && !manualSinFactura && (
+          {corregible && !manualSinDocumento && (
             <PanelConfirmacion entrada={entrada} alConfirmar={confirmar} alCancelar={cancelar} />
           )}
 
@@ -482,16 +499,16 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       {corregible ? (
         <section className={estilos.lineas}>
           <Tarjeta
-            titulo={manualSinFactura ? 'Productos recibidos' : 'Líneas de la factura'}
-            descripcion={manualSinFactura ? (entrada.proveedor ? `Catálogo de ${entrada.proveedor.nombre_comercial}` : 'Sin proveedor: puedes elegir cualquier producto.') : 'Corrige en las casillas lo que haga falta. En azul, lo que calcula el sistema cuando difiere de lo escrito.'}
+            titulo={manualSinDocumento ? 'Productos recibidos' : 'Líneas de la factura'}
+            descripcion={manualSinDocumento ? (entrada.proveedor ? `Catálogo de ${entrada.proveedor.nombre_comercial}` : 'Sin proveedor: puedes elegir cualquier producto.') : 'Corrige en las casillas lo que haga falta. En azul, lo que calcula el sistema cuando difiere de lo escrito.'}
             acciones={
-              (!manualSinFactura || entrada.lineas.length > 0) && <Boton
-                variante={manualSinFactura ? 'primario' : 'secundario'}
+              (!manualSinDocumento || entrada.lineas.length > 0) && <Boton
+                variante={manualSinDocumento ? 'primario' : 'secundario'}
                 cargando={agregando}
                 icono={<Plus aria-hidden="true" size={16} />}
-                onClick={manualSinFactura ? () => setEligiendoProducto(true) : nuevaLinea}
+                onClick={manualSinDocumento ? () => setEligiendoProducto(true) : nuevaLinea}
               >
-                {manualSinFactura ? 'Añadir producto' : 'Añadir una línea'}
+                {manualSinDocumento ? 'Añadir producto' : 'Añadir una línea'}
               </Boton>
             }
             sinRelleno
@@ -502,7 +519,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
               </div>
             )}
             {entrada.lineas.length === 0 ? (
-              manualSinFactura ? <div className={estilos.vacioManual}>
+              manualSinDocumento ? <div className={estilos.vacioManual}>
                 <div className={estilos.selloProducto}><PackagePlus size={32} strokeWidth={1.5} aria-hidden="true" /></div>
                 <div><h3>¿Qué recibiste?</h3><p>Elige un producto e indica la cantidad y el costo.</p></div>
                 <Boton variante="primario" icono={<Plus size={18} aria-hidden="true" />} onClick={() => setEligiendoProducto(true)}>Añadir producto</Boton>
@@ -549,9 +566,9 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         )
       )}
 
-      {manualSinFactura && <TotalesEntradaManual totales={entrada.totales_manual} />}
+      {manualSinDocumento && <TotalesEntradaManual totales={entrada.totales_manual} />}
 
-      {manualSinFactura && corregible && !nueva && (
+      {manualSinDocumento && corregible && !nueva && (
         <section className={estilos.lineas}>
           <PanelConfirmacion entrada={entrada} alConfirmar={confirmar} alCancelar={cancelar} />
         </section>
@@ -569,7 +586,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
 
       {lineaDelDialogo && (
         <DialogoProductoLinea
-          proveedorId={manualSinFactura ? entrada.proveedor?.id : undefined}
+          entradaId={entrada.id}
+          proveedorId={manualSinDocumento ? entrada.proveedor?.id : undefined}
           abierto
           linea={lineaDelDialogo}
           catalogos={catalogos.datos ?? null}
@@ -632,6 +650,7 @@ function SinLeer() {
 function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
   const factura = entrada.factura
   const sugerido = entrada.proveedor_sugerido
+  const manual = entrada.origen === 'MANUAL' && !entrada.archivo
   // Sin documento cargado no hubo lectura que fallara (PRD §8.1).
   const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
   // Se concilia contra el SUBTOTAL: el total lleva impuestos, que no están en las
@@ -661,7 +680,8 @@ function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
           <DatoLeido
             rotulo="Proveedor"
             ancho="ancho"
-            insignia={<InsigniaCoincidencia tipo={sugerido.tipo} />}
+            insignia={manual && !sugerido.nombre_leido ? null : <InsigniaCoincidencia tipo={sugerido.tipo} />}
+            ausente={manual ? 'Sin proveedor' : undefined}
             nota={sugerido.ruc_leido ? `RUC ${sugerido.ruc_leido}` : null}
           >
             {sugerido.proveedor ? (
@@ -680,11 +700,15 @@ function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
             coinciden por {sugerido.motivo}: {sugerido.candidatos.map((c) => c.nombre_comercial).join(', ')}.
           </p>
         )}
-        <DatoLeido rotulo="N.º de factura" ausente={ausente}>{factura?.numero_original}</DatoLeido>
+        <DatoLeido rotulo="N.º de factura" ausente={manual ? 'Sin factura' : ausente}>{factura?.numero_original}</DatoLeido>
         <DatoLeido rotulo="Fecha" ausente={ausente}>{factura?.fecha ? formatearFechaSola(factura.fecha) : null}</DatoLeido>
+        {manual && (
+          <DatoLeido rotulo="Motivo de la entrada" ancho="ancho" ausente="Sin motivo">{entrada.motivo}</DatoLeido>
+        )}
       </dl>
 
-      <dl className={estilos.totales}>
+      {/* En una entrada manual los importes van al pie, calculados de las líneas. */}
+      {!manual && <dl className={estilos.totales}>
         <DatoLeido rotulo="Subtotal" ausente={ausente}>{factura?.subtotal ? formatearImporte(factura.subtotal) : null}</DatoLeido>
         <DatoLeido rotulo="Descuento" ausente={ausente}>
           {factura?.descuento ? formatearImporte(factura.descuento) : null}
@@ -701,7 +725,7 @@ function DatosFactura({ entrada }: { entrada: EntradaDetalle }) {
             </span>
           </DatoLeido>
         )}
-      </dl>
+      </dl>}
     </>
   )
 }

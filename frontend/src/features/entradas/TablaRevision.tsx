@@ -427,7 +427,7 @@ function Concepto({
             <Insignia tono="info" icono={<PackagePlus />}>
               Se registrará
             </Insignia>
-            {linea.producto_nuevo.codigo_interno && `${linea.producto_nuevo.codigo_interno} · `}
+            {linea.codigo_previsto && `${linea.codigo_previsto} · `}
             {linea.producto_nuevo.nombre}
           </span>
         ) : (

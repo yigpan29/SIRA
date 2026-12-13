@@ -459,6 +459,37 @@ def test_un_producto_nuevo_se_crea_al_confirmar_no_al_escribirlo(
     reconciliar(motor, producto_id)
 
 
+def test_el_codigo_previsto_es_el_que_asigna_la_confirmacion(
+    api: TestClient, motor: Engine
+) -> None:
+    unidad = crear_unidad(api, "Saco", "sco")
+    categoria = crear_categoria(api, "Cementos")
+    crear_producto(api, unidad, "CEM-004")
+    entrada = manual_ok(api, motivo="Compra de contado")
+    for nombre in ("Cemento blanco", "Cemento refractario"):
+        entrada = agregar_linea_ok(
+            api,
+            entrada["id"],
+            **{**LINEA_BASICA, "descripcion": nombre},
+            producto_nuevo={"nombre": nombre, "unidad_base_id": unidad, "categoria_id": categoria},
+        )
+
+    assert [linea["codigo_previsto"] for linea in entrada["lineas"]] == ["CEM-005", "CEM-006"]
+    # Mientras se escribe la propuesta se puede preguntar con otra categoría.
+    ruta = f"{URL}/{entrada['id']}/lineas/{entrada['lineas'][1]['id']}/codigo-previsto"
+    assert api.get(ruta).json() == {"codigo": "GEN-001"}
+    assert api.get(ruta, params={"categoria_id": categoria}).json() == {"codigo": "CEM-006"}
+    assert escalar(motor, "SELECT count(*) FROM producto") == 1
+
+    resultado = confirmar_ok(api, entrada["id"])
+
+    asignados = [
+        api.get(f"/api/v1/productos/{linea['producto_id']}").json()["codigo_interno"]
+        for linea in resultado["lineas"]
+    ]
+    assert asignados == ["CEM-005", "CEM-006"]
+
+
 def test_un_producto_nuevo_con_un_codigo_ya_usado_se_rechaza_al_escribirlo(
     api: TestClient
 ) -> None:
@@ -481,6 +512,41 @@ def test_un_producto_nuevo_con_un_codigo_ya_usado_se_rechaza_al_escribirlo(
     assert respuesta.status_code == 422
     assert "CEM-42" in respuesta.json()["detail"]
     assert "Cemento gris" in respuesta.json()["detail"]
+
+
+def test_una_entrada_manual_con_numero_se_registra_sin_exigir_la_fecha(
+    api: TestClient, motor: Engine
+) -> None:
+    unidad = crear_unidad(api, "Saco", "sco")
+    producto = crear_producto(api, unidad, "CEM-42")
+    proveedor = crear_proveedor(api, "Materiales del Istmo")
+    entrada = manual_ok(api, proveedor_id=proveedor, numero="F-77")
+    entrada = agregar_linea_ok(api, entrada["id"], producto_id=producto["id"], **LINEA_BASICA)
+
+    assert entrada["factura"]["numero_original"] == "F-77"
+    assert entrada["totales_manual"]["total"] == "385.20"
+    assert requisitos(entrada) == []
+    assert entrada["avisos"] == []
+
+    confirmar_ok(api, entrada["id"])
+
+    assert escalar(motor, "SELECT count(*) FROM factura WHERE estado = 'CONFIRMADA'") == 1
+
+
+def test_sin_numero_la_entrada_manual_no_crea_factura(api: TestClient, motor: Engine) -> None:
+    unidad = crear_unidad(api, "Saco", "sco")
+    producto = crear_producto(api, unidad, "CEM-42")
+    entrada = manual_ok(api, motivo="Compra de contado", numero="F-1", fecha="2026-12-01")
+    entrada = agregar_linea_ok(api, entrada["id"], producto_id=producto["id"], **LINEA_BASICA)
+    assert entrada["factura"]["fecha"] == "2026-12-01"
+
+    entrada = corregir_ok(api, entrada["id"], numero=None)
+
+    assert entrada["factura"] is None
+    assert entrada["totales_manual"]["total"] == "385.20"
+    assert corregir(api, entrada["id"], fecha="2026-12-01").status_code == 422
+    confirmar_ok(api, entrada["id"])
+    assert escalar(motor, "SELECT count(*) FROM factura") == 0
 
 
 def test_un_proveedor_nuevo_se_crea_al_confirmar(api: TestClient, motor: Engine) -> None:

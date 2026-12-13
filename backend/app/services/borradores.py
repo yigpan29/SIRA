@@ -20,6 +20,7 @@ confirmar** (RF-29): un borrador que se cancela no deja registros sueltos en el 
 """
 
 from collections.abc import Mapping
+from datetime import date
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -31,6 +32,7 @@ from app.models.entrada_detalle import EntradaDetalle
 from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada
 from app.models.factura import Factura
 from app.repositories import catalogos, productos as repo_productos, proveedores as repo_proveedores
+from app.repositories import entradas as repo_entradas
 from app.services import auditoria, costos
 from app.services.entradas import (
     EDITABLES,
@@ -271,6 +273,24 @@ def _aplicar_proveedor(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]
 def _aplicar_factura(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]) -> Factura | None:
     if not any(campo in cambios for campo in CAMPOS_FACTURA):
         return entrada.factura
+    # Una entrada manual sin documento solo tiene factura si tiene número (RN-10): sin él
+    # no se crea, y borrarlo quita la factura del borrador con lo que dependía de ella.
+    if (
+        entrada.origen is OrigenEntrada.MANUAL
+        and repo_entradas.archivo_de_entrada(bd, entrada.id) is None
+    ):
+        if "numero" in cambios:
+            numero_final = (cambios["numero"] or "").strip() or None
+        else:
+            numero_final = entrada.factura.numero_original if entrada.factura else None
+        if numero_final is None:
+            if cambios.get("fecha") is not None:
+                raise DatoNoValido("Escribe primero el número de la factura.", "fecha")
+            if entrada.factura is not None:
+                bd.delete(entrada.factura)
+                bd.flush()
+                bd.refresh(entrada, ["factura"])
+            return None
     factura = _asegurar_factura(bd, entrada)
     if "numero" in cambios:
         numero = (cambios["numero"] or "").strip() or None
@@ -346,6 +366,8 @@ def crear_manual(
     proveedor_id: int | None = None,
     proveedor_nuevo: ProveedorPropuesto | None = None,
     lineas: list[Mapping[str, Any]] | None = None,
+    numero: str | None = None,
+    fecha: date | None = None,
 ) -> Entrada:
     """Abre una entrada escrita a mano, sin IA y sin documento (RF-31).
 
@@ -368,6 +390,9 @@ def crear_manual(
         bd.add(detalle)
         _aplicar_linea(bd, detalle, datos)
     bd.flush()
+    if numero or fecha:
+        _aplicar_factura(bd, entrada, {"numero": numero, "fecha": fecha})
+        recalcular_totales(bd, entrada)
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -379,6 +404,7 @@ def crear_manual(
             "estado": entrada.estado,
             "motivo": entrada.motivo,
             "proveedor_id": entrada.proveedor_id,
+            "numero": entrada.factura.numero_original if entrada.factura else None,
         },
     )
     bd.commit()

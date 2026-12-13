@@ -88,6 +88,16 @@ export function agregarLinea(id: number, datos: LineaNueva): Promise<EntradaDeta
   return enviar<EntradaDetalle>('POST', `${RUTA}/${id}/lineas`, { cuerpo: datos })
 }
 
+/** Código interno que recibiría el producto propuesto para la línea. No lo reserva. */
+export function consultarCodigoPrevisto(
+  id: number,
+  lineaId: number,
+  datos: { categoria_id?: number; codigo_proveedor?: string },
+  senal?: AbortSignal,
+): Promise<{ codigo: string }> {
+  return obtenerJson(`${RUTA}/${id}/lineas/${lineaId}/codigo-previsto${consulta(datos)}`, { senal })
+}
+
 /** Corrige una línea: producto, cantidad, factor, costo o si se incluye (RF-28, RF-30). */
 export function corregirLinea(
   id: number,
