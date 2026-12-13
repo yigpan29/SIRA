@@ -97,7 +97,7 @@
   white-space: nowrap;
 }
 
-/* Celda de tabla: ocupa el ancho de su columna y alinea la cifra con el encabezado.
+/* Celda de tabla: ocupa el ancho de su columna y centra la cifra bajo el encabezado.
    En reposo no se dibuja el filete, para que doce renglones no parezcan doce formularios;
    aparece al pasar por encima y al enfocar, que es cuando importa saber que se escribe. */
 .compacto {
@@ -109,7 +109,7 @@
   border-bottom-color: transparent;
   border-radius: var(--radio-control);
   font-size: var(--texto-s);
-  text-align: right;
+  text-align: center;
 }
 
 .compacto .control {
@@ -130,6 +130,6 @@
 }
 
 .compacto .error {
-  justify-content: flex-end;
-  text-align: right;
+  justify-content: center;
+  text-align: center;
 }

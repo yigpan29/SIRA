@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Tabla de líneas en revisión (2026-12-12)
+
+- Celdas centradas y sin rótulos cortados; nueva columna «Importe».
+- Se quitan «Entra» y «Costo neto»: esos valores salen bajo la cantidad o el costo solo cuando difieren. El descuento tiene columna solo si alguna línea lo trae.
+- A pedido de la dirección, una línea vendida por unidad tiene factor 1 por omisión.
+- El importe de una línea escrita a mano se actualiza al cambiar cantidad, costo o descuento.
+
 ### Cambiado — Archivo repetido e historial (2026-12-12)
 
 - Cargar (o sustituir por) un archivo que ya está en otra entrada pregunta antes; si se cancela, no se guarda nada.

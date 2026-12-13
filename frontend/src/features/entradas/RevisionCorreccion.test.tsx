@@ -262,8 +262,8 @@ describe('Corrección de una entrada en revisión', () => {
 
     // Dos cajas de doce son 24 unidades base, no 2 (RN-05, CP-11). Lo que entra y el
     // costo neto van en el renglón; el costo habitual y las existencias, al desplegarlo.
-    expect(within(principal()).getByText('24 sco')).toBeInTheDocument()
-    expect(within(principal()).getByText('$12.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('entran 24 sco')).toBeInTheDocument()
+    expect(within(principal()).getByText('neto $12.00')).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
 
@@ -772,7 +772,7 @@ describe('Revisión de una factura con muchas líneas', () => {
     const usuario = renderizar()
     await cargada()
 
-    // En reposo el renglón enseña lo que entra y el costo neto, no el resto.
+    // En reposo el renglón enseña las cifras de la factura, no el resto.
     expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
@@ -801,6 +801,17 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(factor).toHaveAttribute('placeholder', '1')
   })
 
+  it('sin descuentos no hay columna: se escribe en el despliegue de la línea', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({ descuento: null })] })))
+    const usuario = renderizar()
+    await cargada()
+
+    expect(screen.queryByRole('columnheader', { name: 'Descuento' })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Importe' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
+    expect(screen.getByLabelText('Descuento de la línea 1')).toBeInTheDocument()
+  })
+
   it('una línea sin descuento se clasifica como normal por omisión', async () => {
     // RN-16: la persona confirma la clasificación al confirmar la entrada; la pantalla no
     // la obliga a elegir de una lista vacía cuando no hay nada que decidir.
@@ -815,7 +826,8 @@ describe('Revisión de una factura con muchas líneas', () => {
     await cargada()
 
     const selector = screen.getByLabelText('Clasificación de la línea 1')
-    expect(within(selector).getByRole('option', { name: 'Costo normal (por omisión)' })).toBeInTheDocument()
+    expect(selector).toHaveValue('NORMAL')
+    expect(within(selector).getAllByRole('option', { name: 'Costo normal' })).toHaveLength(1)
     expect(within(selector).queryByRole('option', { name: 'Sin clasificar' })).not.toBeInTheDocument()
   })
 

@@ -131,6 +131,10 @@ def normalizar_unidad(unidad: str | None) -> str | None:
     return limpio[:-1] if len(limpio) > 2 and limpio.endswith("s") else limpio
 
 
+# Formas de escribir «unidad» en una factura, ya pasadas por `normalizar_unidad`.
+UNIDADES_SUELTAS = frozenset({"u", "un", "ud", "und", "uni", "unid", "unidad", "unidade", "pza", "pieza"})
+
+
 def _unidad_base_de(bd: Session, detalle: EntradaDetalle) -> UnidadMedida | None:
     """Unidad base del producto de la línea: el del catálogo o el que se dará de alta."""
     if detalle.producto is not None:
@@ -152,18 +156,24 @@ def factor_efectivo(bd: Session, detalle: EntradaDetalle) -> Decimal | None:
     el factor es 1 sin que nadie tenga que escribirlo. Decidido por la dirección del
     proyecto el 2026-12-10 para quitar un paso por línea que no aportaba nada.
 
-    Mientras la línea no tenga producto no se puede afirmar nada: sin unidad base con la
-    que comparar, devuelve `None`.
+    Una línea que la factura vende **por unidad** tiene factor 1 por omisión, tenga o no
+    producto: no es una presentación que haya que convertir. Se puede escribir otro.
+    Decidido por la dirección del proyecto el 2026-12-12.
+
+    Para cualquier otra unidad, mientras la línea no tenga producto no se puede afirmar
+    nada: sin unidad base con la que comparar, devuelve `None`.
 
     Es la única definición de esta regla: requisitos, previsualización y confirmación la
     consumen (AGENTS §5)."""
     if detalle.factor_conversion is not None:
         return detalle.factor_conversion
-    unidad_base = _unidad_base_de(bd, detalle)
-    if unidad_base is None:
-        return None
     linea = normalizar_unidad(detalle.unidad)
     if linea is None:
+        return None
+    if linea in UNIDADES_SUELTAS:
+        return UNO
+    unidad_base = _unidad_base_de(bd, detalle)
+    if unidad_base is None:
         return None
     equivalentes = {
         normalizar_unidad(unidad_base.nombre),

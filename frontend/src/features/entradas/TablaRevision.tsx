@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   ChevronDown,
@@ -13,6 +13,7 @@ import { Link } from 'react-router'
 import { BotonIcono } from '../../components/ui/BotonIcono'
 import { Insignia } from '../../components/ui/Insignia'
 import {
+  aEscalado,
   conUnidad,
   errorCantidad,
   errorFactor,
@@ -32,17 +33,14 @@ import estilos from './TablaRevision.module.css'
  * (RF-28, RF-30, RF-32).
  *
  * Una factura de almacén trae doce o cuarenta renglones y se revisa recorriéndolos, no
- * leyéndolos de uno en uno: por eso es una tabla y no una ficha por producto. La pantalla
- * distingue tres tintas, que es lo que de verdad hace falta entender aquí:
- *
- * - lo **leído** del documento va en grafito, sin marco: es una transcripción;
- * - lo **editable** se escribe en la propia celda y enseña su filete al pasar por encima;
- * - lo **calculado** vive en la franja de la derecha, en azul calco tenue, porque lo pone
- *   el sistema y no se teclea.
+ * leyéndolos de uno en uno: por eso es una tabla y no una ficha por producto. Cada dato
+ * aparece una sola vez: lo que calcula el sistema (unidades que entran y costo neto) se
+ * escribe bajo la cantidad o el costo **solo cuando es distinto**, y el descuento ocupa
+ * columna solo si alguna línea lo trae.
  *
  * El filete del margen izquierdo dice en qué punto está cada línea: recorrerlo con la
  * vista basta para saber qué falta, sin leer una palabra. Lo secundario —costo habitual,
- * existencias, importe impreso y lo que la IA anotó— se despliega por renglón, para que
+ * existencias y lo que la IA anotó— se despliega por renglón, para que
  * estar ahí no cueste altura en los once renglones que no se están mirando.
  */
 export function TablaRevision({
@@ -71,6 +69,9 @@ export function TablaRevision({
       if (!siguiente.delete(id)) siguiente.add(id)
       return siguiente
     })
+  const conDescuento = entrada.lineas.some(
+    (linea) => linea.descuento !== null && aEscalado(linea.descuento) !== 0n,
+  )
 
   return (
     <div className={estilos.contenedor}>
@@ -99,17 +100,16 @@ export function TablaRevision({
             <th scope="col" className={estilos.cifra}>
               Costo unit.
             </th>
+            {conDescuento && (
+              <th scope="col" className={estilos.cifra}>
+                Descuento
+              </th>
+            )}
             <th scope="col" className={estilos.cifra}>
-              Descuento
+              Importe
             </th>
             <th scope="col" className={estilos.columnaClasificacion}>
               Clasificación
-            </th>
-            <th scope="col" className={`${estilos.cifra} ${estilos.calculada} ${estilos.primeraCalculada}`}>
-              Entra
-            </th>
-            <th scope="col" className={`${estilos.cifra} ${estilos.calculada}`}>
-              Costo neto
             </th>
             <th scope="col" className={estilos.columnaAcciones}>
               <span className={estilos.soloLector}>Acciones</span>
@@ -123,6 +123,7 @@ export function TablaRevision({
               linea={linea}
               estado={estados.get(linea.id) ?? 'PENDIENTE'}
               editable={editable}
+              conDescuento={conDescuento}
               desplegada={desplegadas.has(linea.id)}
               alDesplegar={() => alternar(linea.id)}
               guardar={guardar(linea.id)}
@@ -131,7 +132,7 @@ export function TablaRevision({
             />
           ))}
         </tbody>
-        <Pie entrada={entrada} lineas={lineas} />
+        <Pie entrada={entrada} lineas={lineas} conDescuento={conDescuento} />
       </table>
     </div>
   )
@@ -147,6 +148,7 @@ function Fila({
   linea,
   estado,
   editable,
+  conDescuento,
   desplegada,
   alDesplegar,
   guardar,
@@ -156,6 +158,7 @@ function Fila({
   linea: LineaEntrada
   estado: EstadoLinea
   editable: boolean
+  conDescuento: boolean
   desplegada: boolean
   alDesplegar: () => void
   guardar: (cambios: CambiosLinea) => Promise<void>
@@ -164,12 +167,13 @@ function Fila({
 }) {
   const [cambiandoInclusion, setCambiandoInclusion] = useState(false)
   const excluida = estado === 'EXCLUIDA'
+  // Sin columna de descuento, se escribe en el despliegue: toda línea editable lo tiene.
   const hayDetalles =
+    (editable && !conDescuento) ||
     excluida ||
     linea.observaciones.length > 0 ||
     linea.variacion !== null ||
     linea.existencias_anterior !== null ||
-    linea.importe !== null ||
     linea.coincidencia.factor_conversion_conocido !== null
 
   const alternarInclusion = async () => {
@@ -224,6 +228,7 @@ function Fila({
             validar={(texto) => errorCantidad(texto, { positiva: true })}
             alGuardar={(valor) => guardar({ cantidad: valor })}
           />
+          <UnidadesQueEntran linea={linea} />
         </td>
 
         <td className={estilos.columnaUnidad}>
@@ -240,10 +245,12 @@ function Fila({
         </td>
 
         <td
-          className={estilos.cifra}
+          className={`${estilos.cifra} ${
+            linea.factor_conversion === null && linea.factor_efectivo !== null ? estilos.porOmision : ''
+          }`}
           title={
             linea.factor_conversion === null && linea.factor_efectivo !== null
-              ? `La factura ya viene en la unidad base del producto: cada ${linea.unidad ?? 'unidad'} es ${sinCerosSobrantes(linea.factor_efectivo)}. Escribe otro factor si no es así.`
+              ? `Factor por omisión: cada ${linea.unidad ?? 'unidad'} es ${sinCerosSobrantes(linea.factor_efectivo)}. Escribe otro si no es así.`
               : undefined
           }
         >
@@ -254,8 +261,8 @@ function Fila({
             ancho="ancho"
             valor={linea.factor_conversion ? sinCerosSobrantes(linea.factor_conversion) : null}
             // Sin factor escrito, el campo muestra el que se aplicaría: 1 cuando la
-            // factura ya viene en la unidad base del producto (RN-05). Lo calcula el
-            // backend; aquí solo se presenta.
+            // factura vende por unidad o en la unidad base del producto (RN-05). Lo
+            // calcula el backend; aquí solo se presenta.
             ausente={
               linea.factor_efectivo !== null
                 ? sinCerosSobrantes(linea.factor_efectivo)
@@ -278,35 +285,25 @@ function Fila({
             validar={(texto) => errorCantidad(texto)}
             alGuardar={(valor) => guardar({ costo_unitario: valor })}
           />
+          <CostoNeto linea={linea} />
         </td>
 
+        {conDescuento && (
+          <td className={estilos.cifra}>
+            <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
+          </td>
+        )}
+
         <td className={estilos.cifra}>
-          <CampoRevision
-            etiqueta={`Descuento de la línea ${linea.orden}`}
-            etiquetaOculta
-            compacto
-            ancho="ancho"
-            valor={linea.descuento ? sinCerosSobrantes(linea.descuento) : null}
-            deshabilitado={!editable}
-            validar={(texto) => errorCantidad(texto)}
-            alGuardar={(valor) => guardar({ descuento: valor })}
-          />
+          {linea.importe ? (
+            <span className={estilos.importe}>{formatearImporte(linea.importe)}</span>
+          ) : (
+            <span className={estilos.sinImporte}>—</span>
+          )}
         </td>
 
         <td className={estilos.columnaClasificacion}>
           <TipoDeCosto linea={linea} editable={editable} guardar={guardar} />
-        </td>
-
-        <td className={`${estilos.cifra} ${estilos.calculada} ${estilos.primeraCalculada}`}>
-          <CantidadBase linea={linea} />
-        </td>
-
-        <td className={`${estilos.cifra} ${estilos.calculada}`}>
-          {linea.costo_neto ? (
-            <span className={estilos.costoNeto}>{formatearImporte(linea.costo_neto)}</span>
-          ) : (
-            <span className={estilos.falta}>Falta</span>
-          )}
         </td>
 
         <td className={estilos.columnaAcciones}>
@@ -338,8 +335,15 @@ function Fila({
 
       {desplegada && (
         <tr className={`${estilos.filaDetalle} ${ESTILO_ESTADO[estado]}`}>
-          <td colSpan={12}>
-            <Detalles linea={linea} />
+          <td colSpan={conDescuento ? 11 : 10}>
+            <Detalles
+              linea={linea}
+              descuento={
+                editable && !conDescuento ? (
+                  <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
+                ) : null
+              }
+            />
           </td>
         </tr>
       )}
@@ -347,14 +351,45 @@ function Fila({
   )
 }
 
-/** Lo que entra al inventario: cantidad × factor, en la unidad base del producto (RN-05). */
-function CantidadBase({ linea }: { linea: LineaEntrada }) {
+/** Unidades base que entran (cantidad × factor, RN-05), solo si no son las de la factura. */
+function UnidadesQueEntran({ linea }: { linea: LineaEntrada }) {
+  const { cantidad, cantidad_base: base } = linea
+  if (!cantidad || !base || aEscalado(cantidad) === aEscalado(base)) return null
   const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
-  if (!linea.cantidad_base) return <span className={estilos.falta}>Falta</span>
   return (
-    <span className={estilos.entra}>
-      {unidadBase ? conUnidad(linea.cantidad_base, unidadBase) : formatearCantidad(linea.cantidad_base)}
+    <span className={estilos.calculo}>
+      entran {unidadBase ? conUnidad(base, unidadBase) : formatearCantidad(base)}
     </span>
+  )
+}
+
+/** Costo neto por unidad base (RN-12), solo si difiere del costo que se lee en la casilla. */
+function CostoNeto({ linea }: { linea: LineaEntrada }) {
+  const { costo_unitario: unitario, costo_neto: neto } = linea
+  if (!unitario || !neto || aEscalado(unitario) === aEscalado(neto)) return null
+  return <span className={estilos.calculo}>neto {formatearImporte(neto)}</span>
+}
+
+function CampoDescuento({
+  linea,
+  editable,
+  guardar,
+}: {
+  linea: LineaEntrada
+  editable: boolean
+  guardar: (cambios: CambiosLinea) => Promise<void>
+}) {
+  return (
+    <CampoRevision
+      etiqueta={`Descuento de la línea ${linea.orden}`}
+      etiquetaOculta
+      compacto
+      ancho="ancho"
+      valor={linea.descuento ? sinCerosSobrantes(linea.descuento) : null}
+      deshabilitado={!editable}
+      validar={(texto) => errorCantidad(texto)}
+      alGuardar={(valor) => guardar({ descuento: valor })}
+    />
   )
 }
 
@@ -460,7 +495,7 @@ function TipoDeCosto({
         className={`${estilos.selector} ${
           linea.tipo_costo || porOmision ? '' : estilos.selectorVacio
         }`}
-        value={linea.tipo_costo ?? ''}
+        value={linea.tipo_costo ?? (porOmision ? (linea.tipo_costo_efectivo ?? '') : '')}
         disabled={!editable || guardando}
         onChange={(evento) => void cambiar(evento.target.value)}
         title={
@@ -469,9 +504,7 @@ function TipoDeCosto({
             : undefined
         }
       >
-        <option value="">
-          {porOmision ? `${PRESENTACION_TIPO_COSTO.NORMAL} (por omisión)` : 'Sin clasificar'}
-        </option>
+        {!porOmision && <option value="">Sin clasificar</option>}
         {(Object.keys(PRESENTACION_TIPO_COSTO) as TipoCosto[]).map((tipo) => (
           <option key={tipo} value={tipo}>
             {PRESENTACION_TIPO_COSTO[tipo]}
@@ -483,7 +516,7 @@ function TipoDeCosto({
 }
 
 /** Lo secundario de una línea, desplegado solo cuando se pide. */
-function Detalles({ linea }: { linea: LineaEntrada }) {
+function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactNode }) {
   const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
   return (
     <div className={estilos.detalles}>
@@ -556,16 +589,12 @@ function Detalles({ linea }: { linea: LineaEntrada }) {
           </dd>
         </div>
 
-        <div>
-          <dt>Importe impreso</dt>
-          <dd>
-            {linea.importe ? (
-              formatearImporte(linea.importe)
-            ) : (
-              <span className={estilos.falta}>No legible</span>
-            )}
-          </dd>
-        </div>
+        {descuento && (
+          <div className={estilos.datoDescuento}>
+            <dt>Descuento</dt>
+            <dd>{descuento}</dd>
+          </div>
+        )}
 
         {linea.coincidencia.factor_conversion_conocido && (
           <div>
@@ -585,16 +614,18 @@ function Detalles({ linea }: { linea: LineaEntrada }) {
 function Pie({
   entrada,
   lineas,
+  conDescuento,
 }: {
   entrada: EntradaDetalle
   lineas: LineaEntrada[]
+  conDescuento: boolean
 }) {
   const subtotal = entrada.factura?.subtotal ?? null
   const incluidas = lineas.filter((linea) => linea.incluido).length
   return (
     <tfoot>
       <tr>
-        <td colSpan={9}>
+        <td colSpan={conDescuento ? 8 : 7}>
           {/* El reparto va en un div: `display: flex` sobre la propia celda le quita su
               comportamiento de celda y descuadra las columnas. */}
           <div className={estilos.pieRotulo}>
@@ -604,10 +635,10 @@ function Pie({
             )}
           </div>
         </td>
-        <td colSpan={2} className={`${estilos.cifra} ${estilos.calculada} ${estilos.pieSuma}`}>
+        <td className={`${estilos.cifra} ${estilos.pieSuma}`}>
           {entrada.suma_lineas ? formatearImporte(entrada.suma_lineas) : '—'}
         </td>
-        <td className={estilos.calculada} />
+        <td colSpan={2} />
       </tr>
     </tfoot>
   )

@@ -450,16 +450,24 @@ def _aplicar_linea(bd: Session, detalle: EntradaDetalle, cambios: Mapping[str, A
             setattr(detalle, campo, cambios[campo])
     if "importe" in cambios:
         detalle.importe = cambios["importe"]
-    _completar_importe(detalle, explicito="importe" in cambios)
+    _completar_importe(
+        detalle,
+        explicito="importe" in cambios,
+        cambian_cifras=not cambios.keys().isdisjoint(("cantidad", "costo_unitario", "descuento")),
+    )
 
 
-def _completar_importe(detalle: EntradaDetalle, *, explicito: bool) -> None:
-    """El importe es lo que dice el documento, y solo sirve para conciliar los totales
-    (RN-18): no se recalcula sobre lo que la persona corrige.
+def _completar_importe(
+    detalle: EntradaDetalle, *, explicito: bool, cambian_cifras: bool = False
+) -> None:
+    """En una línea leída, el importe es lo que dice el documento, y solo sirve para
+    conciliar los totales (RN-18): no se recalcula sobre lo que la persona corrige.
 
-    Se deriva una sola vez, cuando la línea no trae importe —una línea escrita a mano—,
-    con el importe neto del servicio de costos, que es el único que hace esa cuenta."""
-    if explicito or detalle.importe is not None:
+    Una línea escrita a mano no tiene documento detrás: su importe se deriva de sus cifras
+    y las sigue cuando cambian, con el importe neto del servicio de costos, que es el
+    único que hace esa cuenta."""
+    a_mano = detalle.datos_originales is None
+    if explicito or (detalle.importe is not None and not (a_mano and cambian_cifras)):
         return
     if detalle.cantidad is None or detalle.costo_unitario is None:
         return

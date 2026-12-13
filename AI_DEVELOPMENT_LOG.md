@@ -938,3 +938,11 @@ Decisiones y por qué:
 - **Resultado:** `409` con confirmación y `permitir_repetido`; cancelar disponible en facturas sin leer y en el listado; pestaña «Historial» solo con confirmadas; Facturas oculta las canceladas por omisión. Sin migración ni borrado de datos.
 - **Evidencia:** pytest backend 584 superadas; Vitest 475; `tsc -b` y `oxlint` sin errores; listado y aviso vistos en el navegador con datos ficticios.
 - **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: tabla de líneas en revisión
+
+- **Herramienta:** Claude Code.
+- **Tarea:** centrar la tabla, quitar columnas repetidas, agregar el importe y poner factor 1 en líneas por unidad (pedido de la dirección).
+- **Resultado:** `TablaRevision` reorganizada; `factor_efectivo` devuelve 1 para unidades sueltas; el importe de líneas manuales sigue a sus cifras.
+- **Evidencia:** pytest backend 599 superadas; Vitest 485; `tsc -b` y `oxlint` sin errores; tabla vista en el navegador con datos ficticios.
+- **Revisión humana:** pendiente.

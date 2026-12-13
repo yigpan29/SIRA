@@ -1,10 +1,9 @@
 /*
  * Renglones de una factura en revisión.
  *
- * Tres tintas, que es lo que hay que distinguir de un vistazo: lo leído del documento en
- * grafito y sin marco, lo editable en celdas que enseñan su filete al tocarlas, y lo
- * calculado en la franja de azul calco tenue de la derecha, separada por un filete que
- * marca dónde acaba lo que se teclea y empieza lo que pone el sistema.
+ * Lo leído va en grafito, lo editable en celdas que enseñan su filete al tocarlas y lo
+ * que calcula el sistema en azul, debajo de la cifra de la que sale. Las celdas van
+ * centradas; solo el concepto, que es texto corrido, se alinea a la izquierda.
  *
  * El margen izquierdo lleva el estado de cada línea. Recorrerlo con la vista es la forma
  * de revisar cuarenta renglones sin leerlos.
@@ -48,7 +47,7 @@
   font-size: var(--texto-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-align: left;
+  text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -60,22 +59,10 @@
 }
 
 .cifra {
-  text-align: right;
+  width: 6.5rem;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* Lo que pone el sistema, no la persona: fondo tenue y un filete que abre la franja. */
-.calculada {
-  background: color-mix(in srgb, var(--azul-calco-tenue) 55%, transparent);
-}
-
-.primeraCalculada {
-  border-left: 1px solid var(--azul-calco-borde);
-}
-
-.tabla thead th.calculada {
-  background: var(--azul-calco-tenue);
 }
 
 /* ---- El margen: estado de la línea ---- */
@@ -126,6 +113,7 @@
 
 .columnaOrden {
   width: 2.5rem;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -134,12 +122,18 @@
   min-width: 12rem;
 }
 
+.tabla thead th.columnaConcepto {
+  text-align: left;
+}
+
 .columnaUnidad {
-  width: 4rem;
+  width: 5.5rem;
+  text-align: center;
 }
 
 .columnaClasificacion {
-  width: 7rem;
+  width: 9.5rem;
+  text-align: center;
 }
 
 .columnaAcciones {
@@ -245,6 +239,8 @@
 
 .selector {
   width: 100%;
+  min-width: 9rem;
+  text-align-last: center;
   padding: 2px var(--e-1);
   border: 1px solid transparent;
   border-radius: var(--radio-control);
@@ -274,14 +270,34 @@
   color: var(--ambar);
 }
 
-/* ---- Columnas calculadas ---- */
+/* ---- Cifras ---- */
 
-.entra {
+/* Lo que calcula el sistema a partir de la cifra de arriba. */
+.calculo {
+  display: block;
+  color: var(--azul-calco);
+  font-size: var(--texto-xs);
   font-weight: 600;
 }
 
-.costoNeto {
+.importe {
+  font-size: var(--texto-m);
   font-weight: 600;
+}
+
+.sinImporte {
+  color: var(--grafito-suave);
+}
+
+/* El factor por omisión es un valor que se aplicará, no una sugerencia: se lee como tal. */
+.tabla .porOmision input::placeholder {
+  color: var(--grafito);
+  font-size: var(--texto-s);
+  font-style: normal;
+}
+
+.datoDescuento dd {
+  max-width: 7rem;
 }
 
 /* Lo que falta se dice, no se deja en blanco; en ámbar y sin icono, porque el filete del
@@ -328,6 +344,7 @@
 
 .acciones {
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: 2px;
 }
@@ -435,8 +452,8 @@
 
 /* Estrecho: las columnas que el despliegue ya cuenta se retiran antes que el concepto. */
 @container lineas (max-width: 60rem) {
-  .columnaUnidad,
-  .columnaClasificacion {
+  .cifra,
+  .columnaUnidad {
     width: auto;
   }
 

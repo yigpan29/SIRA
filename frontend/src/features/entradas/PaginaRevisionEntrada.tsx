@@ -465,7 +465,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         <section className={estilos.lineas}>
           <Tarjeta
             titulo={manualSinFactura ? 'Productos recibidos' : 'Líneas de la factura'}
-            descripcion={manualSinFactura ? (entrada.proveedor ? `Catálogo de ${entrada.proveedor.nombre_comercial}` : 'Sin proveedor: puedes elegir cualquier producto.') : 'Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar.'}
+            descripcion={manualSinFactura ? (entrada.proveedor ? `Catálogo de ${entrada.proveedor.nombre_comercial}` : 'Sin proveedor: puedes elegir cualquier producto.') : 'Corrige en las casillas lo que haga falta. En azul, lo que calcula el sistema cuando difiere de lo escrito.'}
             acciones={
               (!manualSinFactura || entrada.lineas.length > 0) && <Boton
                 variante={manualSinFactura ? 'primario' : 'secundario'}

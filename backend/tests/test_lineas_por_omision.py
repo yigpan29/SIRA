@@ -128,6 +128,45 @@ def test_la_previsualizacion_compara_con_el_costo_registrado_sin_escribir_nada(
     assert linea["variacion"]["porcentaje"] is None, "sin costo anterior es N/D, nunca 0 (RN-13)"
 
 
+@pytest.mark.parametrize("unidad", ["und", "Unidad", "UNIDADES", "pza"])
+def test_por_unidad_el_factor_es_uno_aunque_el_producto_se_mida_en_otra_cosa(
+    api: TestClient, unidad: str
+) -> None:
+    saco = crear_unidad(api, "Saco", "sco")
+    producto = crear_producto(api, saco, "CEM-01", nombre="Cemento")
+    entrada = manual_ok(api, motivo="Compra de contado sin factura")
+
+    entrada = agregar_linea_ok(
+        api, entrada["id"], producto_id=producto["id"], cantidad="3", unidad=unidad,
+        costo_unitario="2.00",
+    )
+
+    assert D(entrada["lineas"][0]["factor_efectivo"]) == D(1)
+
+
+def test_una_linea_por_unidad_sin_producto_ya_trae_factor_uno(api: TestClient) -> None:
+    entrada = manual_ok(api, motivo="Compra de contado sin factura")
+
+    entrada = agregar_linea_ok(api, entrada["id"], cantidad="7", unidad="und")
+
+    assert D(entrada["lineas"][0]["factor_efectivo"]) == D(1)
+    assert D(entrada["lineas"][0]["cantidad_base"]) == D(7)
+
+
+def test_el_importe_de_una_linea_a_mano_sigue_a_sus_cifras(api: TestClient) -> None:
+    entrada = manual_ok(api, motivo="Compra de contado sin factura")
+    entrada = agregar_linea_ok(api, entrada["id"], cantidad="2", costo_unitario="5.00")
+    linea = entrada["lineas"][0]
+    assert D(linea["importe"]) == D("10.00")
+
+    respuesta = api.patch(
+        f"/api/v1/entradas/{entrada['id']}/lineas/{linea['id']}", json={"cantidad": "4"}
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert D(respuesta.json()["lineas"][0]["importe"]) == D("20.00")
+
+
 def test_otra_presentacion_si_pide_el_factor(api: TestClient) -> None:
     """RN-05: una caja no se presupone igual a una unidad."""
     entrada, _ = _entrada_con_linea(api, unidad_factura="caja")
