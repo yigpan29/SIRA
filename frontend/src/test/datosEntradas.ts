@@ -169,6 +169,7 @@ export function entradaDetalle(cambios: Partial<EntradaDetalle> = {}): EntradaDe
     fecha: '2026-12-08T15:40:00Z',
     fecha_confirmacion: null,
     motivo: null,
+    totales_manual: null,
     proveedor: null,
     proveedor_nuevo: null,
     factura: facturaExtraida(),

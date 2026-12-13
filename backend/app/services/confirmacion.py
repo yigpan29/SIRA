@@ -45,6 +45,7 @@ from app.services.entradas import (
     NoEncontrada,
     factor_efectivo,
     obtener,
+    recalcular_totales,
 )
 from app.services.integridad import traducir_unicidad
 
@@ -389,6 +390,8 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
     factura = entrada.factura
     if factura is not None:
         factura.proveedor_id = proveedor_id
+        # Lo que se registra son los totales de las líneas que entran.
+        recalcular_totales(bd, entrada)
         bd.flush()
 
     aplicadas: list[LineaAplicada] = []

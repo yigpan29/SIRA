@@ -112,6 +112,113 @@
   color: var(--azul-calco-hundido);
 }
 
+.reticula {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-4);
+  margin: 0;
+}
+
+/* Lo calculado, en su propia franja: no se confunde con las casillas que se corrigen. */
+.totales {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e-4);
+  margin: var(--e-4) 0 0;
+  padding: var(--e-3);
+  border-radius: var(--radio-control);
+  background: var(--cemento);
+}
+
+.totales > :last-child dd {
+  font-weight: 700;
+}
+
+.motivo {
+  margin: 0;
+  padding: 0 0 0 var(--e-5);
+  border: 0;
+  border-left: 1px solid var(--linea-suave);
+}
+
+@media (max-width: 50rem) {
+  .manual { grid-template-columns: 1fr; }
+  .manual .motivo {
+    padding: var(--e-3) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--linea-suave);
+  }
+}
+
+/* A quién se le compró, a la izquierda; qué se puede hacer con ello, a la derecha. */
+.ficha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+}
+
+.fichaPropuesta {
+  border-style: dashed;
+  border-color: var(--azul-calco-borde);
+  background: var(--azul-calco-tenue);
+}
+
+.identidad {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rotulo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grafito-suave);
+}
+
+.nombreProveedor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+  font-size: var(--texto-m);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.sinProveedor {
+  color: var(--grafito-suave);
+  font-weight: 400;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+.nota {
+  margin: 0;
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  font-size: var(--texto-xs);
+  color: var(--azul-calco-hundido);
+}
+
 .reticula,
 .totales {
   display: grid;
@@ -156,13 +263,4 @@
   max-width: 58ch;
   font-size: var(--texto-xs);
   color: var(--grafito-suave);
-}
-
-.cuadra {
-  color: var(--verde-conforme);
-}
-
-.descuadra {
-  color: var(--rojo-sello);
-  font-weight: 600;
 }

@@ -201,6 +201,12 @@ export interface EntradaDetalle {
   fecha: string
   fecha_confirmacion: string | null
   motivo: string | null
+  totales_manual: {
+    subtotal: TextoDecimal | null
+    impuesto: TextoDecimal | null
+    total: TextoDecimal | null
+    tasa_impuesto: TextoDecimal
+  } | null
   /** Proveedor confirmado por la persona (RF-28) y proveedor por crear (RF-29). */
   proveedor: ProveedorBreve | null
   proveedor_nuevo: ProveedorPropuesto | null
@@ -239,10 +245,7 @@ export interface CambiosEntrada {
   motivo?: string | null
   numero?: string | null
   fecha?: string | null
-  subtotal?: TextoDecimal | null
   descuento?: TextoDecimal | null
-  impuesto?: TextoDecimal | null
-  total?: TextoDecimal | null
 }
 
 export interface CambiosLinea {

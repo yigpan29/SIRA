@@ -59,6 +59,68 @@ async function cargada() {
 }
 
 describe('Corrección de una entrada en revisión', () => {
+  it('muestra y actualiza subtotal, impuesto del 7 % y total de la entrada manual', async () => {
+    const manual = entradaLista({ origen: 'MANUAL', archivo: null, factura: null,
+      totales_manual: { subtotal: '100.00', impuesto: '7.00', total: '107.00', tasa_impuesto: '7.00' },
+    })
+    simularApi(conEntrada(manual, {
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ ...manual,
+        totales_manual: { subtotal: '50.00', impuesto: '3.50', total: '53.50', tasa_impuesto: '7.00' },
+      }),
+    }))
+    const usuario = renderizar()
+    await screen.findByLabelText('Motivo de la entrada')
+    const totales = screen.getByLabelText('Importes de la entrada')
+    expect(within(totales).getByText('Impuesto (7 %)')).toBeInTheDocument()
+    expect(within(totales).getByText('$107.00')).toBeInTheDocument()
+    const cantidad = screen.getByLabelText('Cantidad de la línea 1')
+    await usuario.clear(cantidad)
+    await usuario.type(cantidad, '5')
+    await usuario.tab()
+    expect(await within(totales).findByText('$53.50')).toBeInTheDocument()
+    expect(within(totales).getByText('$3.50')).toBeInTheDocument()
+    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+  })
+
+  it('permite elegir la unidad del catálogo y vuelve a pedir el factor cuando cambia', async () => {
+    const espia = simularApi(conEntrada(entradaLista(), {
+      'GET /api/v1/unidades': () => respuestaJson([
+        { id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true },
+        { id: 3, nombre: 'Caja', abreviatura: 'cja', activo: true },
+        { id: 4, nombre: 'Medida antigua', abreviatura: 'ant', activo: false },
+      ]),
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(entradaLista({
+        lineas: [lineaLista({ unidad: 'cja', factor_conversion: null, factor_efectivo: null })],
+      })),
+    }))
+    const usuario = renderizar()
+    await cargada()
+    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    expect(await within(selector).findByRole('option', { name: 'Caja (cja)' })).toBeInTheDocument()
+    expect(within(selector).queryByRole('option', { name: /Medida antigua/ })).not.toBeInTheDocument()
+    await usuario.selectOptions(selector, 'cja')
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ unidad: 'cja', factor_conversion: null })
+    expect(selector).toHaveValue('cja')
+    expect(screen.getByLabelText('Factor de conversión de la línea 1')).toHaveAttribute('placeholder', 'Confirma')
+  })
+
+  it('mantiene la unidad original si el servidor rechaza el cambio', async () => {
+    simularApi(conEntrada(entradaLista(), {
+      'GET /api/v1/unidades': () => respuestaJson([
+        { id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true },
+        { id: 3, nombre: 'Caja', abreviatura: 'cja', activo: true },
+      ]),
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ detail: 'No se pudo cambiar la unidad.' }, 422),
+    }))
+    const usuario = renderizar()
+    await cargada()
+    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    await within(selector).findByRole('option', { name: 'Caja (cja)' })
+    await usuario.selectOptions(selector, 'cja')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la unidad.')
+    expect(selector).toHaveValue('sco')
+  })
+
   it.each([true, false])('filtra los productos solo cuando hay proveedor elegido: %s', async (conProveedor) => {
     const propio = productoResumen({ nombre: 'Producto del proveedor' })
     const otro = productoResumen({ id: 6, codigo_interno: 'OTRO-001', nombre: 'Producto de otro proveedor' })
@@ -210,12 +272,23 @@ describe('Corrección de una entrada en revisión', () => {
     const usuario = renderizar()
     await cargada()
 
-    const impuesto = screen.getByLabelText('Impuesto')
-    expect(impuesto).toHaveAttribute('placeholder', 'No legible')
-    await usuario.clear(impuesto)
+    const fecha = screen.getByLabelText('Fecha')
+    await usuario.clear(fecha)
     await usuario.tab()
 
-    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({ impuesto: null })
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({ fecha: null })
+  })
+
+  it('el subtotal, el impuesto y el total se muestran calculados y no se pueden escribir', async () => {
+    simularApi(conEntrada(entradaDetalle()))
+    renderizar()
+    await cargada()
+
+    for (const nombre of ['Subtotal', 'Impuesto', 'Total']) {
+      expect(screen.queryByRole('textbox', { name: nombre })).not.toBeInTheDocument()
+    }
+    expect(within(principal()).getByText('$181.90')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Descuento' })).toBeInTheDocument()
   })
 
   it('no se envía un valor que la propia pantalla sabe inválido (AGENTS §6)', async () => {
@@ -848,16 +921,12 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(within(selector).getByRole('option', { name: 'Sin clasificar' })).toBeInTheDocument()
   })
 
-  it('el pie coteja lo que suman los renglones con el subtotal de la factura', async () => {
-    // La factura imprime 170.00 y los renglones suman 165.00: el pie pone las dos cifras
-    // una al lado de la otra, que es la comprobación que se hace con el papel delante.
+  it('el pie suma los importes de los renglones', async () => {
     simularApi(conEntrada(entradaLista({ suma_lineas: '165.00' })))
     renderizar()
     await cargada()
 
     const pie = within(principal()).getByText('1 línea entra al inventario').closest('tr')
-    expect(pie).not.toBeNull()
-    expect(within(pie as HTMLElement).getByText('Subtotal de la factura $170.00')).toBeInTheDocument()
     expect(within(pie as HTMLElement).getByText('$165.00')).toBeInTheDocument()
   })
 })

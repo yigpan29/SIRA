@@ -37,7 +37,7 @@ from app.models.producto import Producto
 from app.models.unidad_medida import UnidadMedida
 from app.repositories import entradas as repositorio
 from app.repositories.entradas import FiltrosEntrada
-from app.schemas.extraccion import ExtraccionFactura, LineaExtraida
+from app.schemas.extraccion import ExtraccionFactura, FacturaExtraida, LineaExtraida
 from app.services import archivos, auditoria, coincidencias, costos
 from app.services.archivos import ArchivoGuardado
 from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
@@ -345,35 +345,149 @@ def _avisos_de_archivo(bd: Session, entrada: Entrada, archivo: ArchivoFactura | 
     ]
 
 
-def _avisos_de_conciliacion(factura: Factura | None, suma: Decimal | None) -> list[Aviso]:
-    """Avisa solo si la suma de las líneas no cuadra con ninguna de las dos formas de
-    presentar un descuento: hay facturas que listan el subtotal antes de descontar y
-    ya traen el descuento aplicado en cada línea (la suma cuadra con subtotal menos
-    descuento), y otras que descuentan solo al final (la suma cuadra con el subtotal).
-    Comparar únicamente contra el subtotal convertía el primer caso en una alarma
-    falsa por el importe exacto del descuento."""
-    if factura is None or factura.subtotal is None or suma is None:
+def _descuento_global(
+    datos: FacturaExtraida, importes: list[Decimal | None]
+) -> Decimal | None:
+    """El descuento que la factura aplica **después** del subtotal. Si los importes de las
+    líneas ya suman lo que queda tras descontar, el descuento está dentro de ellas y
+    restarlo otra vez lo cobraría dos veces."""
+    if not datos.descuento or any(importe is None for importe in importes):
+        return datos.descuento
+    if datos.total is not None and datos.impuesto is not None:
+        neto = datos.total - datos.impuesto
+    elif datos.subtotal is not None:
+        neto = datos.subtotal - datos.descuento
+    else:
+        return datos.descuento
+    cuadra = abs(sum(importes, Decimal(0)) - neto) <= TOLERANCIA_CONCILIACION
+    return Decimal("0.00") if cuadra else datos.descuento
+
+
+def _base_e_impuesto_leidos(
+    datos: FacturaExtraida, importes: list[Decimal | None]
+) -> tuple[Decimal | None, Decimal | None]:
+    """Sobre qué base calculó el documento su impuesto, y cuánto fue."""
+    if datos.impuesto is None:
+        return None, None
+    if datos.total is not None:
+        return datos.total - datos.impuesto, datos.impuesto
+    if datos.subtotal is not None:
+        return datos.subtotal - (_descuento_global(datos, importes) or Decimal(0)), datos.impuesto
+    return None, datos.impuesto
+
+
+def _lectura_de(entrada: Entrada) -> ExtraccionFactura:
+    return ExtraccionFactura.model_validate((entrada.extraccion or {}).get("datos") or {})
+
+
+def recalcular_totales(bd: Session, entrada: Entrada) -> None:
+    """Deja el subtotal, el impuesto y el total de la factura según las líneas incluidas.
+
+    Se llama en cada cambio del borrador y antes de confirmar. Lo que decía el documento
+    no se pierde: queda en el rastro de la extracción y se sigue cotejando (RN-18)."""
+    bd.flush()
+    bd.refresh(entrada, ["factura", "detalles"])
+    factura = entrada.factura
+    if factura is None:
+        return
+    if not entrada.detalles:
+        factura.subtotal = factura.impuesto = factura.total = None
+        return
+    lectura = _lectura_de(entrada)
+    base, impuesto = _base_e_impuesto_leidos(
+        lectura.factura, [linea.importe for linea in lectura.lineas]
+    )
+    totales = costos.totales_de(
+        (detalle.importe for detalle in entrada.detalles if detalle.incluido),
+        descuento=factura.descuento,
+        base_leida=base,
+        impuesto_leido=impuesto,
+    )
+    factura.subtotal = totales.subtotal
+    factura.impuesto = totales.impuesto
+    factura.total = totales.total
+
+
+def _avisos_de_conciliacion(entrada: Entrada) -> list[Aviso]:
+    """Coteja lo que dice el documento con **todas** sus líneas, incluidas o no: excluir
+    una es una decisión y no un descuadre. Lo que sí avisa es una cantidad o un importe
+    mal leídos, porque entonces las líneas no suman lo que la factura imprime (RN-18).
+
+    Hay facturas que listan el subtotal antes de descontar y ya traen el descuento en cada
+    línea, y otras que descuentan solo al final: valen las dos formas."""
+    leida = _lectura_de(entrada).factura
+    importes = [detalle.importe for detalle in entrada.detalles]
+    if not importes or any(importe is None for importe in importes):
         return []
-    referencias = [factura.subtotal]
-    if factura.descuento is not None:
-        referencias.append(factura.subtotal - factura.descuento)
-    if any(abs(suma - referencia) <= TOLERANCIA_CONCILIACION for referencia in referencias):
+    suma = sum(importes, Decimal(0))
+    if leida.subtotal is not None:
+        referencias = [leida.subtotal]
+        if leida.descuento is not None:
+            referencias.append(leida.subtotal - leida.descuento)
+        if not any(abs(suma - r) <= TOLERANCIA_CONCILIACION for r in referencias):
+            return [
+                Aviso(
+                    TipoAviso.TOTALES_NO_CUADRAN,
+                    f"La suma de las líneas ({suma}) no coincide con el subtotal de la factura "
+                    f"({leida.subtotal}). Revisa las cantidades y los importes.",
+                )
+            ]
+    if leida.total is None:
+        return []
+    base, impuesto = _base_e_impuesto_leidos(leida, importes)
+    calculado = costos.totales_de(
+        importes,
+        descuento=_descuento_global(leida, importes),
+        base_leida=base,
+        impuesto_leido=impuesto,
+    ).total
+    if abs(calculado - leida.total) <= TOLERANCIA_CONCILIACION:
         return []
     return [
         Aviso(
             TipoAviso.TOTALES_NO_CUADRAN,
-            f"La suma de las líneas ({suma}) no coincide con el subtotal leído "
-            f"({factura.subtotal}). Revisa las cantidades y los importes.",
+            f"El total calculado ({calculado}) no coincide con el total de la factura "
+            f"({leida.total}). Compara con el documento.",
         )
     ]
 
 
 def _avisos_de_lectura(entrada: Entrada) -> list[Aviso]:
+    extraccion = entrada.extraccion or {}
+    descartadas = set(extraccion.get("advertencias_descartadas", []))
     return [
         Aviso(TipoAviso.LECTURA, texto)
-        for texto in (entrada.extraccion or {}).get("advertencias", [])
-        if isinstance(texto, str)
+        for texto in dict.fromkeys(extraccion.get("advertencias", []))
+        if isinstance(texto, str) and texto not in descartadas
     ]
+
+
+def descartar_anotacion(bd: Session, entrada_id: int, mensaje: str) -> Entrada:
+    """Quita de la pantalla una anotación de la lectura que la persona ya atendió.
+
+    La anotación sigue guardada en el rastro de la extracción: solo se marca para no
+    mostrarla. No toca el documento ni el inventario, así que vale en cualquier estado.
+    Una nueva lectura reescribe el rastro y trae sus propias anotaciones."""
+    entrada = repositorio.bloquear(bd, entrada_id)
+    if entrada is None:
+        raise NoEncontrada(entrada_id)
+    extraccion = entrada.extraccion or {}
+    descartadas = extraccion.get("advertencias_descartadas", [])
+    if mensaje in extraccion.get("advertencias", []) and mensaje not in descartadas:
+        # Diccionario nuevo: SQLAlchemy no detecta cambios dentro de un JSON.
+        entrada.extraccion = {**extraccion, "advertencias_descartadas": [*descartadas, mensaje]}
+    bd.commit()
+    _releer(bd)
+    return obtener(bd, entrada_id)
+
+
+def totales_manual(entrada: Entrada) -> costos.Totales | None:
+    if entrada.origen is not OrigenEntrada.MANUAL or entrada.factura is not None:
+        return None
+    return costos.totales_manual(
+        (detalle.cantidad, detalle.costo_unitario, detalle.descuento)
+        for detalle in entrada.detalles if detalle.incluido
+    )
 
 
 def revisar(bd: Session, entrada: Entrada) -> Revision:
@@ -405,7 +519,7 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
         *(_avisos_de_datos(entrada, factura, proveedor) if factura is not None or archivo is not None else []),
         *_avisos_de_duplicado(bd, entrada, factura),
         *_avisos_de_archivo(bd, entrada, archivo),
-        *_avisos_de_conciliacion(factura, suma),
+        *_avisos_de_conciliacion(entrada),
     ]
     return Revision(
         entrada=entrada,
@@ -821,8 +935,12 @@ def procesar(
     entrada.extraccion_modelo = resultado.modelo
     entrada.extraccion_fecha = datetime.now(UTC)
     entrada.extraccion_error = None
-    _escribir_factura(bd, entrada, extraida)
+    factura = _escribir_factura(bd, entrada, extraida)
     total_lineas = _escribir_lineas(bd, entrada, extraida)
+    factura.descuento = _descuento_global(
+        extraida.factura, [linea.importe for linea in extraida.lineas]
+    )
+    recalcular_totales(bd, entrada)
     entrada.estado = EstadoEntrada.PENDIENTE_REVISION
     auditoria.registrar(
         bd,

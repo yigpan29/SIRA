@@ -11,6 +11,7 @@ import {
   crearEntradaManual,
   corregirEntrada,
   corregirLinea,
+  descartarAnotacion,
   procesarFactura,
   sustituirArchivo,
   urlDocumento,
@@ -53,6 +54,7 @@ import { PanelConfirmacion, ResumenConfirmacion } from './PanelConfirmacion'
 import { PRESENTACION_ESTADO_ENTRADA } from './presentacionEntrada'
 import { TablaLineasLeidas } from './TablaLineasLeidas'
 import { TablaRevision } from './TablaRevision'
+import { TotalesEntradaManual } from './TotalesEntradaManual'
 import { estadosDeLineas, resumirLineas, type FiltroLineas } from './estadoLinea'
 import { VisorDocumento } from './VisorDocumento'
 import { ZonaCarga } from './ZonaCarga'
@@ -103,6 +105,7 @@ function borradorManualLocal(): EntradaDetalle {
   return {
     id: 0, origen: 'MANUAL', estado: 'PENDIENTE_REVISION', fecha: new Date().toISOString(),
     fecha_confirmacion: null, motivo: null, proveedor: null, proveedor_nuevo: null,
+    totales_manual: { subtotal: '0.00', impuesto: '0.00', total: '0.00', tasa_impuesto: '7.00' },
     factura: null, archivo: null,
     proveedor_sugerido: { tipo: 'NUEVO', motivo: null, proveedor: null, candidatos: [], nombre_leido: null, ruc_leido: null },
     lineas: [], avisos: [], suma_lineas: null, extraccion_modelo: null,
@@ -211,6 +214,14 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       avisar({ tono: 'exito', mensaje: 'Línea borrada' })
     } catch (motivo) {
       avisar({ tono: 'error', mensaje: 'No se pudo borrar la línea', detalle: mensajeDeError(motivo) })
+    }
+  }
+
+  const quitarAnotacion = async (mensaje: string) => {
+    try {
+      setCorregida(await descartarAnotacion(numero, mensaje))
+    } catch (motivo) {
+      avisar({ tono: 'error', mensaje: 'No se pudo quitar la anotación', detalle: mensajeDeError(motivo) })
     }
   }
 
@@ -386,8 +397,15 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       )}
 
       {entrada.avisos.map((aviso) => (
-        <div className={estilos.aviso} key={`${aviso.tipo}-${aviso.entrada_id ?? aviso.factura_id ?? ''}`}>
-          <Alerta tono={TONO_AVISO[aviso.tipo]} titulo={TITULO_AVISO[aviso.tipo]} accion={<EnlaceAviso aviso={aviso} />}>
+        <div className={estilos.aviso} key={`${aviso.tipo}-${aviso.entrada_id ?? aviso.factura_id ?? aviso.mensaje}`}>
+          <Alerta
+            tono={TONO_AVISO[aviso.tipo]}
+            titulo={TITULO_AVISO[aviso.tipo]}
+            accion={aviso.entrada_id === null ? null : <EnlaceAviso aviso={aviso} />}
+            // Solo lo que anotó la IA se puede quitar: los demás avisos siguen hasta resolverse.
+            alCerrar={aviso.tipo === 'LECTURA' ? () => quitarAnotacion(aviso.mensaje) : undefined}
+            etiquetaCerrar="Quitar la anotación"
+          >
             {aviso.mensaje}
           </Alerta>
         </div>
@@ -503,6 +521,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
             ) : (
               <TablaRevision
                 entrada={entrada}
+                unidades={catalogos.datos?.unidades ?? []}
                 lineas={lineasVisibles}
                 estados={estadosLineas}
                 editable={editable}
@@ -529,6 +548,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
           </section>
         )
       )}
+
+      {manualSinFactura && <TotalesEntradaManual totales={entrada.totales_manual} />}
 
       {manualSinFactura && corregible && !nueva && (
         <section className={estilos.lineas}>

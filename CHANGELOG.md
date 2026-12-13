@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Totales calculados (2026-12-12)
+
+- A pedido de la dirección, subtotal, impuesto y total salen de las líneas incluidas y ya no se escriben (`PATCH /entradas/{id}` los rechaza). Se recalculan al excluir una línea o cambiar cantidad, costo o descuento, que además actualiza el importe de la línea.
+- Impuesto del 7 %; sin cambios en la factura se respeta el impreso, y las exentas conservan su proporción.
+- «Los totales no cuadran» compara ahora las líneas con lo que imprime el documento; excluir una línea no lo dispara.
+
+### Cambiado — Anotaciones de la lectura (2026-12-12)
+
+- Cada «Anotación de la lectura» se puede quitar con una «x» y no vuelve al recargar. El texto se conserva en el rastro de la extracción; volver a leer trae anotaciones nuevas.
+
 ### Cambiado — Tabla de líneas en revisión (2026-12-12)
 
 - Celdas centradas y sin rótulos cortados; nueva columna «Importe».

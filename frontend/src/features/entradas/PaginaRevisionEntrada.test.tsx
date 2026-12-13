@@ -252,6 +252,30 @@ describe('Revisión de una factura leída', () => {
     expect(within(principal()).queryByRole('combobox', { name: /Proveedor de esta entrada/ })).toBeNull()
   })
 
+  it('una anotación de la lectura se quita con la «x»; los demás avisos no la tienen', async () => {
+    const aviso = (tipo: 'LECTURA' | 'TOTALES_NO_CUADRAN', mensaje: string) => ({
+      tipo,
+      mensaje,
+      entrada_id: null,
+      factura_id: null,
+    })
+    const totales = aviso('TOTALES_NO_CUADRAN', 'La suma no coincide.')
+    const espia = simularApi(
+      conEntrada(entradaDetalle({ avisos: [totales, aviso('LECTURA', 'El sello tapa la fecha.')] }), {
+        'POST /api/v1/entradas/1/anotaciones/descartar': () => respuestaJson(entradaDetalle({ avisos: [totales] })),
+      }),
+    )
+    const usuario = renderizar()
+    await screen.findByText('El sello tapa la fecha.')
+    expect(screen.getAllByRole('button', { name: 'Quitar la anotación' })).toHaveLength(1)
+
+    await usuario.click(screen.getByRole('button', { name: 'Quitar la anotación' }))
+
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/anotaciones/descartar')).toHaveLength(1)
+    expect(screen.queryByText('El sello tapa la fecha.')).not.toBeInTheDocument()
+    expect(screen.getByText('La suma no coincide.')).toBeInTheDocument()
+  })
+
   it('los avisos del backend se muestran arriba, con enlace al duplicado (RF-25)', async () => {
     simularApi(
       conEntrada(

@@ -946,3 +946,19 @@ Decisiones y por qué:
 - **Resultado:** `TablaRevision` reorganizada; `factor_efectivo` devuelve 1 para unidades sueltas; el importe de líneas manuales sigue a sus cifras.
 - **Evidencia:** pytest backend 599 superadas; Vitest 485; `tsc -b` y `oxlint` sin errores; tabla vista en el navegador con datos ficticios.
 - **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: quitar anotaciones de la lectura
+
+- **Herramienta:** Claude Code.
+- **Tarea:** poder quitar con una «x» las anotaciones de la lectura (pedido de la dirección).
+- **Resultado:** `POST /entradas/{id}/anotaciones/descartar`, que las oculta sin borrarlas; `Alerta` admite cierre. Sin migración.
+- **Evidencia:** pytest backend 605 superadas; Vitest 489; `tsc -b` y `oxlint` sin errores; vista y probada en el navegador con datos ficticios.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: totales calculados
+
+- **Herramienta:** Claude Code.
+- **Tarea:** recalcular subtotal, impuesto y total al excluir o cambiar líneas y no permitir escribirlos (pedido de la dirección).
+- **Resultado:** `recalcular_totales` en cada cambio y al confirmar; descuento global como único importe editable; lo leído queda en el rastro de la extracción (RN-18). Sin migración.
+- **Evidencia:** pytest backend 616 superadas; Vitest 490; `tsc -b` y `oxlint` sin errores; pantalla vista en el navegador con datos ficticios.
+- **Revisión humana:** pendiente. Regla del impuesto en facturas parcialmente exentas por validar.

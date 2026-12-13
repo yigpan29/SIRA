@@ -22,6 +22,7 @@ import {
   sinCerosSobrantes,
 } from '../../lib/cantidades'
 import type { CambiosLinea, EntradaDetalle, LineaEntrada, TipoCosto } from '../../types/entradas'
+import type { UnidadMedida } from '../../types/inventario'
 import { CampoRevision } from './CampoRevision'
 import { InsigniaCoincidencia, InsigniaPromocion, InsigniaVariacion } from './InsigniasEntrada'
 import { asociacionDeLinea, type EstadoLinea } from './estadoLinea'
@@ -51,6 +52,7 @@ export function TablaRevision({
   guardar,
   alAbrirProducto,
   alBorrar,
+  unidades,
 }: {
   entrada: EntradaDetalle
   /** Ya filtradas por el resumen: la tabla no decide qué se ve. */
@@ -61,6 +63,7 @@ export function TablaRevision({
   alAbrirProducto: (lineaId: number) => void
   /** Solo las líneas escritas a mano se borran; las leídas se excluyen (RF-30). */
   alBorrar: (lineaId: number) => (() => Promise<void>) | null
+  unidades: UnidadMedida[]
 }) {
   const [desplegadas, setDesplegadas] = useState<ReadonlySet<number>>(new Set())
   const alternar = (id: number) =>
@@ -121,6 +124,7 @@ export function TablaRevision({
             <Fila
               key={linea.id}
               linea={linea}
+              unidades={unidades}
               estado={estados.get(linea.id) ?? 'PENDIENTE'}
               editable={editable}
               conDescuento={conDescuento}
@@ -154,6 +158,7 @@ function Fila({
   guardar,
   alAbrirProducto,
   alBorrar,
+  unidades,
 }: {
   linea: LineaEntrada
   estado: EstadoLinea
@@ -164,6 +169,7 @@ function Fila({
   guardar: (cambios: CambiosLinea) => Promise<void>
   alAbrirProducto: () => void
   alBorrar: (() => Promise<void>) | null
+  unidades: UnidadMedida[]
 }) {
   const [cambiandoInclusion, setCambiandoInclusion] = useState(false)
   const excluida = estado === 'EXCLUIDA'
@@ -232,16 +238,7 @@ function Fila({
         </td>
 
         <td className={estilos.columnaUnidad}>
-          <CampoRevision
-            etiqueta={`Unidad de la línea ${linea.orden}`}
-            etiquetaOculta
-            compacto
-            ancho="ancho"
-            inputMode="text"
-            valor={linea.unidad}
-            deshabilitado={!editable}
-            alGuardar={(valor) => guardar({ unidad: valor })}
-          />
+          <UnidadDeLinea linea={linea} unidades={unidades} editable={editable} guardar={guardar} />
         </td>
 
         <td
@@ -463,6 +460,48 @@ function Concepto({
   )
 }
 
+function UnidadDeLinea({ linea, unidades, editable, guardar }: {
+  linea: LineaEntrada
+  unidades: UnidadMedida[]
+  editable: boolean
+  guardar: (cambios: CambiosLinea) => Promise<void>
+}) {
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const texto = linea.unidad?.trim().toLocaleLowerCase('es')
+  const actual = unidades.find((unidad) => [unidad.nombre, unidad.abreviatura].some(
+    (valor) => valor.toLocaleLowerCase('es') === texto,
+  ))
+  const valor = actual?.abreviatura ?? linea.unidad ?? ''
+  const cambiar = async (unidad: string) => {
+    if (unidad === valor) return
+    setGuardando(true)
+    setError(null)
+    try {
+      await guardar({ unidad, factor_conversion: null })
+    } catch (motivo) {
+      setError(motivo instanceof Error ? motivo.message : 'No se pudo cambiar la unidad.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+  return <>
+    <label className={estilos.soloLector} htmlFor={`unidad-${linea.id}`}>Unidad de la línea {linea.orden}</label>
+    <select id={`unidad-${linea.id}`} className={estilos.selector} value={valor}
+      disabled={!editable || guardando} aria-invalid={Boolean(error) || undefined}
+      aria-describedby={error ? `error-unidad-${linea.id}` : undefined}
+      onChange={(evento) => void cambiar(evento.target.value)}>
+      {!actual && <option value={valor} disabled>{linea.unidad || 'Elige unidad'}</option>}
+      {unidades.filter((unidad) => unidad.activo || unidad.id === actual?.id).map((unidad) => (
+        <option key={unidad.id} value={unidad.abreviatura} disabled={!unidad.activo}>
+          {unidad.nombre} ({unidad.abreviatura}){unidad.activo ? '' : ' · inactiva'}
+        </option>
+      ))}
+    </select>
+    {error && <span id={`error-unidad-${linea.id}`} className={estilos.errorUnidad} role="alert">{error}</span>}
+  </>
+}
+
 /** La clasificación normal o promocional la confirma la persona, no la IA (RN-16). */
 function TipoDeCosto({
   linea,
@@ -620,7 +659,6 @@ function Pie({
   lineas: LineaEntrada[]
   conDescuento: boolean
 }) {
-  const subtotal = entrada.factura?.subtotal ?? null
   const incluidas = lineas.filter((linea) => linea.incluido).length
   return (
     <tfoot>
@@ -630,9 +668,6 @@ function Pie({
               comportamiento de celda y descuadra las columnas. */}
           <div className={estilos.pieRotulo}>
             {incluidas === 1 ? '1 línea entra al inventario' : `${incluidas} líneas entran al inventario`}
-            {subtotal && (
-              <span className={estilos.pieCotejo}>Subtotal de la factura {formatearImporte(subtotal)}</span>
-            )}
           </div>
         </td>
         <td className={`${estilos.cifra} ${estilos.pieSuma}`}>

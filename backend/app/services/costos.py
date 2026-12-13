@@ -25,6 +25,7 @@ que el movimiento de inventario, el costo y la auditoría queden juntos o no que
 """
 
 from dataclasses import dataclass
+from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, select
@@ -37,6 +38,9 @@ from app.services import auditoria
 
 CERO = Decimal(0)
 CIEN = Decimal(100)
+TASA_IMPUESTO = Decimal("7.00")
+# Margen de redondeo al comparar un impuesto impreso con el 7 %.
+TOLERANCIA_IMPUESTO = Decimal("0.05")
 
 # Escala de `CostoUnitario` = NUMERIC(14,4) y de `Importe` = NUMERIC(14,2) (`db/base.py`).
 ESCALA_COSTO = Decimal("0.0001")
@@ -93,6 +97,78 @@ def importe_neto(cantidad: Decimal, costo_unitario: Decimal, descuento: Decimal 
     """Importe de la línea después de su propio descuento (RN-12)."""
     bruto = cantidad * costo_unitario
     return (bruto - (descuento or CERO)).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
+class Totales:
+    """Subtotal, impuesto y total de una entrada. Se calculan; nadie los escribe."""
+
+    subtotal: Decimal | None
+    impuesto: Decimal | None
+    total: Decimal | None
+    tasa_impuesto: Decimal = TASA_IMPUESTO
+
+
+def impuesto_de(
+    base: Decimal,
+    *,
+    base_leida: Decimal | None = None,
+    impuesto_leido: Decimal | None = None,
+) -> Decimal:
+    """Impuesto de una base imponible: el 7 %, salvo lo que la factura leída justifique.
+
+    - Si la base es la misma que la del documento, se respeta el impuesto impreso: el
+      proveedor redondea a su manera y puede diferir en un centavo.
+    - Si la factura cobraba menos del 7 % (exenta del todo o en parte) y la base cambia,
+      el impuesto cambia en la misma proporción.
+    - Una cifra leída por encima del 7 % es una mala lectura y no se usa."""
+    estandar = (base * TASA_IMPUESTO / CIEN).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
+    if impuesto_leido is None or base_leida is None or base_leida <= CERO:
+        return estandar
+    maximo = base_leida * TASA_IMPUESTO / CIEN
+    if impuesto_leido > maximo + TOLERANCIA_IMPUESTO:
+        return estandar
+    if base == base_leida:
+        return impuesto_leido
+    if impuesto_leido > CERO and impuesto_leido >= maximo - TOLERANCIA_IMPUESTO:
+        return estandar
+    return (base * impuesto_leido / base_leida).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
+
+
+def totales_de(
+    importes: Iterable[Decimal | None],
+    *,
+    descuento: Decimal | None = None,
+    base_leida: Decimal | None = None,
+    impuesto_leido: Decimal | None = None,
+) -> Totales:
+    """Totales a partir de los importes de las líneas incluidas. El descuento es el global,
+    el que la factura aplica después del subtotal. Con un importe desconocido no hay total:
+    un dato que falta nunca cuenta como cero (PRD §8.1)."""
+    subtotal = CERO
+    for importe in importes:
+        if importe is None:
+            return Totales(None, None, None)
+        subtotal += importe
+    subtotal = subtotal.quantize(ESCALA_IMPORTE)
+    base = max(subtotal - (descuento or CERO), CERO).quantize(ESCALA_IMPORTE)
+    impuesto = impuesto_de(base, base_leida=base_leida, impuesto_leido=impuesto_leido)
+    return Totales(subtotal, impuesto, base + impuesto)
+
+
+def totales_manual(
+    lineas: Iterable[tuple[Decimal | None, Decimal | None, Decimal | None]],
+) -> Totales:
+    """Totales de una entrada sin factura, desde las cifras de sus líneas."""
+    importes: list[Decimal | None] = []
+    for cantidad, costo_unitario, descuento in lineas:
+        if cantidad is None or costo_unitario is None or cantidad <= CERO or costo_unitario < CERO:
+            return Totales(None, None, None)
+        neto = importe_neto(cantidad, costo_unitario, descuento)
+        if neto < CERO:
+            return Totales(None, None, None)
+        importes.append(neto)
+    return totales_de(importes)
 
 
 def costo_neto_unitario(

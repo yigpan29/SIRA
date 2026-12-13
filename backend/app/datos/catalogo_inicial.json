@@ -6,19 +6,7 @@
     { "nombre": "Cuarto", "abreviatura": "qt" },
     { "nombre": "Caja", "abreviatura": "cja" }
   ],
-  "categorias": ["Lubricantes y químicos"],
-  "proveedores": [
-    {
-      "nombre_comercial": "Lubricantes y Químicos, S.A. (Luquisa)",
-      "ruc": "38532-1-369148",
-      "direccion": "R. J. Alfaro, Urb. Industrial La Esperanza, Edif. Cecilia"
-    }
-  ],
-  "productos": [
-    { "codigo_interno": "LUB-001", "nombre": "Thinner Láquer 12 x 16 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT01" },
-    { "codigo_interno": "LUB-002", "nombre": "Thinner Láquer 12 x 32 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT03G" },
-    { "codigo_interno": "LUB-003", "nombre": "Thinner Láquer 6 x 1/2 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT05" },
-    { "codigo_interno": "LUB-004", "nombre": "Ácido muriático 6 x 1 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RM06" },
-    { "codigo_interno": "LUB-005", "nombre": "Aceite 10W30 12 x 32 oz Custom Plus Synt", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "SA1004" }
-  ]
+  "categorias": [],
+  "proveedores": [],
+  "productos": []
 }

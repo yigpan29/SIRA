@@ -238,6 +238,14 @@ class RequisitoSalida(BaseModel):
     linea_id: int | None
 
 
+class TotalesManualSalida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    subtotal: ImporteSalida | None
+    impuesto: ImporteSalida | None
+    total: ImporteSalida | None
+    tasa_impuesto: ImporteSalida
+
+
 class EntradaDetalleSalida(BaseModel):
     """Todo lo que la pantalla de revisión necesita, en una sola respuesta."""
 
@@ -247,6 +255,7 @@ class EntradaDetalleSalida(BaseModel):
     fecha: datetime
     fecha_confirmacion: datetime | None
     motivo: str | None
+    totales_manual: TotalesManualSalida | None = None
     # Proveedor confirmado por la persona (RF-28) y proveedor por crear (RF-29).
     proveedor: ProveedorBreve | None
     proveedor_nuevo: ProveedorPropuestoSalida | None
@@ -320,10 +329,8 @@ class EntradaCorregir(EntradaEstricta):
     motivo: Motivo | None = None
     numero: NumeroFactura | None = None
     fecha: date | None = None
-    subtotal: ImporteNoNegativo | None = None
+    # Solo el descuento global: subtotal, impuesto y total se calculan de las líneas.
     descuento: ImporteNoNegativo | None = None
-    impuesto: ImporteNoNegativo | None = None
-    total: ImporteNoNegativo | None = None
 
 
 class LineaCorregir(EntradaEstricta):
@@ -368,6 +375,12 @@ class EntradaManualEntrada(EntradaEstricta):
     proveedor_id: int | None = None
     proveedor_nuevo: ProveedorNuevoEntrada | None = None
     lineas: list[LineaNueva] = Field(default_factory=list)
+
+
+class DescartarAnotacion(EntradaEstricta):
+    """Anotación de la lectura que se quiere dejar de ver, identificada por su texto."""
+
+    mensaje: str = Field(min_length=1, max_length=500)
 
 
 class CancelarEntrada(EntradaEstricta):

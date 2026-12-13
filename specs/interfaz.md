@@ -369,12 +369,12 @@ Un archivo que ya está en otra entrada abre «Este archivo ya se cargó antes»
 El documento a la izquierda y lo que se leyó de él a la derecha, para comparar sin cambiar de pantalla (RF-27). Por debajo de 68 rem las columnas se apilan y el documento va primero: sin verlo no se revisa nada.
 
 - **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Incrustado se ve la hoja al ancho del recuadro, con la barra de herramientas del visor (zoom, rotación, impresión) y sin miniaturas (`#navpanes=0&view=FitH`). Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
-- **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. La conciliación compara la suma de las líneas con el **subtotal**, no con el total.
+- **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. En el borrador, subtotal, impuesto y total van en una franja de solo lectura, calculados de las líneas incluidas; el único importe que se escribe es el descuento global.
 - **Líneas:** una tabla con el concepto, las cifras a la derecha y una columna "En el catálogo" que dice, con insignia y una frase, si el producto ya está registrado, si hay varios parecidos o si es nuevo.
 
 **«No legible», nunca un cero.** Es la regla de esta pantalla. En el contrato (PRD §8.1) `null` significa «no se pudo leer», y escribirlo como `0.00` sería inventar un dato. Todo valor ausente se escribe «No legible» en gris y cursiva, y quien revisa distingue de un vistazo un total de cero de un total que no se leyó. Lo mismo con el proveedor: si la factura no dejó leer el nombre, el campo lo dice en lugar de quedarse en blanco.
 
-Lo que la IA anotó mientras leía (`advertencias`) se presenta como **"Anotación de la lectura"**, en tono de advertencia, no de error: la factura sí se leyó. El fallo del servicio de lectura es otra cosa y se muestra aparte, con un botón para reintentar.
+Lo que la IA anotó mientras leía (`advertencias`) se presenta como **"Anotación de la lectura"**, en tono de advertencia, no de error: la factura sí se leyó. El fallo del servicio de lectura es otra cosa y se muestra aparte, con un botón para reintentar. Cada anotación lleva una «x» («Quitar la anotación») que la oculta de forma permanente; los demás avisos no la tienen porque siguen vigentes hasta resolverse.
 
 Nada de esta pantalla guarda cambios. El botón primario es **"Leer con IA"** (o "Volver a leer con IA" si ya se leyó): la lectura se pide a mano, no ocurre al cargar el archivo, para no gastar una llamada sin querer (RNF-13). Corregir líneas y confirmar la entrada son la issue 06.
 
@@ -417,7 +417,7 @@ La ficha por línea medía **265 px** y una factura de doce renglones ocupaba 3 
 
 **Qué se ve y qué se despliega.** En el renglón, cada dato una sola vez y centrado (salvo el concepto): concepto y producto, cantidad, unidad, factor, costo unitario, importe y clasificación. El descuento tiene columna solo si alguna línea lo trae; si no, se escribe en el despliegue. Las unidades que entran y el costo neto aparecen en azul bajo la cantidad o el costo solo cuando son distintos (RF-32). Al desplegar un renglón: costo habitual con su variación, existencias antes → después y lo que la IA anotó. El **factor se queda a la vista** aunque sea un dato secundario, porque sin él no se puede confirmar (RN-05) y esconder un campo obligatorio tras un desplegable es lo que vuelve penosos los sistemas de este tipo. Desde el 2026-12-10 el factor y la clasificación llegan con un **valor por omisión que calcula el backend** (`factor_efectivo`, `tipo_costo_efectivo`): la casilla del factor enseña como texto de ayuda el `1` que se aplicaría cuando la factura vende por unidad o ya viene en la unidad base, y el selector de clasificación abre en «Costo normal (por omisión)» mientras la línea no tenga descuento. Las dos siguen siendo editables y lo que la persona escriba manda; lo que desaparece es tener que escribir dos veces por línea lo que no había que decidir.
 
-**El pie cierra la cuenta**: lo que suman los renglones incluidos frente al subtotal que imprime la factura, que es la comprobación que se hace con el documento delante.
+**El pie cierra la cuenta** con la suma de los renglones incluidos, que es el subtotal. Si las líneas no coinciden con lo que imprime la factura, lo dice el aviso «Los totales no cuadran».
 
 La cabecera de columnas se queda fija al desplazar. `CampoRevision` gana una variante compacta —misma lógica de guardado, sin rótulo visible porque lo pone la columna— en lugar de un segundo campo que pudiera discrepar.
 

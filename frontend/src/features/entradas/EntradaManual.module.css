@@ -52,3 +52,24 @@
 }
 
 .comparacion strong { color: var(--grafito); }
+
+.totales {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--e-4) 0 0 auto;
+  max-width: 44rem;
+  border: 1px solid var(--azul-calco-borde);
+  border-radius: var(--radio-tarjeta);
+  overflow: hidden;
+}
+
+.totales > div { padding: var(--e-3) var(--e-4); }
+.totales dt { font-size: var(--texto-s); color: var(--grafito-suave); }
+.totales dd { margin: var(--e-1) 0 0; font-family: var(--fuente-rotulo); font-size: var(--texto-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+.totales .total { background: var(--azul-calco-tenue); color: var(--azul-calco-hundido); }
+.totales .total dt { color: inherit; }
+
+@media (max-width: 32rem) {
+  .totales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .totales .total { grid-column: 1 / -1; }
+}

@@ -39,6 +39,7 @@ from app.services.entradas import (
     NoEncontrada,
     normalizar_numero,
     obtener,
+    recalcular_totales,
 )
 
 CERO = Decimal(0)
@@ -65,14 +66,12 @@ CAMPOS_GENERALES = frozenset(
         "motivo",
         "numero",
         "fecha",
-        "subtotal",
         "descuento",
-        "impuesto",
-        "total",
     }
 )
 # Campos de la factura que, si vienen, obligan a que la entrada tenga un documento fiscal.
-CAMPOS_FACTURA = ("numero", "fecha", "subtotal", "descuento", "impuesto", "total")
+# El subtotal, el impuesto y el total no están: se calculan de las líneas.
+CAMPOS_FACTURA = ("numero", "fecha", "descuento")
 
 CAMPOS_LINEA = frozenset(
     {
@@ -277,7 +276,7 @@ def _aplicar_factura(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]) 
         numero = (cambios["numero"] or "").strip() or None
         factura.numero_original = numero
         factura.numero_normalizado = normalizar_numero(numero)
-    for campo in ("fecha", "subtotal", "descuento", "impuesto", "total"):
+    for campo in ("fecha", "descuento"):
         if campo in cambios:
             setattr(factura, campo, cambios[campo])
     return factura
@@ -312,7 +311,8 @@ def corregir(
     anteriores = _retrato_general(entrada)
 
     _aplicar_proveedor(bd, entrada, cambios)
-    _aplicar_factura(bd, entrada, cambios)
+    if _aplicar_factura(bd, entrada, cambios) is not None:
+        recalcular_totales(bd, entrada)
     if "motivo" in cambios:
         motivo = cambios["motivo"]
         entrada.motivo = (motivo or "").strip() or None if isinstance(motivo, str) else motivo
@@ -435,6 +435,7 @@ def _aplicar_linea(bd: Session, detalle: EntradaDetalle, cambios: Mapping[str, A
             _validar_producto_propuesto(bd, propuesto)
             detalle.producto_nuevo = propuesto.como_json()
             detalle.producto_id = None
+    cifras = (detalle.cantidad, detalle.costo_unitario, detalle.descuento)
     for campo in (
         "codigo",
         "descripcion",
@@ -453,25 +454,24 @@ def _aplicar_linea(bd: Session, detalle: EntradaDetalle, cambios: Mapping[str, A
     _completar_importe(
         detalle,
         explicito="importe" in cambios,
-        cambian_cifras=not cambios.keys().isdisjoint(("cantidad", "costo_unitario", "descuento")),
+        cambian_cifras=cifras != (detalle.cantidad, detalle.costo_unitario, detalle.descuento),
     )
 
 
 def _completar_importe(
     detalle: EntradaDetalle, *, explicito: bool, cambian_cifras: bool = False
 ) -> None:
-    """En una línea leída, el importe es lo que dice el documento, y solo sirve para
-    conciliar los totales (RN-18): no se recalcula sobre lo que la persona corrige.
-
-    Una línea escrita a mano no tiene documento detrás: su importe se deriva de sus cifras
-    y las sigue cuando cambian, con el importe neto del servicio de costos, que es el
-    único que hace esa cuenta."""
-    a_mano = detalle.datos_originales is None
-    if explicito or (detalle.importe is not None and not (a_mano and cambian_cifras)):
+    """Una línea conserva el importe que dice el documento mientras no se toquen sus
+    cifras. Si cambian la cantidad, el costo o el descuento, el importe se vuelve a
+    calcular, porque de él salen los totales. La cuenta la hace el servicio de costos."""
+    if explicito or (detalle.importe is not None and not cambian_cifras):
         return
     if detalle.cantidad is None or detalle.costo_unitario is None:
+        detalle.importe = None
         return
-    detalle.importe = costos.importe_neto(detalle.cantidad, detalle.costo_unitario, detalle.descuento)
+    neto = costos.importe_neto(detalle.cantidad, detalle.costo_unitario, detalle.descuento)
+    # Un descuento mayor que la línea se señala al confirmar; no produce un importe negativo.
+    detalle.importe = neto if neto >= 0 else None
 
 
 def corregir_linea(
@@ -489,6 +489,7 @@ def corregir_linea(
     posteriores = _retrato_linea(detalle)
     if posteriores == anteriores:
         return entrada
+    recalcular_totales(bd, entrada)
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -515,7 +516,7 @@ def agregar_linea(
     detalle = EntradaDetalle(entrada_id=entrada.id, orden=siguiente, incluido=True)
     bd.add(detalle)
     _aplicar_linea(bd, detalle, datos)
-    bd.flush()
+    recalcular_totales(bd, entrada)
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -539,7 +540,7 @@ def borrar_linea(bd: Session, entrada_id: int, linea_id: int, actor_id: int) -> 
         raise LineaNoBorrable(linea_id)
     anteriores = _retrato_linea(detalle)
     bd.delete(detalle)
-    bd.flush()
+    recalcular_totales(bd, entrada)
     auditoria.registrar(
         bd,
         actor_id=actor_id,

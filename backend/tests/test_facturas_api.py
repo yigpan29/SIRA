@@ -76,9 +76,6 @@ def test_el_listado_muestra_lo_que_pide_el_requisito(api: TestClient) -> None:
         producto_id=producto["id"],
         numero="A-00123",
         fecha="2026-12-02",
-        subtotal="360.00",
-        impuesto="25.20",
-        total="385.20",
     )
 
     fila = listar(api)["elementos"][0]

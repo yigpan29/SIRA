@@ -34,6 +34,7 @@ from app.schemas.entradas import (
     CoincidenciaProveedorSalida,
     ConfirmacionSalida,
     ConteoEstados,
+    DescartarAnotacion,
     EntradaCorregir,
     EntradaDetalleSalida,
     EntradaManualEntrada,
@@ -222,6 +223,7 @@ def _detalle(bd: Session, revision: Revision) -> EntradaDetalleSalida:
         fecha=entrada.fecha,
         fecha_confirmacion=entrada.fecha_confirmacion,
         motivo=entrada.motivo,
+        totales_manual=entradas.totales_manual(entrada),
         proveedor=_proveedor_breve(entrada.proveedor),
         proveedor_nuevo=_proveedor_propuesto(entrada),
         factura=_factura(revision),
@@ -265,7 +267,9 @@ def _resumen(bd: Session, entrada: Entrada) -> EntradaResumen:
         proveedor=_proveedor_breve(proveedor),
         numero_factura=factura.numero_original if factura is not None else None,
         fecha_factura=factura.fecha if factura is not None else None,
-        total=factura.total if factura is not None else None,
+        total=factura.total if factura is not None else (
+            totales.total if (totales := entradas.totales_manual(entrada)) is not None else None
+        ),
         nombre_archivo=archivo.nombre_original if archivo is not None else None,
         total_lineas=len(entrada.detalles),
         extraccion_error=entrada.extraccion_error,
@@ -637,6 +641,24 @@ def borrar_linea(
         entrada = borradores.borrar_linea(bd, entrada_id, linea_id, activa.cuenta_id)
     except ERRORES_BORRADOR as error:
         raise _traducir_correccion(error) from None
+    return _detalle(bd, entradas.revisar(bd, entrada))
+
+
+@router.post(
+    "/{entrada_id}/anotaciones/descartar",
+    response_model=EntradaDetalleSalida,
+    responses=ERRORES_CORRECCION,
+)
+def descartar_anotacion(
+    entrada_id: int,
+    cuerpo: DescartarAnotacion,
+    bd: Session = Depends(obtener_sesion),
+) -> EntradaDetalleSalida:
+    """Deja de mostrar una anotación de la lectura. No cambia datos ni inventario."""
+    try:
+        entrada = entradas.descartar_anotacion(bd, entrada_id, cuerpo.mensaje)
+    except entradas.NoEncontrada:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MENSAJE_NO_EXISTE) from None
     return _detalle(bd, entradas.revisar(bd, entrada))
 
 

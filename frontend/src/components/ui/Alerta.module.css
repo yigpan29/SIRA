@@ -32,6 +32,31 @@
   align-self: center;
 }
 
+.cerrar {
+  grid-column: -2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.cerrar:hover {
+  background: rgb(0 0 0 / 8%);
+}
+
+/* La «x» ocupa la esquina: si además hay una acción, va debajo del texto. */
+.descartable .accion {
+  grid-column: 2;
+  justify-self: start;
+}
+
 .error {
   background: var(--rojo-tenue);
   border-color: #e2b2a9;
@@ -80,5 +105,9 @@
   .accion {
     grid-column: 2;
     justify-self: start;
+  }
+
+  .descartable {
+    grid-template-columns: auto 1fr auto;
   }
 }

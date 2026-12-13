@@ -265,6 +265,14 @@
   color: var(--grafito-suave);
 }
 
+.errorUnidad {
+  display: block;
+  max-width: 12rem;
+  color: var(--rojo-sello);
+  font-size: var(--texto-xs);
+  white-space: normal;
+}
+
 /* Sin clasificar es un dato que falta, no una opción elegida. */
 .selectorVacio {
   color: var(--ambar);
@@ -428,10 +436,6 @@
   gap: var(--e-2) var(--e-4);
   color: var(--grafito-suave);
   font-size: var(--texto-xs);
-}
-
-.pieCotejo {
-  font-variant-numeric: tabular-nums;
 }
 
 .pieSuma {

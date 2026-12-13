@@ -110,6 +110,11 @@ export function confirmarEntrada(id: number): Promise<ResultadoConfirmacion> {
   return enviar<ResultadoConfirmacion>('POST', `${RUTA}/${id}/confirmar`)
 }
 
+/** Deja de mostrar una anotación de la lectura ya atendida. */
+export function descartarAnotacion(id: number, mensaje: string): Promise<EntradaDetalle> {
+  return enviar<EntradaDetalle>('POST', `${RUTA}/${id}/anotaciones/descartar`, { cuerpo: { mensaje } })
+}
+
 /** Cancela un borrador sin tocar inventario ni costos (RF-34). */
 export function cancelarEntrada(id: number, motivo?: string): Promise<EntradaDetalle> {
   return enviar<EntradaDetalle>('POST', `${RUTA}/${id}/cancelar`, {

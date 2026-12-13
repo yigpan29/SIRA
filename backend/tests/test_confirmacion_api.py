@@ -148,6 +148,35 @@ def entrada_lista(api: TestClient, **otros: Any) -> tuple[dict[str, Any], int]:
 # --- Entrada manual (RF-31) ----------------------------------------------------------
 
 
+def test_totales_de_entrada_manual_se_recalculan_y_no_crean_factura(api: TestClient) -> None:
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, 'TOTAL-001')
+    entrada = manual_ok(api, motivo='Compra', lineas=[{
+        'producto_id': producto['id'], 'cantidad': '10', 'unidad': 'und',
+        'factor_conversion': '1', 'costo_unitario': '10', 'tipo_costo': 'NORMAL',
+    }])
+    assert entrada['totales_manual'] == {'subtotal': '100.00', 'impuesto': '7.00', 'total': '107.00', 'tasa_impuesto': '7.00'}
+    assert entrada['factura'] is None
+    linea = entrada['lineas'][0]['id']
+    entrada = corregir_linea_ok(api, entrada['id'], linea, cantidad='5')
+    assert entrada['totales_manual']['total'] == '53.50'
+    entrada = corregir_linea_ok(api, entrada['id'], linea, descuento='10')
+    assert entrada['totales_manual']['total'] == '42.80'
+    resultado = confirmar_ok(api, entrada['id'])
+    assert resultado['entrada']['totales_manual']['total'] == '42.80'
+    assert resultado['entrada']['factura'] is None
+    assert api.get(f'{URL}/{entrada["id"]}').json()['totales_manual']['total'] == '42.80'
+    assert api.get(URL).json()['elementos'][0]['total'] == '42.80'
+
+
+def test_totales_manual_no_suman_lineas_excluidas(api: TestClient) -> None:
+    entrada = manual_ok(api, motivo='Compra', lineas=[
+        {'cantidad': '2', 'costo_unitario': '50'},
+        {'cantidad': '1', 'costo_unitario': '500', 'incluido': False},
+    ])
+    assert entrada['totales_manual']['total'] == '107.00'
+
+
 def test_crear_manual_con_primer_producto_es_atomico(api: TestClient, motor: Engine) -> None:
     unidad = crear_unidad(api)
     producto = crear_producto(api, unidad, 'MAN-001')
@@ -197,7 +226,6 @@ def test_escribirle_el_numero_a_una_entrada_manual_le_abre_la_factura(api: TestC
         proveedor_id=proveedor,
         numero="F-9001",
         fecha="2026-12-01",
-        total="100.00",
     )
 
     assert entrada["factura"]["numero_original"] == "F-9001"

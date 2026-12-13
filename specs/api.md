@@ -302,7 +302,8 @@ La vista de revisión se **calcula en cada consulta** contra el catálogo del mo
 - `proveedor_sugerido`: `tipo` (`EXACTA` | `AMBIGUA` | `NUEVO`), `motivo`, `proveedor` (solo con `EXACTA`), `candidatos`, y `nombre_leido` / `ruc_leido` tal como vienen en la factura.
 - `lineas[]`: los valores leídos más `coincidencia` (misma forma, con `producto`, `candidatos` y `factor_conversion_conocido`) y `observaciones` (lo que no se pudo leer de esa línea, RF-24).
 - `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN` y `LECTURA` (lo que la IA anotó). Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
-- `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Se concilia con el **subtotal**, no con el total (el total lleva impuestos).
+- `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Es la base del subtotal calculado.
+- `factura.subtotal`, `impuesto` y `total`: **calculados** de las líneas incluidas (subtotal = suma de importes; impuesto = 7 % de subtotal menos `descuento`, que es el global; total = base + impuesto). Sin cambios frente al documento se conserva su impuesto impreso; si cobraba menos del 7 %, se mantiene la proporción. `TOTALES_NO_CUADRAN` compara todas las líneas con lo que imprime la factura.
 
 ### `POST /entradas/{id}/archivo` — sustituir el documento (`multipart/form-data`)
 
@@ -345,7 +346,7 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 | Ruta | Qué hace |
 |---|---|
 | `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id` y `motivo`. Sin factura no se inventa un documento fiscal: el motivo es lo que identifica el origen (RN-10). |
-| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `subtotal`, `descuento`, `impuesto`, `total`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
+| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `descuento`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
 | `POST /entradas/{id}/lineas` | Añade una línea a mano (RF-31). |
 | `PATCH /entradas/{id}/lineas/{linea_id}` | Corrige una línea: `producto_id`, `producto_nuevo`, `codigo`, `descripcion`, `cantidad`, `unidad`, `factor_conversion`, `costo_unitario`, `descuento`, `tipo_costo`, `incluido`. |
 | `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
@@ -377,6 +378,10 @@ Una transacción, en este orden: bloquea la fila (`SELECT … FOR UPDATE`), comp
 ### `POST /entradas/{id}/cancelar` — descartar sin registrar (RF-34)
 
 Admite `motivo`. Deja la entrada y su factura en `CANCELADA`, **sin tocar existencias ni costos**, y libera el número de factura para que pueda registrarse de verdad más tarde (el índice de unicidad solo cuenta las registradas). `409` si ya estaba confirmada.
+
+### `POST /entradas/{id}/anotaciones/descartar` — quitar una anotación de la lectura
+
+Recibe `mensaje` (el texto del aviso `LECTURA`) y devuelve la entrada sin él. La anotación sigue en el rastro de la extracción; no cambia datos ni inventario, así que vale en cualquier estado y repetirlo no falla. `404` si la entrada no existe.
 
 ## Facturas — issue 06 (RF-36 a RF-39)
 

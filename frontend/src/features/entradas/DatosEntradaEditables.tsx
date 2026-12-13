@@ -4,7 +4,6 @@ import { BadgeCheck, BadgePlus, Building2, Plus, Search } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
 import { Insignia } from '../../components/ui/Insignia'
 import { errorCantidad, formatearImporte, sinCerosSobrantes } from '../../lib/cantidades'
-import { conciliarLineas } from '../../lib/conciliacion'
 import type { CambiosEntrada, EntradaDetalle } from '../../types/entradas'
 import type { CatalogosProducto } from '../productos/useCatalogosProducto'
 import { CampoRevision } from './CampoRevision'
@@ -16,13 +15,11 @@ import estilos from './DatosEntradaEditables.module.css'
 /**
  * Datos generales de la entrada y de su factura, corregibles (RF-28, RF-31).
  *
- * Cada campo se guarda al salir de él. Un campo que se deja vacío se envía como `null`:
- * si la factura no dejó leer el impuesto, el impuesto sigue sin leerse y no pasa a ser
- * cero (PRD §8.1).
+ * Cada campo se guarda al salir de él. Un campo que se deja vacío se envía como `null`,
+ * nunca como cero (PRD §8.1).
  *
- * La conciliación se hace contra el **subtotal**, no contra el total: el total lleva
- * impuestos, que no están en las líneas, así que compararlo con la suma marcaría siempre
- * un descuadre falso.
+ * El subtotal, el impuesto y el total no se escriben: el backend los calcula de las
+ * líneas incluidas, y si no cuadran con el documento lo avisa arriba.
  */
 export function DatosEntradaEditables({
   entrada,
@@ -40,12 +37,6 @@ export function DatosEntradaEditables({
   // Sin documento cargado nadie intentó leer: el hueco es un dato por escribir, no una
   // lectura fallida (PRD §8.1).
   const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
-  const conciliacion = conciliarLineas(
-    factura?.subtotal ?? null,
-    factura?.descuento ?? null,
-    entrada.suma_lineas,
-  )
-
   return (
     <div className={sinFactura ? estilos.manual : undefined}>
       <SelectorProveedor
@@ -75,41 +66,30 @@ export function DatosEntradaEditables({
           ausente={ausente}
           alGuardar={(valor) => guardar({ fecha: valor })}
         />
+        <CampoRevision
+          etiqueta="Descuento"
+          ancho="ancho"
+          valor={factura?.descuento ? sinCerosSobrantes(factura.descuento) : null}
+          deshabilitado={!editable}
+          ausente="Sin descuento"
+          validar={(texto) => errorCantidad(texto)}
+          alGuardar={(valor) => guardar({ descuento: valor })}
+        />
       </div>
 
-      <div className={estilos.totales}>
+      {/* Se calculan de las líneas incluidas: aquí no se escriben. */}
+      <dl className={estilos.totales} aria-live="polite">
         {(
           [
-            ['Subtotal', 'subtotal'],
-            ['Descuento', 'descuento'],
-            ['Impuesto', 'impuesto'],
-            ['Total', 'total'],
+            ['Subtotal', factura?.subtotal],
+            ['Impuesto', factura?.impuesto],
+            ['Total', factura?.total],
           ] as const
-        ).map(([etiqueta, campo]) => (
-          <CampoRevision
-            key={campo}
-            etiqueta={etiqueta}
-            ancho="ancho"
-            valor={factura?.[campo] ? sinCerosSobrantes(factura[campo]) : null}
-            deshabilitado={!editable}
-            ausente={ausente}
-            validar={(texto) => errorCantidad(texto)}
-            alGuardar={(valor) => guardar({ [campo]: valor })}
-          />
-        ))}
-      </div>
-
-      <dl className={estilos.cotejo}>
-        <DatoLeido rotulo="Suma de las líneas" ausente="Sin calcular">
-          {entrada.suma_lineas ? formatearImporte(entrada.suma_lineas) : null}
-        </DatoLeido>
-        {conciliacion !== null && (
-          <DatoLeido rotulo="Subtotal menos líneas">
-            <span className={conciliacion.cuadra ? estilos.cuadra : estilos.descuadra}>
-              {formatearImporte(conciliacion.diferencia)}
-            </span>
+        ).map(([etiqueta, valor]) => (
+          <DatoLeido key={etiqueta} rotulo={etiqueta} ausente="Sin calcular">
+            {valor ? formatearImporte(valor) : null}
           </DatoLeido>
-        )}
+        ))}
       </dl>
       </>}
 
@@ -124,11 +104,6 @@ export function DatosEntradaEditables({
           deshabilitado={!editable}
           alGuardar={(valor) => guardar({ motivo: valor })}
         />
-        {entrada.origen === 'MANUAL' && !factura && (
-          <p className={estilos.ayudaMotivo}>
-            Ej.: compra de contado, donación o material recibido.
-          </p>
-        )}
       </div>
     </div>
   )
