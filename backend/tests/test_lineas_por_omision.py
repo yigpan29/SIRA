@@ -224,7 +224,6 @@ def test_un_producto_nuevo_en_la_unidad_base_se_confirma_con_factor_uno(
         unidad="und",
         costo_unitario="1.04",
         producto_nuevo={
-            "codigo_interno": "010020",
             "nombre": "Tubo de prueba",
             "unidad_base_id": unidad,
             "codigo_proveedor": "010020",

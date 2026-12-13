@@ -60,7 +60,7 @@ export function FormularioProducto({
       descripcion={
         producto
           ? 'Las existencias no se editan aquí: registra una salida o un ajuste por conteo físico.'
-          : 'Las cantidades se expresan en la unidad base del producto.'
+          : 'El sistema asigna el código interno al guardar. Las cantidades se expresan en la unidad base.'
       }
     >
       {abierto &&
@@ -184,16 +184,18 @@ function Contenido({
       <fieldset className={formulario.grupo}>
         <legend className={formulario.leyenda}>Identificación</legend>
         <div className={`${formulario.campos} ${estilos.identificacion}`}>
-          <Campo etiqueta="Código interno" error={errores.campos.codigo_interno} ayuda="Único. Se guarda en mayúsculas.">
-            <EntradaTexto
-              name="codigo_interno"
-              value={valores.codigo_interno}
-              onChange={(e) => cambiar('codigo_interno', e.target.value)}
-              maxLength={50}
-              autoComplete="off"
-              className={estilos.mayusculas}
-            />
-          </Campo>
+          {!esAlta && (
+            <Campo etiqueta="Código interno" error={errores.campos.codigo_interno} ayuda="Único. Se guarda en mayúsculas.">
+              <EntradaTexto
+                name="codigo_interno"
+                value={valores.codigo_interno}
+                onChange={(e) => cambiar('codigo_interno', e.target.value)}
+                maxLength={50}
+                autoComplete="off"
+                className={estilos.mayusculas}
+              />
+            </Campo>
+          )}
           <Campo etiqueta="Nombre" error={errores.campos.nombre}>
             <EntradaTexto name="nombre" value={valores.nombre} onChange={(e) => cambiar('nombre', e.target.value)} maxLength={200} />
           </Campo>

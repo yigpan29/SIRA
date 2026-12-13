@@ -41,12 +41,22 @@ export function consultarEntrada(id: number, senal?: AbortSignal): Promise<Entra
 }
 
 /** Carga la factura y abre el borrador. No dispara la lectura con IA (RNF-13). */
-export function cargarFactura(archivo: File, senal?: AbortSignal): Promise<EntradaDetalle> {
-  return enviarArchivo<EntradaDetalle>(RUTA, 'archivo', archivo, { senal })
+/**
+ * Si el mismo archivo ya está en otra entrada, el backend responde 409 sin crear nada;
+ * `permitirRepetido` lo carga de todos modos, cuando la persona lo ha confirmado (RF-25).
+ */
+export function cargarFactura(archivo: File, permitirRepetido = false): Promise<EntradaDetalle> {
+  const extra = consulta({ permitir_repetido: permitirRepetido || undefined })
+  return enviarArchivo<EntradaDetalle>(`${RUTA}${extra}`, 'archivo', archivo)
 }
 
-export function sustituirArchivo(id: number, archivo: File): Promise<EntradaDetalle> {
-  return enviarArchivo<EntradaDetalle>(`${RUTA}/${id}/archivo`, 'archivo', archivo)
+export function sustituirArchivo(
+  id: number,
+  archivo: File,
+  permitirRepetido = false,
+): Promise<EntradaDetalle> {
+  const extra = consulta({ permitir_repetido: permitirRepetido || undefined })
+  return enviarArchivo<EntradaDetalle>(`${RUTA}/${id}/archivo${extra}`, 'archivo', archivo)
 }
 
 /** Pide la lectura con IA. `forzar` vuelve a leer una factura ya procesada (RNF-13). */

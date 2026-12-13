@@ -118,7 +118,7 @@ class VariacionSalida(BaseModel):
 class ProductoPropuestoSalida(BaseModel):
     """Producto que se dará de alta al confirmar la entrada (RF-29)."""
 
-    codigo_interno: str
+    codigo_interno: str | None = None
     nombre: str
     descripcion: str | None = None
     categoria_id: int | None = None
@@ -298,7 +298,8 @@ class ProductoNuevoEntrada(EntradaEstricta):
     `codigo_proveedor` se guarda como código externo del proveedor de esta factura, con
     el factor que se confirme en la línea: así la próxima factura lo reconoce (RF-11)."""
 
-    codigo_interno: CodigoInterno
+    # Sin él, el sistema asigna uno al confirmar (`services/productos`).
+    codigo_interno: CodigoInterno | None = None
     nombre: Texto
     descripcion: Descripcion | None = None
     categoria_id: int | None = None
@@ -366,6 +367,7 @@ class EntradaManualEntrada(EntradaEstricta):
     motivo: Motivo | None = None
     proveedor_id: int | None = None
     proveedor_nuevo: ProveedorNuevoEntrada | None = None
+    lineas: list[LineaNueva] = Field(default_factory=list)
 
 
 class CancelarEntrada(EntradaEstricta):

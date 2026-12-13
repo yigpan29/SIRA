@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencias import requerir_sesion
 from app.api.documentos import directorio_archivos, respuesta_de_documento
+from app.api.errores import error_en_campo
 from app.core.config import Configuracion, obtener_configuracion
 from app.db.session import obtener_sesion
 from app.models.entrada import Entrada
@@ -62,6 +63,7 @@ from app.services.extractor_mcp import ExtractorMCP
 router = APIRouter(prefix="/entradas", tags=["entradas"])
 
 MENSAJE_NO_EXISTE = "La entrada no existe."
+DESCRIPCION_REPETIDO = "Carga el archivo aunque el mismo contenido ya esté en otra entrada."
 ERRORES = {
     404: {"model": ErrorRespuesta},
     409: {"model": ErrorRespuesta},
@@ -329,6 +331,7 @@ def crear(
     bd: Session = Depends(obtener_sesion),
     configuracion: Configuracion = Depends(obtener_configuracion),
     directorio: Path = Depends(directorio_archivos),
+    permitir_repetido: bool = Query(False, description=DESCRIPCION_REPETIDO),
 ) -> EntradaDetalleSalida:
     """Carga una factura y abre el borrador (RF-19).
 
@@ -343,7 +346,10 @@ def crear(
             tipo_declarado=archivo.content_type,
             directorio=directorio,
             maximo_bytes=configuracion.archivo_maximo_bytes,
+            permitir_repetido=permitir_repetido,
         )
+    except entradas.ArchivoRepetido as error:
+        raise error_en_campo(status.HTTP_409_CONFLICT, "archivo", error.mensaje) from None
     except ArchivoNoValido as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, error.mensaje) from None
     return _detalle(bd, entradas.revisar(bd, entrada))
@@ -366,6 +372,7 @@ def sustituir_archivo(
     bd: Session = Depends(obtener_sesion),
     configuracion: Configuracion = Depends(obtener_configuracion),
     directorio: Path = Depends(directorio_archivos),
+    permitir_repetido: bool = Query(False, description=DESCRIPCION_REPETIDO),
 ) -> EntradaDetalleSalida:
     """Sustituye el documento del borrador, por ejemplo tras cargar el archivo equivocado."""
     try:
@@ -378,7 +385,10 @@ def sustituir_archivo(
             tipo_declarado=archivo.content_type,
             directorio=directorio,
             maximo_bytes=configuracion.archivo_maximo_bytes,
+            permitir_repetido=permitir_repetido,
         )
+    except entradas.ArchivoRepetido as error:
+        raise error_en_campo(status.HTTP_409_CONFLICT, "archivo", error.mensaje) from None
     except entradas.NoEncontrada:
         raise HTTPException(status.HTTP_404_NOT_FOUND, MENSAJE_NO_EXISTE) from None
     except entradas.EstadoNoPermitido as error:
@@ -537,6 +547,7 @@ def crear_manual(
             motivo=cuerpo.motivo,
             proveedor_id=cuerpo.proveedor_id,
             proveedor_nuevo=_propuesta_proveedor(cuerpo.proveedor_nuevo),
+            lineas=[_cambios_linea(linea) for linea in cuerpo.lineas],
         )
     except ERRORES_BORRADOR as error:
         raise _traducir_correccion(error) from None

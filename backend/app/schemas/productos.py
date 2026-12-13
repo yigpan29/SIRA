@@ -46,7 +46,8 @@ class CodigoProveedorSalida(BaseModel):
 class ProductoEntrada(EntradaEstricta):
     """Alta de producto (RF-09, RF-10, RF-11, RF-12, RF-14)."""
 
-    codigo_interno: CodigoInterno
+    # Sin él, el sistema asigna el siguiente de la categoría.
+    codigo_interno: CodigoInterno | None = None
     nombre: Texto
     descripcion: Descripcion | None = None
     categoria_id: int | None = None

@@ -203,7 +203,9 @@ Filtros de `GET /productos`:
 }
 ```
 
-- **`codigo_interno`:**
+- **`codigo_interno`** (opcional en el alta y en `producto_nuevo`):
+  - sin él, el sistema asigna `PREFIJO-NNN`: las tres primeras letras de la categoría, sin acentos (`GEN` sin categoría), y el siguiente consecutivo de ese prefijo (`FON-006`); cambiar después la categoría no lo cambia;
+  - no puede ser igual al código de un proveedor del producto (`422`);
   - se normaliza a mayúsculas y sin espacios en los extremos (`"p-001"` → `"P-001"`);
   - es único: si se repite → `409` "Ya existe un producto con el código interno «P-001».".
 - **`codigos_proveedor`:** el código también se guarda en mayúsculas.
@@ -283,6 +285,8 @@ Todas las rutas son privadas (cookie de sesión) y las que modifican datos exige
 ### `POST /entradas` — cargar una factura (`multipart/form-data`)
 
 Campo `archivo`. Guarda el documento y abre el borrador; **no llama a la IA** (RNF-13: se procesa solo por acción explícita).
+
+- **Archivo repetido (RF-25):** si el mismo contenido ya está en otra entrada no cancelada, `409` con `errores[0].campo = "archivo"` y no se crea nada. Con `?permitir_repetido=true` se carga de todos modos. Vale igual para `POST /entradas/{id}/archivo`.
 
 - **`201`** `EntradaDetalleSalida` con el borrador en `BORRADOR`.
 - **Validación del archivo (RNF-04, CP-18):** tipo declarado, extensión, tamaño (`ARCHIVO_MAXIMO_MB`, 20 por defecto) y **contenido real** (firma del archivo: `%PDF-`, `\xff\xd8\xff`, `\x89PNG`). Un `.pdf` que no es un PDF se rechaza.
@@ -379,6 +383,8 @@ Admite `motivo`. Deja la entrada y su factura en `CANCELADA`, **sin tocar existe
 Privadas. Solo lectura: una factura nace al confirmar una entrada, no por esta API.
 
 ### `GET /facturas?busqueda=&proveedor_id=&producto_id=&desde=&hasta=&estado=&orden=&pagina=&por_pagina=`
+
+Sin `estado` no se listan las `CANCELADA`, para que una carga hecha por error no llene el historial; con `estado=CANCELADA` se consultan.
 
 `Pagina[FacturaResumen]` con los filtros de RF-39 combinables. `busqueda` mira el número y el nombre del proveedor; `producto_id` encuentra las facturas que contienen ese producto, y cada factura aparece una sola vez aunque coincidan varias de sus líneas. `orden`: `fecha`, `numero` o `total`, con «-» delante para descendente.
 

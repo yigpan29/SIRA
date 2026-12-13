@@ -60,7 +60,8 @@ export function valoresIniciales(producto: ProductoDetalle | null): ValoresProdu
 export function validarProducto(valores: ValoresProducto, esAlta: boolean): ErroresProducto {
   const campos: ErroresProducto['campos'] = {}
   const codigo = valores.codigo_interno.trim()
-  if (!codigo) campos.codigo_interno = 'Escribe el código interno.'
+  // En el alta lo asigna el sistema; solo al editar hay un código que conservar.
+  if (!codigo && !esAlta) campos.codigo_interno = 'Escribe el código interno.'
   else if (codigo.length > 50) campos.codigo_interno = 'Admite como máximo 50 caracteres.'
   const nombre = valores.nombre.trim()
   if (!nombre) campos.nombre = 'Escribe el nombre del producto.'
@@ -131,7 +132,7 @@ export const sinErrores = (errores: ErroresProducto) =>
 
 export function aEntrada(valores: ValoresProducto): ProductoEntrada {
   return {
-    codigo_interno: valores.codigo_interno.trim(),
+    codigo_interno: valores.codigo_interno.trim() || null,
     nombre: valores.nombre.trim(),
     descripcion: textoOpcional(valores.descripcion),
     categoria_id: valores.categoria_id ? Number(valores.categoria_id) : null,

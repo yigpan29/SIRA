@@ -60,6 +60,12 @@ def _error_http(error: Exception) -> HTTPException:
             "codigo_interno",
             f"Ya existe un producto con el código interno «{error.codigo}».",
         )
+    if isinstance(error, productos.CodigoInternoDeProveedor):
+        return error_en_campo(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "codigo_interno",
+            f"El código interno «{error.codigo}» no puede ser igual al código del proveedor.",
+        )
     if isinstance(error, productos.CodigoProveedorEnUso):
         if error.codigo and error.producto:
             mensaje = (
@@ -114,6 +120,7 @@ def _error_http(error: Exception) -> HTTPException:
 ERRORES_NEGOCIO = (
     productos.NoEncontrado,
     productos.CodigoInternoDuplicado,
+    productos.CodigoInternoDeProveedor,
     productos.CodigoProveedorEnUso,
     productos.CodigoProveedorRepetido,
     productos.CategoriaNoValida,

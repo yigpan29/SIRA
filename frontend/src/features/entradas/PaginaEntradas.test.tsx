@@ -150,6 +150,69 @@ describe('Entradas: listado y carga de la factura', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('El archivo no es un PDF, JPEG o PNG válido.')
   })
 
+  const repetido = 'Este mismo archivo ya está en la entrada n.º 9 (ya confirmada).'
+  const conArchivoRepetido = () =>
+    conEntradas([], {
+      'POST /api/v1/entradas': (_opciones, consulta) =>
+        consulta.get('permitir_repetido') === 'true'
+          ? respuestaJson(entradaBorrador({ id: 12 }), 201)
+          : respuestaJson({ detail: repetido, errores: [{ campo: 'archivo', mensaje: repetido }] }, 409),
+      'GET /api/v1/entradas/12': () => respuestaJson(entradaBorrador({ id: 12 })),
+    })
+
+  it('un archivo repetido pregunta antes de cargarlo, y si se acepta lo carga (RF-25)', async () => {
+    const espia = simularApi(conArchivoRepetido())
+    const usuario = renderizarEn('/entradas')
+    await screen.findByRole('table')
+
+    await usuario.upload(campoArchivo(), archivo())
+    const dialogo = await screen.findByRole('dialog', { name: 'Este archivo ya se cargó antes' })
+    expect(dialogo).toHaveTextContent('entrada n.º 9')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cargar de todos modos' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 12' })).toBeInTheDocument()
+    expect(llamadasA(espia, 'POST /api/v1/entradas')).toHaveLength(2)
+  })
+
+  it('si no quiere cargar el repetido, no se vuelve a enviar nada', async () => {
+    const espia = simularApi(conArchivoRepetido())
+    const usuario = renderizarEn('/entradas')
+    await screen.findByRole('table')
+
+    await usuario.upload(campoArchivo(), archivo())
+    const dialogo = await screen.findByRole('dialog', { name: 'Este archivo ya se cargó antes' })
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(llamadasA(espia, 'POST /api/v1/entradas')).toHaveLength(1)
+  })
+
+  it('el historial consulta solo las confirmadas', async () => {
+    const espia = simularApi(conEntradas([entradaResumen({ estado: 'CONFIRMADA' })]))
+    const usuario = renderizarEn('/entradas')
+    await screen.findByRole('cell', { name: /A-00123/ })
+
+    await usuario.click(screen.getByRole('button', { name: 'Historial' }))
+
+    await waitFor(() => expect(ultimaConsulta(espia).estado).toBe('CONFIRMADA'))
+    expect(screen.queryByRole('button', { name: /Cancelar la entrada/ })).not.toBeInTheDocument()
+  })
+
+  it('una carga hecha por error se cancela desde el listado (RF-34)', async () => {
+    const espia = simularApi(
+      conEntradas([entradaResumen({ id: 12, estado: 'BORRADOR' })], {
+        'POST /api/v1/entradas/12/cancelar': () => respuestaJson(entradaBorrador({ id: 12 })),
+      }),
+    )
+    const usuario = renderizarEn('/entradas?estado=sin_procesar')
+
+    await usuario.click(await screen.findByRole('button', { name: 'Cancelar la entrada n.º 12' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Cancelar la entrada' })
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar la entrada' }))
+
+    await waitFor(() => expect(llamadasA(espia, 'POST /api/v1/entradas/12/cancelar')).toHaveLength(1))
+  })
+
   it('sin entradas invita a cargar una factura, sin inventar registros', async () => {
     simularApi(conEntradas([]))
     renderizarEn('/entradas')
@@ -166,7 +229,7 @@ describe('Entradas: listado y carga de la factura', () => {
         'GET /api/v1/entradas/4': () => respuestaJson(entradaBorrador({ id: 4 })),
       }),
     )
-    const usuario = renderizarEn('/entradas?estado=todas')
+    const usuario = renderizarEn('/entradas?estado=historial')
     const abrir = await screen.findByRole('link', { name: 'Abrir la entrada n.º 4' })
 
     await usuario.click(abrir)
@@ -176,7 +239,7 @@ describe('Entradas: listado y carga de la factura', () => {
     const principal = screen.getByRole('main')
     expect(within(principal).getByRole('link', { name: 'Entradas de inventario' })).toHaveAttribute(
       'href',
-      '/entradas?estado=todas',
+      '/entradas?estado=historial',
     )
   })
 })

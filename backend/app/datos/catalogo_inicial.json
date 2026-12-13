@@ -6,15 +6,8 @@
     { "nombre": "Cuarto", "abreviatura": "qt" },
     { "nombre": "Caja", "abreviatura": "cja" }
   ],
-  "categorias": ["Pinturas y recubrimientos", "Lubricantes y químicos"],
+  "categorias": ["Lubricantes y químicos"],
   "proveedores": [
-    {
-      "nombre_comercial": "Lanco Panamá, S.A.",
-      "ruc": "226121-1-399165",
-      "telefono": "232-7880",
-      "correo": "ventaspanama@lancopaints.com",
-      "direccion": "Ave. Domingo Díaz, Vía Tocumen (entrando por INADEH)"
-    },
     {
       "nombre_comercial": "Lubricantes y Químicos, S.A. (Luquisa)",
       "ruc": "38532-1-369148",
@@ -22,22 +15,10 @@
     }
   ],
   "productos": [
-    { "codigo_interno": "LAN-TL1424-2", "nombre": "Total Látex Blanco (caja)", "unidad": "cja", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "TL1424-2" },
-    { "codigo_interno": "LAN-TL1424-4", "nombre": "Total Látex Blanco (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "TL1424-4" },
-    { "codigo_interno": "LAN-TL1431-2", "nombre": "Total Látex Light Bone White (caja)", "unidad": "cja", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "TL1431-2" },
-    { "codigo_interno": "LAN-AC3434-4", "nombre": "Anticorrosivo Industrial Blanco (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "AC3434-4" },
-    { "codigo_interno": "LAN-AC3435-4", "nombre": "Anticorrosivo Industrial Negro (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "AC3435-4" },
-    { "codigo_interno": "LAN-AC3435-5", "nombre": "Anticorrosivo Industrial Negro (cuarto)", "unidad": "qt", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "AC3435-5" },
-    { "codigo_interno": "LAN-AC3437-4", "nombre": "Anticorrosivo Industrial Rojo (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "AC3437-4" },
-    { "codigo_interno": "LAN-AC3437-5", "nombre": "Anticorrosivo Industrial Rojo (cuarto)", "unidad": "qt", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "AC3437-5" },
-    { "codigo_interno": "LAN-RD3446-4", "nombre": "Rapid Dry Blanco (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "RD3446-4" },
-    { "codigo_interno": "LAN-RD3446-5", "nombre": "Rapid Dry Blanco (cuarto)", "unidad": "qt", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "RD3446-5" },
-    { "codigo_interno": "LAN-RD3458-4", "nombre": "Rapid Dry Negro (galón)", "unidad": "gal", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "RD3458-4" },
-    { "codigo_interno": "LAN-RD3458-5", "nombre": "Rapid Dry Negro (cuarto)", "unidad": "qt", "categoria": "Pinturas y recubrimientos", "proveedor": "Lanco Panamá, S.A.", "codigo_proveedor": "RD3458-5" },
-    { "codigo_interno": "LUQ-RT01", "nombre": "Thinner Láquer 12 x 16 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT01" },
-    { "codigo_interno": "LUQ-RT03G", "nombre": "Thinner Láquer 12 x 32 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT03G" },
-    { "codigo_interno": "LUQ-RT05", "nombre": "Thinner Láquer 6 x 1/2 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT05" },
-    { "codigo_interno": "LUQ-RM06", "nombre": "Ácido muriático 6 x 1 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RM06" },
-    { "codigo_interno": "LUQ-SA1004", "nombre": "Aceite 10W30 12 x 32 oz Custom Plus Synt", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "SA1004" }
+    { "codigo_interno": "LUB-001", "nombre": "Thinner Láquer 12 x 16 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT01" },
+    { "codigo_interno": "LUB-002", "nombre": "Thinner Láquer 12 x 32 onz", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT03G" },
+    { "codigo_interno": "LUB-003", "nombre": "Thinner Láquer 6 x 1/2 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RT05" },
+    { "codigo_interno": "LUB-004", "nombre": "Ácido muriático 6 x 1 galón", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "RM06" },
+    { "codigo_interno": "LUB-005", "nombre": "Aceite 10W30 12 x 32 oz Custom Plus Synt", "unidad": "und", "categoria": "Lubricantes y químicos", "proveedor": "Lubricantes y Químicos, S.A. (Luquisa)", "codigo_proveedor": "SA1004" }
   ]
 }

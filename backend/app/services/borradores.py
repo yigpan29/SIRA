@@ -152,9 +152,9 @@ class ProductoPropuesto:
     `codigo_proveedor` y `factor_conversion` se guardan como `producto_proveedor` al
     crearlo, así que la próxima factura de ese proveedor ya lo reconoce (RF-11, RN-05)."""
 
-    codigo_interno: str
     nombre: str
     unidad_base_id: int
+    codigo_interno: str | None = None
     descripcion: str | None = None
     categoria_id: int | None = None
     punto_reorden: Decimal = CERO
@@ -177,7 +177,7 @@ class ProductoPropuesto:
     def desde_json(cls, datos: Mapping[str, Any]) -> "ProductoPropuesto":
         reorden = datos.get("punto_reorden")
         return cls(
-            codigo_interno=str(datos["codigo_interno"]),
+            codigo_interno=datos.get("codigo_interno"),
             nombre=str(datos["nombre"]),
             unidad_base_id=int(datos["unidad_base_id"]),
             descripcion=datos.get("descripcion"),
@@ -217,7 +217,14 @@ def _validar_producto_propuesto(bd: Session, propuesto: ProductoPropuesto) -> No
         categoria = catalogos.categoria_por_id(bd, propuesto.categoria_id)
         if categoria is None or not categoria.activo:
             raise DatoNoValido(MENSAJE_CATEGORIA_NO_VALIDA, "producto_nuevo.categoria_id")
+    if not propuesto.codigo_interno:
+        return  # lo asignará el sistema al confirmar
     codigo = propuesto.codigo_interno.strip().upper()
+    if codigo == (propuesto.codigo_proveedor or "").strip().upper():
+        raise DatoNoValido(
+            "El código interno no puede ser igual al del proveedor. Déjalo vacío y el sistema asigna uno.",
+            "producto_nuevo.codigo_interno",
+        )
     existente = repo_productos.por_codigo_interno(bd, codigo)
     if existente is not None:
         raise DatoNoValido(
@@ -338,6 +345,7 @@ def crear_manual(
     motivo: str | None = None,
     proveedor_id: int | None = None,
     proveedor_nuevo: ProveedorPropuesto | None = None,
+    lineas: list[Mapping[str, Any]] | None = None,
 ) -> Entrada:
     """Abre una entrada escrita a mano, sin IA y sin documento (RF-31).
 
@@ -354,6 +362,11 @@ def crear_manual(
         motivo=(motivo or "").strip() or None,
     )
     bd.add(entrada)
+    bd.flush()
+    for orden, datos in enumerate(lineas or [], start=1):
+        detalle = EntradaDetalle(entrada_id=entrada.id, orden=orden, incluido=True)
+        bd.add(detalle)
+        _aplicar_linea(bd, detalle, datos)
     bd.flush()
     auditoria.registrar(
         bd,

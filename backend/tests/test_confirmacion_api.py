@@ -148,6 +148,26 @@ def entrada_lista(api: TestClient, **otros: Any) -> tuple[dict[str, Any], int]:
 # --- Entrada manual (RF-31) ----------------------------------------------------------
 
 
+def test_crear_manual_con_primer_producto_es_atomico(api: TestClient, motor: Engine) -> None:
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, 'MAN-001')
+    entrada = manual_ok(api, motivo='Material recibido', lineas=[{
+        'producto_id': producto['id'], 'cantidad': '5', 'unidad': 'und',
+        'factor_conversion': '1', 'costo_unitario': '2', 'tipo_costo': 'NORMAL',
+    }])
+    assert len(entrada['lineas']) == 1
+    assert entrada['lineas'][0]['producto_id'] == producto['id']
+    assert entrada['puede_confirmarse'] is True
+    assert escalar(motor, 'SELECT existencias FROM producto WHERE id=:id', id=producto['id']) == D(0)
+
+
+def test_primer_producto_invalido_no_deja_entrada_vacia(api: TestClient, motor: Engine) -> None:
+    antes = escalar(motor, 'SELECT count(*) FROM entrada')
+    respuesta = manual(api, motivo='Material recibido', lineas=[{'producto_id': 999999, 'cantidad': '1'}])
+    assert respuesta.status_code == 422
+    assert escalar(motor, 'SELECT count(*) FROM entrada') == antes
+
+
 def test_una_entrada_manual_nace_lista_para_escribirle_lineas(api: TestClient) -> None:
     entrada = manual_ok(api, motivo="Donación de material")
 
@@ -382,7 +402,6 @@ def test_un_producto_nuevo_se_crea_al_confirmar_no_al_escribirlo(
         costo_unitario="9.00",
         tipo_costo="NORMAL",
         producto_nuevo={
-            "codigo_interno": "CEM-42",
             "nombre": "Cemento gris 42.5 kg",
             "unidad_base_id": unidad,
             "categoria_id": categoria,
@@ -393,7 +412,7 @@ def test_un_producto_nuevo_se_crea_al_confirmar_no_al_escribirlo(
 
     # Mientras es una propuesta, el catálogo no la tiene.
     assert escalar(motor, "SELECT count(*) FROM producto") == 0
-    assert entrada["lineas"][0]["producto_nuevo"]["codigo_interno"] == "CEM-42"
+    assert entrada["lineas"][0]["producto_nuevo"]["codigo_interno"] is None
     assert entrada["puede_confirmarse"] is True
 
     resultado = confirmar_ok(api, entrada["id"])
@@ -402,7 +421,7 @@ def test_un_producto_nuevo_se_crea_al_confirmar_no_al_escribirlo(
     assert resultado["lineas"][0]["producto_creado"] is True
     producto_id = resultado["lineas"][0]["producto_id"]
     producto = api.get(f"/api/v1/productos/{producto_id}").json()
-    assert producto["codigo_interno"] == "CEM-42"
+    assert producto["codigo_interno"] == "CEM-001"  # lo asigna el sistema, no es el del proveedor
     assert producto["existencias"] == "40.0000"
     assert producto["punto_reorden"] == "20.0000"
     assert producto["costo_habitual"] == "9.0000"

@@ -78,6 +78,23 @@ class EstadoNoPermitido(Exception):
         self.mensaje = mensaje
 
 
+class ArchivoRepetido(Exception):
+    """El mismo documento ya está en otra entrada (RF-25).
+
+    No es un rechazo: la persona puede pedir la carga de todos modos. Mientras no lo haga,
+    no se crea nada."""
+
+    def __init__(self, otra: Entrada) -> None:
+        estado = {
+            EstadoEntrada.CONFIRMADA: "ya confirmada",
+            EstadoEntrada.BORRADOR: "sin procesar",
+            EstadoEntrada.PENDIENTE_REVISION: "por revisar",
+        }.get(otra.estado)
+        detalle = f" ({estado})" if estado else ""
+        self.mensaje = f"Este mismo archivo ya está en la entrada n.º {otra.id}{detalle}."
+        super().__init__(self.mensaje)
+
+
 class LecturaFallida(Exception):
     """El servicio de IA no devolvió datos (502/503). Nada se registró (RF-26)."""
 
@@ -515,6 +532,18 @@ def documento(bd: Session, entrada_id: int, *, directorio: Path) -> tuple[Archiv
 # --- Carga del documento (RF-19) -----------------------------------------------------
 
 
+def _exigir_archivo_nuevo(
+    bd: Session, guardado: ArchivoGuardado, *, directorio: Path, excepto_entrada_id: int | None
+) -> None:
+    """Si ese contenido ya está en otra entrada, borra lo recién guardado y lo avisa."""
+    repetidas = repositorio.entradas_con_el_mismo_archivo(
+        bd, guardado.hash_sha256, excepto_entrada_id=excepto_entrada_id
+    )
+    if repetidas:
+        archivos.eliminar(guardado.ruta_interna, directorio=directorio)
+        raise ArchivoRepetido(repetidas[0])
+
+
 def _registrar_archivo(bd: Session, entrada: Entrada, guardado: ArchivoGuardado) -> ArchivoFactura:
     archivo = ArchivoFactura(
         entrada_id=entrada.id,
@@ -538,6 +567,7 @@ def crear_con_documento(
     tipo_declarado: str | None,
     directorio: Path,
     maximo_bytes: int,
+    permitir_repetido: bool = False,
 ) -> Entrada:
     """Crea el borrador con su documento en una sola operación (RF-19).
 
@@ -546,6 +576,8 @@ def crear_con_documento(
     guardado = archivos.guardar(
         flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
     )
+    if not permitir_repetido:
+        _exigir_archivo_nuevo(bd, guardado, directorio=directorio, excepto_entrada_id=None)
     try:
         entrada = Entrada(origen=OrigenEntrada.IA, estado=EstadoEntrada.BORRADOR)
         bd.add(entrada)
@@ -586,6 +618,7 @@ def reemplazar_documento(
     tipo_declarado: str | None,
     directorio: Path,
     maximo_bytes: int,
+    permitir_repetido: bool = False,
 ) -> Entrada:
     """Sustituye el documento de un borrador (por ejemplo, tras cargar el archivo
     equivocado). El anterior se borra del volumen una vez guardado el nuevo."""
@@ -597,6 +630,10 @@ def reemplazar_documento(
     guardado = archivos.guardar(
         flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
     )
+    if not permitir_repetido:
+        _exigir_archivo_nuevo(
+            bd, guardado, directorio=directorio, excepto_entrada_id=entrada_id
+        )
     try:
         if anterior is not None:
             bd.delete(anterior)

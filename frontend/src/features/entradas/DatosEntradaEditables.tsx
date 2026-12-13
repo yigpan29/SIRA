@@ -36,6 +36,7 @@ export function DatosEntradaEditables({
   guardar: (cambios: CambiosEntrada) => Promise<void>
 }) {
   const factura = entrada.factura
+  const sinFactura = entrada.origen === 'MANUAL' && !entrada.archivo && !factura
   // Sin documento cargado nadie intentó leer: el hueco es un dato por escribir, no una
   // lectura fallida (PRD §8.1).
   const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
@@ -54,6 +55,7 @@ export function DatosEntradaEditables({
         guardar={guardar}
       />
 
+      {!sinFactura && <>
       <div className={estilos.reticula}>
         <CampoRevision
           etiqueta="N.º de factura"
@@ -109,6 +111,7 @@ export function DatosEntradaEditables({
           </DatoLeido>
         )}
       </dl>
+      </>}
 
       <div className={estilos.motivo}>
         <CampoRevision

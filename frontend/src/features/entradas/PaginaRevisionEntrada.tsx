@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
-import { ChevronLeft, FileUp, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { ChevronLeft, CircleSlash, FileUp, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
 import { ErrorApi } from '../../api/cliente'
 import {
   agregarLinea,
@@ -8,6 +8,7 @@ import {
   cancelarEntrada,
   confirmarEntrada,
   consultarEntrada,
+  crearEntradaManual,
   corregirEntrada,
   corregirLinea,
   procesarFactura,
@@ -35,12 +36,17 @@ import type {
   CambiosLinea,
   EntradaDetalle,
   LineaEntrada,
+  LineaNueva,
   ResultadoConfirmacion,
 } from '../../types/entradas'
 import { useCatalogosProducto } from '../productos/useCatalogosProducto'
 import { DatoLeido } from './DatoLeido'
 import { DatosEntradaEditables } from './DatosEntradaEditables'
+import { esArchivoRepetido, type ArchivoPendiente } from './archivoRepetido'
+import { DialogoArchivoRepetido } from './DialogoArchivoRepetido'
+import { DialogoCancelacion } from './DialogoCancelacion'
 import { DialogoProductoLinea } from './DialogoProductoLinea'
+import { DialogoAgregarProducto } from './DialogoAgregarProducto'
 import { InsigniaCoincidencia, InsigniaEstadoEntrada } from './InsigniasEntrada'
 import { ResumenRevision } from './ResumenRevision'
 import { PanelConfirmacion, ResumenConfirmacion } from './PanelConfirmacion'
@@ -93,17 +99,33 @@ const TITULO_AVISO = {
  * sola transacción (RF-33, RN-07). Después la entrada queda en modo lectura: un documento
  * confirmado no se edita, se revierte (RN-09).
  */
-export function PaginaRevisionEntrada() {
+function borradorManualLocal(): EntradaDetalle {
+  return {
+    id: 0, origen: 'MANUAL', estado: 'PENDIENTE_REVISION', fecha: new Date().toISOString(),
+    fecha_confirmacion: null, motivo: null, proveedor: null, proveedor_nuevo: null,
+    factura: null, archivo: null,
+    proveedor_sugerido: { tipo: 'NUEVO', motivo: null, proveedor: null, candidatos: [], nombre_leido: null, ruc_leido: null },
+    lineas: [], avisos: [], suma_lineas: null, extraccion_modelo: null,
+    extraccion_fecha: null, extraccion_error: null, extraccion_intentos: 0,
+    requisitos: [], puede_confirmarse: false,
+  }
+}
+
+export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   const { id } = useParams<{ id: string }>()
   const numero = Number(id)
+  const navegar = useNavigate()
+  const [borradorLocal, setBorradorLocal] = useState(borradorManualLocal)
   const { avisar } = useAvisos()
 
   const [procesando, setProcesando] = useState(false)
   const [errorProceso, setErrorProceso] = useState<string | null>(null)
   const [sustituyendo, setSustituyendo] = useState(false)
+  const [repetido, setRepetido] = useState<ArchivoPendiente | null>(null)
+  const [cancelando, setCancelando] = useState(false)
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null)
 
-  const consulta = useConsulta((senal) => consultarEntrada(numero, senal), [numero])
+  const consulta = useConsulta((senal) => nueva ? Promise.resolve(null) : consultarEntrada(numero, senal), [numero, nueva])
   // Cada corrección devuelve la entrada entera, ya recalculada: se usa esa respuesta en
   // vez de volver a pedirla, para que las cifras de abajo no parpadeen al teclear.
   const [corregida, setCorregida] = useState<EntradaDetalle | null>(null)
@@ -113,12 +135,13 @@ export function PaginaRevisionEntrada() {
     setRecibida(consulta.datos)
     setCorregida(null)
   }
-  const entrada = corregida ?? consulta.datos
+  const entrada = nueva ? borradorLocal : corregida ?? consulta.datos
 
   const [resultado, setResultado] = useState<ResultadoConfirmacion | null>(null)
   const [lineaEnProducto, setLineaEnProducto] = useState<number | null>(null)
   const [filtroLineas, setFiltroLineas] = useState<FiltroLineas>('TODAS')
   const [agregando, setAgregando] = useState(false)
+  const [eligiendoProducto, setEligiendoProducto] = useState(false)
   const editable = entrada !== null && EDITABLES.has(entrada.estado)
 
   // El estado de cada línea sale de los requisitos del backend: la regla de qué falta
@@ -135,9 +158,19 @@ export function PaginaRevisionEntrada() {
   // Los catálogos (unidades, categorías y proveedores) solo hacen falta para corregir.
   const catalogos = useCatalogosProducto(editable)
 
-  useTituloDocumento(entrada ? `Entrada n.º ${entrada.id}` : 'Entrada')
+  useTituloDocumento(nueva ? 'Nueva entrada manual' : entrada ? `Entrada n.º ${entrada.id}` : 'Entrada')
 
   const guardarEntrada = async (cambios: CambiosEntrada) => {
+    if (nueva) {
+      setBorradorLocal((actual) => ({
+        ...actual,
+        motivo: cambios.motivo === undefined ? actual.motivo : cambios.motivo,
+        proveedor: cambios.proveedor_id === undefined ? actual.proveedor :
+          (catalogos.datos?.proveedores.find((p) => p.id === cambios.proveedor_id) ?? null),
+        proveedor_nuevo: cambios.proveedor_nuevo === undefined ? actual.proveedor_nuevo : cambios.proveedor_nuevo,
+      }))
+      return
+    }
     setCorregida(await corregirEntrada(numero, cambios))
   }
 
@@ -155,6 +188,21 @@ export function PaginaRevisionEntrada() {
     } finally {
       setAgregando(false)
     }
+  }
+
+  const agregarProducto = async (datos: LineaNueva) => {
+    if (nueva) {
+      const creada = await crearEntradaManual({
+        motivo: borradorLocal.motivo,
+        proveedor_id: borradorLocal.proveedor?.id ?? null,
+        proveedor_nuevo: borradorLocal.proveedor_nuevo,
+        lineas: [datos],
+      })
+      navegar(`/entradas/${creada.id}`, { replace: true })
+      return
+    }
+    setCorregida(await agregarLinea(numero, datos))
+    setFiltroLineas('TODAS')
   }
 
   const quitarLinea = (lineaId: number) => async () => {
@@ -213,9 +261,21 @@ export function PaginaRevisionEntrada() {
       consulta.recargar()
       cerrarSustitucion()
     } catch (motivo) {
-      setErrorArchivo(motivo instanceof ErrorApi ? motivo.message : 'No se pudo cargar el archivo.')
+      if (esArchivoRepetido(motivo)) {
+        cerrarSustitucion()
+        setRepetido({ archivo, mensaje: motivo.message })
+      } else {
+        setErrorArchivo(motivo instanceof ErrorApi ? motivo.message : 'No se pudo cargar el archivo.')
+      }
       setSustituyendo(false)
     }
+  }
+
+  const sustituirDeTodosModos = async (archivo: File) => {
+    await sustituirArchivo(numero, archivo, true)
+    setRepetido(null)
+    avisar({ tono: 'exito', mensaje: 'Documento sustituido', detalle: archivo.name })
+    consulta.recargar()
   }
 
   const [sustitucionAbierta, setSustitucionAbierta] = useState(false)
@@ -258,17 +318,28 @@ export function PaginaRevisionEntrada() {
   // escribe a mano desde «Entrada sin factura». Así no se ofrece rellenar a ciegas lo
   // que la IA va a rellenar en un clic (RNF-13).
   const corregible = editable && (yaLeida || entrada.origen === 'MANUAL')
+  const manualSinFactura = entrada.origen === 'MANUAL' && !entrada.archivo && !entrada.factura
 
   return (
     <>
       <EnlaceVolver />
       <EncabezadoPagina
-        titulo={`Entrada n.º ${entrada.id}`}
-        descripcion={PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
+        titulo={nueva ? 'Nueva entrada manual' : `Entrada n.º ${entrada.id}`}
+        descripcion={manualSinFactura ? 'Entrada manual: elige el proveedor, indica el motivo y añade los productos que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
         icono={<ScanText strokeWidth={1.75} />}
         acciones={
           <div className={estilos.accionesEncabezado}>
             <InsigniaEstadoEntrada estado={entrada.estado} />
+            {/* Sin leer aún no hay panel de confirmación: se descarta desde aquí. */}
+            {editable && !corregible && (
+              <Boton
+                variante="peligro"
+                icono={<CircleSlash aria-hidden="true" size={16} />}
+                onClick={() => setCancelando(true)}
+              >
+                Cancelar la entrada
+              </Boton>
+            )}
             {entrada.archivo && editable && (
               <Boton
                 variante="secundario"
@@ -322,8 +393,8 @@ export function PaginaRevisionEntrada() {
         </div>
       ))}
 
-      <div className={estilos.columnas}>
-        <div className={estilos.documento}>
+      <div className={manualSinFactura ? estilos.manual : estilos.columnas}>
+        {!manualSinFactura && <div className={estilos.documento}>
           {entrada.archivo ? (
             <VisorDocumento
               archivo={entrada.archivo}
@@ -349,13 +420,13 @@ export function PaginaRevisionEntrada() {
               )}
             </Tarjeta>
           )}
-        </div>
+        </div>}
 
         <div className={estilos.datos}>
           <Tarjeta
-            titulo="Datos de la factura"
+            titulo={manualSinFactura ? 'Proveedor y motivo de la entrada' : 'Datos de la factura'}
             descripcion={
-              corregible
+              manualSinFactura ? 'Selecciona quién entregó la mercancía y escribe por qué ingresa al almacén.' : corregible
                 ? 'Corrige lo que haga falta: cada dato se guarda al salir del campo. Nada se ha registrado todavía.'
                 : yaLeida
                   ? 'Así quedó registrado el documento.'
@@ -376,7 +447,7 @@ export function PaginaRevisionEntrada() {
             )}
           </Tarjeta>
 
-          {corregible && (
+          {corregible && !manualSinFactura && (
             <PanelConfirmacion entrada={entrada} alConfirmar={confirmar} alCancelar={cancelar} />
           )}
 
@@ -393,16 +464,16 @@ export function PaginaRevisionEntrada() {
       {corregible ? (
         <section className={estilos.lineas}>
           <Tarjeta
-            titulo="Líneas de la factura"
-            descripcion="Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar."
+            titulo={manualSinFactura ? 'Productos recibidos' : 'Líneas de la factura'}
+            descripcion={manualSinFactura ? 'Añade cada producto con la cantidad recibida y el costo por unidad. Puedes corregir los datos antes de confirmar.' : 'Lo leído del documento en gris, lo que puedes escribir en las casillas y, tras el filete azul, lo que calculará el sistema al confirmar.'}
             acciones={
               <Boton
                 variante="secundario"
                 cargando={agregando}
                 icono={<Plus aria-hidden="true" size={16} />}
-                onClick={nuevaLinea}
+                onClick={manualSinFactura ? () => setEligiendoProducto(true) : nuevaLinea}
               >
-                Añadir una línea
+                {manualSinFactura ? 'Añadir producto' : 'Añadir una línea'}
               </Boton>
             }
             sinRelleno
@@ -414,9 +485,9 @@ export function PaginaRevisionEntrada() {
             )}
             {entrada.lineas.length === 0 ? (
               <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
-                Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
+                {manualSinFactura ? 'Todavía no has añadido productos. Pulsa «Añadir producto», elige del catálogo y completa la cantidad y el costo.' : <>Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
                 hay que indicar el producto, la cantidad, cuántas unidades base trae cada
-                unidad de la factura y el costo.
+                unidad de la factura y el costo.</>}
               </p>
             ) : lineasVisibles.length === 0 ? (
               <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
@@ -455,6 +526,21 @@ export function PaginaRevisionEntrada() {
         )
       )}
 
+      {manualSinFactura && corregible && !nueva && (
+        <section className={estilos.lineas}>
+          <PanelConfirmacion entrada={entrada} alConfirmar={confirmar} alCancelar={cancelar} />
+        </section>
+      )}
+
+      {nueva && (
+        <p className={estilos.explicacion}>La entrada se guarda al añadir el primer producto. Puedes volver al listado sin crear ningún registro.</p>
+      )}
+
+      {eligiendoProducto && (
+        <DialogoAgregarProducto catalogos={catalogos.datos ?? null}
+          alCerrar={() => setEligiendoProducto(false)} alAgregar={agregarProducto} />
+      )}
+
       {lineaDelDialogo && (
         <DialogoProductoLinea
           abierto
@@ -464,6 +550,17 @@ export function PaginaRevisionEntrada() {
           alGuardar={guardarLinea(lineaDelDialogo.id)}
         />
       )}
+
+      <DialogoArchivoRepetido
+        pendiente={repetido}
+        alProceder={sustituirDeTodosModos}
+        alCerrar={() => setRepetido(null)}
+      />
+      <DialogoCancelacion
+        abierto={cancelando}
+        alCerrar={() => setCancelando(false)}
+        alCancelarEntrada={cancelar}
+      />
 
       <Modal abierto={sustitucionAbierta} titulo="Sustituir el documento" alCerrar={cerrarSustitucion}>
         <p className={estilos.explicacion}>

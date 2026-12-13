@@ -277,7 +277,7 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
   - El enlace "Productos" de la ficha regresa al listado con los mismos filtros, orden y página desde los que se abrió la ficha.
   - Un producto inexistente muestra un estado "no encontrado" con enlace al listado.
 - **Formulario de producto:**
-  - Campos agrupados en tres secciones: **Identificación** (código interno, nombre, categoría, descripción), **Inventario** (unidad base, punto de reorden, existencias iniciales, estas solo al crear) y **Códigos de proveedor** (filas).
+  - Campos agrupados en tres secciones: **Identificación** (código interno solo al editar, porque al crear lo asigna el sistema; nombre, categoría, descripción), **Inventario** (unidad base, punto de reorden, existencias iniciales, estas solo al crear) y **Códigos de proveedor** (filas).
   - Los selectores ofrecen solo opciones activas, más el valor actual si ya está desactivado.
   - Los errores del backend (`409`, `422`) se muestran junto al campo. Los de `codigos_proveedor.N.*` van a su fila.
   - Reorden y existencias iniciales empiezan vacíos y son obligatorios. Con un "0" ya escrito, teclear "10" dejaba "100".
@@ -360,7 +360,9 @@ Dos pantallas: el archivador de facturas y la mesa de revisión.
 
 La **bandeja de recepción** va arriba, antes que la tabla: lo primero que se hace aquí es dejar una factura que acaba de llegar con la mercancía. No es el rectángulo de línea discontinua con una nube de todas partes; es una bandeja de papel con el filo de tinta del menú a la izquierda, como la ficha de kárdex. Al arrastrar un archivo encima, el filo se vuelve cinta de señalización amarilla —el mismo amarillo del anillo de foco— y la bandeja "se abre" para recibir. Se puede arrastrar y soltar o elegir el archivo: en una tableta junto a la mercancía, lo segundo es lo único cómodo.
 
-Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Todas), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Historial; el historial son solo las confirmadas y las canceladas no se listan), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+
+Un archivo que ya está en otra entrada abre «Este archivo ya se cargó antes», con «Cargar de todos modos» o «Cancelar»; al cancelar no se guarda nada. Las entradas sin confirmar se cancelan desde su fila, y las que aún no se han leído, también desde la cabecera de su pantalla.
 
 ### Revisión (`/entradas/:id`)
 

@@ -36,6 +36,11 @@
   align-items: start;
 }
 
+.manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .documento,
 .datos {
   display: grid;

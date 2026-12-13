@@ -276,15 +276,15 @@ describe('Página de productos: alta', () => {
 
     // Vacío: los errores aparecen junto a cada campo y no se llama al backend.
     await usuario.click(enviar)
-    expect(within(formulario).getByText('Escribe el código interno.')).toBeInTheDocument()
+    // El código interno no se pide: lo asigna el sistema.
+    expect(within(formulario).queryByLabelText('Código interno')).not.toBeInTheDocument()
     expect(within(formulario).getByText('Escribe el nombre del producto.')).toBeInTheDocument()
     expect(within(formulario).getByText('Elige la unidad en la que se cuentan las existencias.')).toBeInTheDocument()
     // Reorden y existencias iniciales no traen un 0 escrito: se piden de forma explícita.
     expect(within(formulario).getAllByText('Este dato es obligatorio.')).toHaveLength(2)
-    expect(within(formulario).getByLabelText('Código interno')).toHaveAttribute('aria-invalid', 'true')
-    expect(within(formulario).getByLabelText('Código interno')).toHaveFocus()
+    expect(within(formulario).getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(formulario).getByLabelText('Nombre')).toHaveFocus()
 
-    await usuario.type(within(formulario).getByLabelText('Código interno'), 'cem-002')
     await usuario.type(within(formulario).getByLabelText('Nombre'), 'Cemento blanco')
     await usuario.selectOptions(within(formulario).getByLabelText('Unidad base'), 'Saco (sco)')
     // La etiqueta muestra la unidad elegida.
@@ -312,7 +312,7 @@ describe('Página de productos: alta', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cemento blanco' })).toBeInTheDocument()
     const [alta] = llamadasA(espia, 'POST /api/v1/productos')
     expect(alta.cuerpo).toEqual({
-      codigo_interno: 'cem-002',
+      codigo_interno: null,
       nombre: 'Cemento blanco',
       descripcion: null,
       categoria_id: null,
@@ -325,19 +325,18 @@ describe('Página de productos: alta', () => {
     await waitFor(() => expect(llamadasA(espia, 'GET /api/v1/productos/42')).toHaveLength(1))
   })
 
-  it('un 409 del backend (código repetido) se muestra en el formulario', async () => {
+  it('un error del backend en un campo se muestra en el formulario', async () => {
     simularApi({
       ...CATALOGOS,
       'POST /api/v1/productos': () => {
-        const mensaje = 'Ya existe un producto con el código interno «CEM-001».'
-        return respuestaJson({ detail: mensaje, errores: [{ campo: 'codigo_interno', mensaje }] }, 409)
+        const mensaje = 'La unidad de medida no existe o está desactivada.'
+        return respuestaJson({ detail: mensaje, errores: [{ campo: 'unidad_base_id', mensaje }] }, 422)
       },
     })
     const usuario = renderizarEn('/productos')
     await screen.findByText('No hay productos activos')
     await usuario.click(screen.getAllByRole('button', { name: 'Registrar producto' })[0])
     const formulario = await screen.findByRole('form', { name: 'Datos del producto' })
-    await usuario.type(within(formulario).getByLabelText('Código interno'), 'CEM-001')
     await usuario.type(within(formulario).getByLabelText('Nombre'), 'Duplicado')
     await usuario.selectOptions(within(formulario).getByLabelText('Unidad base'), 'Unidad (und)')
     await usuario.type(within(formulario).getByLabelText('Punto de reorden (und)'), '0')
@@ -345,8 +344,8 @@ describe('Página de productos: alta', () => {
     await usuario.click(within(formulario).getByRole('button', { name: 'Registrar producto' }))
 
     // El mensaje aparece en la alerta general y junto al campo, que queda marcado.
-    expect(await within(formulario).findAllByText('Ya existe un producto con el código interno «CEM-001».')).toHaveLength(2)
-    expect(within(formulario).getByLabelText('Código interno')).toHaveAttribute('aria-invalid', 'true')
+    expect(await within(formulario).findAllByText('La unidad de medida no existe o está desactivada.')).toHaveLength(2)
+    expect(within(formulario).getByLabelText('Unidad base')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('form', { name: 'Datos del producto' })).toBeInTheDocument()
   })
 })

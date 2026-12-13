@@ -134,7 +134,6 @@ def test_producto_inexistente_responde_404(api: TestClient) -> None:  # noqa: F8
 @pytest.mark.parametrize(
     "cuerpo",
     [
-        {"nombre": "X", "unidad_base_id": 1},
         {"codigo_interno": "P-1", "unidad_base_id": 1},
         {"codigo_interno": "   ", "nombre": "X", "unidad_base_id": 1},
         {"codigo_interno": "P-1", "nombre": "X"},
@@ -142,7 +141,7 @@ def test_producto_inexistente_responde_404(api: TestClient) -> None:  # noqa: F8
         {"codigo_interno": "P-1", "nombre": "X", "unidad_base_id": 1, "existencias": "5"},
         {"codigo_interno": "P" * 51, "nombre": "X", "unidad_base_id": 1},
     ],
-    ids=["sin_codigo", "sin_nombre", "codigo_en_blanco", "sin_unidad", "punto_negativo", "campo_ajeno", "codigo_largo"],
+    ids=["sin_nombre", "codigo_en_blanco", "sin_unidad", "punto_negativo", "campo_ajeno", "codigo_largo"],
 )
 def test_alta_con_datos_invalidos_responde_422(api: TestClient, motor: Engine, cuerpo: dict) -> None:  # noqa: F811
     crear_unidad(api)
@@ -774,3 +773,50 @@ def test_edicion_rechazada_no_deja_evento_ni_cambios(api: TestClient, motor: Eng
     assert respuesta.status_code == 409
     assert (filas(motor, "SELECT * FROM producto ORDER BY id"), escalar(motor, "SELECT count(*) FROM auditoria")) == antes
     assert api.get(_url(segundo["id"])).json()["nombre"] == "Original"
+
+
+# ---------- código interno asignado por el sistema ----------
+
+
+def _alta_sin_codigo(api: TestClient, unidad: int, nombre: str, **otros: Any):
+    return api.post(URL, json={"nombre": nombre, "unidad_base_id": unidad, **otros})
+
+
+def test_el_sistema_asigna_el_codigo_con_el_prefijo_de_la_categoria(api: TestClient) -> None:  # noqa: F811
+    unidad = crear_unidad(api)
+    categoria = crear_categoria(api, "Fontanería")
+    crear_producto(api, unidad, "FON-005", categoria_id=categoria)
+
+    siguiente = _alta_sin_codigo(api, unidad, "Tubo", categoria_id=categoria).json()
+    otro = _alta_sin_codigo(api, unidad, "Codo", categoria_id=categoria).json()
+    suelto = _alta_sin_codigo(api, unidad, "Varios").json()
+
+    assert [siguiente["codigo_interno"], otro["codigo_interno"]] == ["FON-006", "FON-007"]
+    assert suelto["codigo_interno"] == "GEN-001"
+
+
+def test_el_codigo_asignado_nunca_es_el_del_proveedor(api: TestClient) -> None:  # noqa: F811
+    unidad = crear_unidad(api)
+    proveedor = crear_proveedor(api)
+
+    creado = _alta_sin_codigo(
+        api, unidad, "Tubo", codigos_proveedor=[{"proveedor_id": proveedor, "codigo": "gen-001"}]
+    ).json()
+
+    assert creado["codigo_interno"] == "GEN-002"
+
+
+def test_no_se_admite_como_codigo_interno_el_del_proveedor(api: TestClient) -> None:  # noqa: F811
+    unidad = crear_unidad(api)
+    proveedor = crear_proveedor(api)
+    codigos = [{"proveedor_id": proveedor, "codigo": "010020"}]
+
+    alta = _alta_sin_codigo(api, unidad, "Tubo", codigo_interno="010020", codigos_proveedor=codigos)
+    producto = _alta_sin_codigo(api, unidad, "Tubo", codigos_proveedor=codigos).json()
+    cambio = api.patch(_url(producto["id"]), json={"codigo_interno": "010020"})
+    nuevo_codigo = api.patch(
+        _url(producto["id"]),
+        json={"codigos_proveedor": [*codigos, {"proveedor_id": proveedor, "codigo": producto["codigo_interno"]}]},
+    )
+
+    assert [alta.status_code, cambio.status_code, nuevo_codigo.status_code] == [422, 422, 422]

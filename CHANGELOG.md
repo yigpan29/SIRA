@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Archivo repetido e historial (2026-12-12)
+
+- Cargar (o sustituir por) un archivo que ya está en otra entrada pregunta antes; si se cancela, no se guarda nada.
+- Una factura sin leer ya se puede cancelar, desde su pantalla o desde el listado.
+- La pestaña «Todas» pasa a «Historial» y solo muestra las confirmadas. El módulo Facturas oculta las canceladas salvo que se filtre por ese estado. Nada se borra.
+
+### Cambiado — Código interno de producto (2026-12-12)
+
+- El sistema asigna el código interno al crear un producto (`CEM-005`, `GEN-001`); los formularios de alta ya no lo piden.
+- El código interno no puede ser el del proveedor. Con aprobación de la dirección se renombraron 9 productos existentes (`LUB-001` a `LUB-005`, `GEN-001` a `GEN-004`) y el catálogo inicial usa los nuevos códigos.
+
 ### Cambiado — Líneas leídas de la factura (2026-12-12)
 
 - El código va en una etiqueta bajo el concepto; cantidad e importe se destacan.

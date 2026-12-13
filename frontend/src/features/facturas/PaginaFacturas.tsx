@@ -36,8 +36,8 @@ const PROVEEDORES_POR_PAGINA = 100
 /**
  * Facturas registradas (RF-36, RF-37, RF-39).
  *
- * Aquí solo hay documentos que ya pasaron por una entrada: confirmados, cancelados o
- * revertidos. Un borrador en revisión no es todavía una factura y vive en Entradas de
+ * Aquí solo hay documentos que ya pasaron por una entrada: confirmados o revertidos; los
+ * cancelados se ven al filtrar por ese estado. Un borrador en revisión no es todavía una factura y vive en Entradas de
  * inventario, que es donde se corrige.
  *
  * Los filtros viven en la URL, así que una búsqueda se puede guardar o compartir y el
@@ -289,7 +289,7 @@ export function PaginaFacturas() {
               aplicar({ estado: (evento.target.value || null) as FiltrosUrlFacturas['estado'] })
             }
             opciones={[
-              { valor: '', etiqueta: 'Todos' },
+              { valor: '', etiqueta: 'Sin las canceladas' },
               { valor: 'CONFIRMADA', etiqueta: 'Confirmada' },
               { valor: 'CANCELADA', etiqueta: 'Cancelada' },
               { valor: 'REVERTIDA', etiqueta: 'Revertida' },

@@ -44,6 +44,10 @@ def _aplicar(consulta: Select, filtros: FiltrosFactura) -> Select:
     consulta = consulta.where(Factura.estado.in_(ESTADOS_VISIBLES))
     if filtros.estado is not None:
         consulta = consulta.where(Factura.estado == filtros.estado)
+    else:
+        # Una carga hecha por error y cancelada no debe llenar el historial; se sigue
+        # encontrando al filtrar por «Cancelada».
+        consulta = consulta.where(Factura.estado != EstadoFactura.CANCELADA)
     if filtros.proveedor_id is not None:
         consulta = consulta.where(Factura.proveedor_id == filtros.proveedor_id)
     if filtros.desde is not None:

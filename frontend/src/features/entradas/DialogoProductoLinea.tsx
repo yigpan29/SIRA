@@ -11,6 +11,7 @@ import { useConsulta } from '../../hooks/useConsulta'
 import { conUnidad, errorCantidad } from '../../lib/cantidades'
 import { mensajeDeError, textoOpcional } from '../../lib/erroresFormulario'
 import type { CambiosLinea, LineaEntrada, ProductoPropuesto } from '../../types/entradas'
+import type { ProductoResumen } from '../../types/inventario'
 import { etiquetaOpcion, type CatalogosProducto } from '../productos/useCatalogosProducto'
 import estilos from './DialogoProductoLinea.module.css'
 
@@ -127,16 +128,18 @@ export function DialogoProductoLinea({
  * resto del catálogo solo se llegaba escribiendo, que es justo lo que no se sabe cuando la
  * factura nombra el producto de otra manera.
  */
-function BuscadorProductos({
+export function BuscadorProductos({
   linea,
   catalogos,
   guardando,
   alElegir,
+  mensajeVacio = 'Afina la búsqueda, elige otra categoría o, si el producto todavía no está en el catálogo, regístralo en la otra pestaña.',
 }: {
-  linea: LineaEntrada
+  linea: Pick<LineaEntrada, 'codigo' | 'descripcion' | 'producto_id'>
   catalogos: CatalogosProducto | null
   guardando: boolean
-  alElegir: (productoId: number) => void
+  alElegir: (productoId: number, producto: ProductoResumen) => void
+  mensajeVacio?: string
 }) {
   const [busqueda, setBusqueda] = useState(linea.codigo ?? linea.descripcion ?? '')
   const [categoria, setCategoria] = useState('')
@@ -225,8 +228,7 @@ function BuscadorProductos({
 
           {productos.length === 0 ? (
             <p className={estilos.vacio}>
-              Afina la búsqueda, elige otra categoría o, si el producto todavía no está en el
-              catálogo, regístralo en la otra pestaña.
+              {mensajeVacio}
             </p>
           ) : (
             <>
@@ -239,7 +241,7 @@ function BuscadorProductos({
                         type="button"
                         className={elegido ? estilos.resultadoElegido : estilos.resultado}
                         disabled={guardando || !producto.activo}
-                        onClick={() => alElegir(producto.id)}
+                        onClick={() => alElegir(producto.id, producto)}
                       >
                         <span className={estilos.codigoProducto}>{producto.codigo_interno}</span>
                         <span className={estilos.nombreProducto}>
@@ -285,9 +287,21 @@ function FormularioProductoPropuesto({
   alProponer: (propuesta: ProductoPropuesto) => void
 }) {
   const propuesta = linea.producto_nuevo
-  const [codigoInterno, setCodigoInterno] = useState(propuesta?.codigo_interno ?? linea.codigo ?? '')
   const [nombre, setNombre] = useState(propuesta?.nombre ?? linea.descripcion ?? '')
-  const [unidad, setUnidad] = useState(propuesta ? String(propuesta.unidad_base_id) : '')
+  const [unidadElegida, setUnidadElegida] = useState<string | null>(
+    propuesta ? String(propuesta.unidad_base_id) : null,
+  )
+  const unidadFactura = linea.unidad?.trim().toLocaleLowerCase('es') ?? ''
+  const unidadSugerida = unidadFactura
+    ? catalogos?.unidades.find(
+        (candidata) =>
+          candidata.activo &&
+          [candidata.nombre, candidata.abreviatura].some(
+            (valor) => valor.toLocaleLowerCase('es') === unidadFactura,
+          ),
+      )
+    : null
+  const unidad = unidadElegida ?? (unidadSugerida ? String(unidadSugerida.id) : '')
   const [categoria, setCategoria] = useState(
     propuesta?.categoria_id ? String(propuesta.categoria_id) : '',
   )
@@ -299,7 +313,6 @@ function FormularioProductoPropuesto({
 
   const enviar = () => {
     const problemas: Record<string, string> = {}
-    if (!codigoInterno.trim()) problemas.codigo_interno = 'Este dato es obligatorio.'
     if (!nombre.trim()) problemas.nombre = 'Este dato es obligatorio.'
     if (!unidad) problemas.unidad_base_id = 'Elige la unidad base del producto.'
     const errorReorden = puntoReorden.trim() ? errorCantidad(puntoReorden) : null
@@ -307,7 +320,6 @@ function FormularioProductoPropuesto({
     setErrores(problemas)
     if (Object.keys(problemas).length > 0) return
     alProponer({
-      codigo_interno: codigoInterno.trim(),
       nombre: nombre.trim(),
       unidad_base_id: Number(unidad),
       categoria_id: categoria ? Number(categoria) : null,
@@ -322,18 +334,20 @@ function FormularioProductoPropuesto({
     <div className={estilos.formulario}>
       <p className={estilos.explicacion}>
         El producto se crea <strong>al confirmar la entrada</strong>, junto con su primer
-        movimiento. Mientras tanto queda aquí como propuesta, así que cancelar el borrador
-        no deja productos sueltos en el catálogo.
+        movimiento, y el sistema le asigna entonces su código interno. Mientras tanto queda
+        aquí como propuesta, así que cancelar el borrador no deja productos sueltos en el
+        catálogo.
       </p>
       <div className={estilos.reticula}>
-        <Campo etiqueta="Código interno" error={errores.codigo_interno}>
-          <EntradaTexto value={codigoInterno} onChange={(e) => setCodigoInterno(e.target.value)} />
-        </Campo>
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <EntradaTexto value={nombre} onChange={(e) => setNombre(e.target.value)} />
         </Campo>
-        <Campo etiqueta="Unidad base" error={errores.unidad_base_id}>
-          <Selector value={unidad} onChange={(e) => setUnidad(e.target.value)}>
+        <Campo
+          etiqueta="Unidad base"
+          error={errores.unidad_base_id}
+          ayuda={unidadElegida === null && unidadSugerida ? 'Sugerida según la factura; puedes cambiarla.' : undefined}
+        >
+          <Selector value={unidad} onChange={(e) => setUnidadElegida(e.target.value)}>
             <option value="">Elige una unidad</option>
             {catalogos.unidades.map((u) => (
               <option key={u.id} value={u.id}>

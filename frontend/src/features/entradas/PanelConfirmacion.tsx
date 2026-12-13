@@ -7,6 +7,7 @@ import { DialogoConfirmacion } from '../../components/ui/DialogoConfirmacion'
 import { Tarjeta } from '../../components/ui/Tarjeta'
 import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantidades'
 import type { EntradaDetalle, ResultadoConfirmacion } from '../../types/entradas'
+import { DialogoCancelacion } from './DialogoCancelacion'
 import { InsigniaVariacion } from './InsigniasEntrada'
 import estilos from './PanelConfirmacion.module.css'
 
@@ -123,55 +124,6 @@ export function PanelConfirmacion({
         alCancelarEntrada={alCancelar}
       />
     </Tarjeta>
-  )
-}
-
-/** Cancelar deja el documento registrado como cancelado y no toca el inventario (RF-34). */
-function DialogoCancelacion({
-  abierto,
-  alCerrar,
-  alCancelarEntrada,
-}: {
-  abierto: boolean
-  alCerrar: () => void
-  alCancelarEntrada: (motivo: string) => Promise<void>
-}) {
-  const [motivo, setMotivo] = useState('')
-  return (
-    <DialogoConfirmacion
-      abierto={abierto}
-      titulo="Cancelar la entrada"
-      tono="peligro"
-      textoConfirmar="Cancelar la entrada"
-      descripcion={
-        <>
-          <p className={estilos.explicacion}>
-            La entrada se descarta sin tocar el inventario ni los costos. El documento se conserva
-            como cancelado, y su número vuelve a quedar libre.
-          </p>
-          <label className={estilos.etiquetaMotivo} htmlFor="motivo-cancelacion">
-            Motivo (opcional)
-          </label>
-          <input
-            id="motivo-cancelacion"
-            className={estilos.entradaMotivo}
-            value={motivo}
-            maxLength={500}
-            placeholder="Por ejemplo: la mercancía no llegó"
-            onChange={(evento) => setMotivo(evento.target.value)}
-          />
-        </>
-      }
-      alConfirmar={async () => {
-        await alCancelarEntrada(motivo.trim())
-        setMotivo('')
-        alCerrar()
-      }}
-      alCancelar={() => {
-        setMotivo('')
-        alCerrar()
-      }}
-    />
   )
 }
 

@@ -118,15 +118,23 @@ def archivo(nombre: str = "factura-ficticia.pdf") -> tuple[str, bytes, str]:
     return nombre, ruta.read_bytes(), tipos[ruta.suffix]
 
 
-def cargar(api: TestClient, nombre: str = "factura-ficticia.pdf", contenido: bytes | None = None):
+def cargar(
+    api: TestClient,
+    nombre: str = "factura-ficticia.pdf",
+    contenido: bytes | None = None,
+    **parametros: Any,
+):
     nombre_archivo, datos, tipo = archivo(nombre)
     return api.post(
-        URL, files={"archivo": (nombre_archivo, contenido if contenido is not None else datos, tipo)}
+        URL,
+        files={"archivo": (nombre_archivo, contenido if contenido is not None else datos, tipo)},
+        params=parametros,
     )
 
 
 def cargar_ok(api: TestClient, nombre: str = "factura-ficticia.pdf") -> dict[str, Any]:
-    respuesta = cargar(api, nombre)
+    # Varias pruebas cargan dos veces la misma factura ficticia: se pide expresamente.
+    respuesta = cargar(api, nombre, permitir_repetido=True)
     assert respuesta.status_code == 201, respuesta.text
     return respuesta.json()
 
@@ -526,6 +534,42 @@ def test_el_mismo_archivo_cargado_dos_veces_se_advierte(
     avisos = avisos_de(resultado, "ARCHIVO_REPETIDO")
     assert len(avisos) == 1
     assert avisos[0]["entrada_id"] == primera["id"]
+
+
+def test_cargar_un_archivo_repetido_pide_confirmacion_y_no_guarda_nada(
+    api: TestClient, motor: Engine
+) -> None:
+    primera = cargar_ok(api)
+
+    respuesta = cargar(api)
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert respuesta.json()["errores"][0]["campo"] == "archivo"
+    assert f"entrada n.º {primera['id']}" in respuesta.json()["detail"]
+    assert escalar(motor, "SELECT count(*) FROM entrada") == 1
+    assert escalar(motor, "SELECT count(*) FROM archivo_factura") == 1
+
+
+def test_un_archivo_cuya_entrada_se_cancelo_se_carga_sin_preguntar(api: TestClient) -> None:
+    primera = cargar_ok(api)
+    api.post(f"{URL}/{primera['id']}/cancelar")
+
+    assert cargar(api).status_code == 201
+
+
+def test_sustituir_por_un_archivo_de_otra_entrada_pide_confirmacion(api: TestClient) -> None:
+    cargar_ok(api, "factura-ficticia.png")
+    entrada = cargar_ok(api, "factura-ficticia.pdf")
+    nombre, datos, tipo = archivo("factura-ficticia.png")
+    url = f"{URL}/{entrada['id']}/archivo"
+
+    rechazado = api.post(url, files={"archivo": (nombre, datos, tipo)})
+    confirmado = api.post(
+        url, files={"archivo": (nombre, datos, tipo)}, params={"permitir_repetido": True}
+    )
+
+    assert rechazado.status_code == 409, rechazado.text
+    assert confirmado.status_code == 200, confirmado.text
 
 
 def test_dos_borradores_con_el_mismo_numero_se_advierten(

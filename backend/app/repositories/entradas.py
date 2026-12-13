@@ -134,7 +134,7 @@ def archivo_de_entrada(bd: Session, entrada_id: int) -> ArchivoFactura | None:
 
 
 def entradas_con_el_mismo_archivo(
-    bd: Session, hash_sha256: str, *, excepto_entrada_id: int
+    bd: Session, hash_sha256: str, *, excepto_entrada_id: int | None = None
 ) -> list[Entrada]:
     """Otras entradas cuyo documento tiene exactamente el mismo contenido (RF-25).
 
@@ -147,7 +147,7 @@ def entradas_con_el_mismo_archivo(
             .join(ArchivoFactura, ArchivoFactura.entrada_id == Entrada.id)
             .where(
                 ArchivoFactura.hash_sha256 == hash_sha256,
-                Entrada.id != excepto_entrada_id,
+                Entrada.id != (excepto_entrada_id or 0),
                 Entrada.estado != EstadoEntrada.CANCELADA,
             )
             .options(selectinload(Entrada.factura))

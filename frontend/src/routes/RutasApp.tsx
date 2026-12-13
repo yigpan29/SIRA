@@ -56,7 +56,8 @@ export function RutasApp() {
             )
           })}
           <Route path="/productos/:id" element={<PaginaDetalleProducto />} />
-          <Route path="/entradas/:id" element={<PaginaRevisionEntrada />} />
+          <Route path="/entradas/nueva" element={<PaginaRevisionEntrada key="nueva" nueva />} />
+          <Route path="/entradas/:id" element={<PaginaRevisionEntrada key="existente" />} />
           <Route path="/facturas/:id" element={<PaginaFactura />} />
           {CatalogoComponentes && (
             <Route

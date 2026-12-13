@@ -914,3 +914,27 @@ Decisiones y por qué:
 - **Resultado:** `TablaLineasLeidas` y sus estilos rediseñados, sin cambios de datos ni de backend.
 - **Evidencia:** Vitest 469 pruebas superadas; `tsc -b` y `oxlint` sin errores. Revisión visual en escritorio y móvil con datos simulados dentro de la página, sin tocar la base.
 - **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: código interno asignado por el sistema
+
+- **Herramienta:** Claude Code.
+- **Tarea:** que el código interno sea distinto del código del proveedor y único (pedido de la dirección).
+- **Resultado:** `services/productos` genera `PREFIJO-NNN` con bloqueo por prefijo y rechaza el código del proveedor; formularios de alta sin el campo. Sin migración ni cambios en datos existentes.
+- **Evidencia:** pytest backend 581 pruebas superadas; Vitest 471; `tsc -b` y `oxlint` sin errores.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: renombrado de códigos existentes
+
+- **Herramienta:** Claude Code.
+- **Tarea:** quitar el código del proveedor del código interno de 9 productos (aprobado por la dirección).
+- **Resultado:** renombrados con `services/productos.actualizar`, así que quedan en auditoría; catálogo inicial actualizado.
+- **Evidencia:** consulta en PostgreSQL: 32 productos, 32 códigos distintos, ninguno igual a un código de su proveedor; existencias sin cambios.
+- **Revisión humana:** pendiente.
+
+## 2026-12-12 — Issue 06: archivo repetido e historial limpio
+
+- **Herramienta:** Claude Code.
+- **Tarea:** preguntar antes de cargar un archivo repetido y evitar que las cargas erróneas llenen el historial (pedido de la dirección).
+- **Resultado:** `409` con confirmación y `permitir_repetido`; cancelar disponible en facturas sin leer y en el listado; pestaña «Historial» solo con confirmadas; Facturas oculta las canceladas por omisión. Sin migración ni borrado de datos.
+- **Evidencia:** pytest backend 584 superadas; Vitest 475; `tsc -b` y `oxlint` sin errores; listado y aviso vistos en el navegador con datos ficticios.
+- **Revisión humana:** pendiente.

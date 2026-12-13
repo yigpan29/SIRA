@@ -92,7 +92,8 @@ export interface VariacionCosto {
 
 /** Producto que se dará de alta al confirmar la entrada (RF-29). */
 export interface ProductoPropuesto {
-  codigo_interno: string
+  /** Sin él, el sistema asigna uno al confirmar. */
+  codigo_interno?: string | null
   nombre: string
   descripcion?: string | null
   categoria_id?: number | null
@@ -268,6 +269,7 @@ export interface EntradaManualNueva {
   motivo?: string | null
   proveedor_id?: number | null
   proveedor_nuevo?: ProveedorPropuesto | null
+  lineas?: LineaNueva[]
 }
 
 /** Qué le hizo la confirmación a una línea: cuánto entró y a qué costo (RF-33). */

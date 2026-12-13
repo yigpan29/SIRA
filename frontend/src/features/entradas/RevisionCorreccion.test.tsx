@@ -59,6 +59,94 @@ async function cargada() {
 }
 
 describe('Corrección de una entrada en revisión', () => {
+  it('abrir una entrada manual y volver no crea registros', async () => {
+    const espia = simularApi(conEntrada(entradaDetalle(), {
+      'GET /api/v1/entradas': () => respuestaJson(PAGINA_VACIA),
+    }))
+    const usuario = renderizar('/entradas')
+    await usuario.click(await screen.findByRole('button', { name: 'Entrada sin factura' }))
+    await screen.findByRole('heading', { name: 'Nueva entrada manual' })
+    await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Material recibido')
+    await usuario.tab()
+    expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(0)
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/NaN')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
+    await usuario.click(within(principal()).getByRole('link', { name: 'Entradas de inventario' }))
+    await screen.findByRole('button', { name: 'Entrada sin factura' })
+    expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(0)
+  })
+
+  it('guarda la entrada manual con su primer producto en una sola petición', async () => {
+    const espia = simularApi(conEntrada(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), {
+      'GET /api/v1/productos': () => respuestaJson({ ...PAGINA_VACIA, elementos: [productoResumen()], total: 1 }),
+      'POST /api/v1/entradas/manual': () => respuestaJson(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), 201),
+    }))
+    const usuario = renderizar('/entradas/nueva')
+    await screen.findByRole('heading', { name: 'Nueva entrada manual' })
+    await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Compra de material')
+    await usuario.tab()
+    await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
+    let dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /Ferretería El Clavo/ }))
+    await usuario.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /CEM-001/ }))
+    await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (sco)'), '3')
+    await usuario.type(within(dialogo).getByLabelText('Costo por sco ($)'), '5')
+    expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(0)
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
+    await screen.findByRole('heading', { name: 'Entrada n.º 1' })
+    expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(1)
+    expect(llamadasA(espia, 'POST /api/v1/entradas/manual')[0].cuerpo).toMatchObject({
+      motivo: 'Compra de material', proveedor_id: 7,
+      lineas: [{ producto_id: 5, cantidad: '3', costo_unitario: '5' }],
+    })
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+  })
+
+  it('permite elegir proveedor y añadir metros desde el catálogo en una entrada manual', async () => {
+    const producto = productoResumen({ unidad_base: { id: 4, nombre: 'Metro', abreviatura: 'm', activo: true } })
+    const manual = entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null, lineas: [] })
+    const espia = simularApi(conEntrada(manual, {
+      'GET /api/v1/productos': () => respuestaJson({ ...PAGINA_VACIA, elementos: [producto], total: 1 }),
+      'POST /api/v1/entradas/1/lineas': () => respuestaJson(manual),
+      'PATCH /api/v1/entradas/1': () => respuestaJson({ ...manual, proveedor: proveedor() }),
+    }))
+    const usuario = renderizar()
+    await screen.findByLabelText('Motivo de la entrada')
+    expect(screen.queryByRole('button', { name: 'Cargar factura' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('N.º de factura')).not.toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
+    let dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /Ferretería El Clavo/ }))
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1')[0].cuerpo).toEqual({ proveedor_id: 7, proveedor_nuevo: null })
+
+    await usuario.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    dialogo = await screen.findByRole('dialog')
+    await usuario.click(await within(dialogo).findByRole('button', { name: /CEM-001/ }))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(within(dialogo).getByText('Escribe la cantidad que recibiste.')).toBeInTheDocument()
+    await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (m)'), '100.5')
+    await usuario.type(within(dialogo).getByLabelText('Costo por m ($)'), '2.25')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')[0].cuerpo).toEqual({
+      producto_id: 5, descripcion: producto.nombre, codigo: 'CEM-001', cantidad: '100.5',
+      unidad: 'm', factor_conversion: '1', costo_unitario: '2.25', descuento: '0', tipo_costo: 'NORMAL',
+    })
+  })
+
+  it('cerrar el catálogo de la entrada manual no crea líneas vacías', async () => {
+    const espia = simularApi(conEntrada(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null, lineas: [] })))
+    const usuario = renderizar()
+    await screen.findByLabelText('Motivo de la entrada')
+    await usuario.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar' }))
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('corrige un dato de la factura al salir del campo, sin tocar el resto (RF-28)', async () => {
     const espia = simularApi(
       conEntrada(entradaDetalle(), {
@@ -315,7 +403,6 @@ describe('Corrección de una entrada en revisión', () => {
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
       producto_nuevo: {
-        codigo_interno: 'CEM-42',
         nombre: 'Cemento gris 42.5 kg',
         unidad_base_id: 2,
         categoria_id: null,
@@ -326,6 +413,35 @@ describe('Corrección de una entrada en revisión', () => {
     })
     // Al volver, la línea dice que ese producto se registrará.
     expect(await screen.findByText('Se registrará')).toBeInTheDocument()
+  })
+
+  it('sugiere Unidad cuando la factura indica und al registrar un producto nuevo', async () => {
+    const espia = simularApi(
+      conEntrada(
+        entradaDetalle({ lineas: [lineaEntrada({ unidad: 'und' })] }),
+        {
+          'GET /api/v1/unidades': () =>
+            respuestaJson([
+              { id: 1, nombre: 'Unidad', abreviatura: 'und', activo: true },
+              { id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true },
+            ]),
+          'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(entradaLista()),
+        },
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    await usuario.click(screen.getByRole('button', { name: 'Elegir el producto de la línea 1' }))
+    const dialogo = await screen.findByRole('dialog')
+    await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
+
+    expect(await within(dialogo).findByLabelText('Unidad base')).toHaveValue('1')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toMatchObject({
+      producto_nuevo: { unidad_base_id: 1 },
+    })
   })
 
   it('elige el proveedor de la entrada; la IA no lo asigna (RN-01, RF-28)', async () => {
