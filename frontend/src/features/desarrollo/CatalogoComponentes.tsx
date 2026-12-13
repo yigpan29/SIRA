@@ -23,7 +23,7 @@ import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
 import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useAvisos } from '../../components/ui/contextoAvisos'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
-import type { AlertaExistencias } from '../../types/alertas'
+import type { Alertas } from '../../types/alertas'
 import estilos from './CatalogoComponentes.module.css'
 
 interface FilaDemo {
@@ -40,10 +40,37 @@ const FILAS_DEMO: FilaDemo[] = [
   { codigo: 'DEMO-03', nombre: 'Producto de demostración C', existencias: '65,00', reorden: '20,00', estado: 'exito' },
 ]
 
-const ALERTAS_DEMO: AlertaExistencias[] = [
-  { id: 1, titulo: 'Producto de demostración A', detalle: '0 de 20 und', nivel: 'critica' },
-  { id: 2, titulo: 'Producto de demostración B', detalle: '15 de 20 und', nivel: 'advertencia' },
-]
+const UNIDAD_DEMO = { id: 1, nombre: 'unidad', abreviatura: 'und', activo: true }
+
+const ALERTAS_DEMO: Alertas = {
+  total: 2,
+  criticas: 1,
+  advertencias: 1,
+  alertas: [
+    {
+      producto_id: 1,
+      codigo_interno: 'DEMO-01',
+      nombre: 'Producto de demostración A',
+      unidad_base: UNIDAD_DEMO,
+      existencias: '0.0000',
+      punto_reorden: '20.0000',
+      faltante: '20.0000',
+      estado: 'AGOTADO',
+      nivel: 'CRITICA',
+    },
+    {
+      producto_id: 2,
+      codigo_interno: 'DEMO-02',
+      nombre: 'Producto de demostración B',
+      unidad_base: UNIDAD_DEMO,
+      existencias: '15.0000',
+      punto_reorden: '20.0000',
+      faltante: '5.0000',
+      estado: 'REABASTECER',
+      nivel: 'ADVERTENCIA',
+    },
+  ],
+}
 
 const COLUMNAS: ColumnaTabla<FilaDemo>[] = [
   { clave: 'codigo', encabezado: 'Código', celda: (f) => f.codigo },

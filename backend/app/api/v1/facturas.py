@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.api import presentacion
 from app.api.documentos import MENSAJE_SIN_ARCHIVO, directorio_archivos, respuesta_de_documento
 from app.db.session import obtener_sesion
 from app.models.enums import EstadoFactura
@@ -36,22 +37,8 @@ def _proveedor_breve(proveedor: Any) -> ProveedorBreve | None:
 
 
 def _resumen(resumen: facturas.ResumenFactura) -> FacturaResumen:
-    factura = resumen.factura
-    return FacturaResumen(
-        id=factura.id,
-        entrada_id=factura.entrada_id,
-        numero_original=factura.numero_original,
-        fecha=factura.fecha,
-        proveedor=_proveedor_breve(factura.proveedor),
-        subtotal=factura.subtotal,
-        descuento=factura.descuento,
-        impuesto=factura.impuesto,
-        total=factura.total,
-        estado=factura.estado.value,
-        total_lineas=resumen.total_lineas,
-        lineas_incluidas=resumen.lineas_incluidas,
-        tiene_archivo=resumen.tiene_archivo,
-    )
+    """La misma fila que el dashboard y el reporte de facturas (`api/presentacion`)."""
+    return presentacion.factura_resumen(resumen)
 
 
 def _linea(linea: facturas.LineaFactura) -> LineaFacturaSalida:

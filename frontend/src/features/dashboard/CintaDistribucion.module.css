@@ -1,0 +1,131 @@
+/*
+ * Cinta medidora de la distribución por estado (RF-05). Una sola barra continua, como la
+ * regla de un medidor de almacén: se lee de un vistazo cuánto está en orden y cuánto no.
+ * Los colores son los semánticos de los estados, los mismos de sus insignias; el texto y
+ * el icono de la leyenda dicen lo mismo sin depender del color (PRD §11).
+ */
+
+.distribucion {
+  display: grid;
+  gap: var(--e-4);
+}
+
+.cinta {
+  display: flex;
+  height: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel-tenue);
+}
+
+.tramo {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  flex-basis: 0;
+  color: var(--papel);
+  text-decoration: none;
+  transition: filter var(--duracion-corta);
+}
+
+.tramo + .tramo {
+  border-left: 1px solid rgba(252, 252, 251, 0.5);
+}
+
+.tramo:hover {
+  filter: brightness(1.12);
+}
+
+.tramo[data-estado='AGOTADO'] {
+  background: var(--rojo-sello);
+}
+
+.tramo[data-estado='REABASTECER'] {
+  background: var(--ambar-borde);
+}
+
+.tramo[data-estado='DISPONIBLE'] {
+  background: var(--verde-conforme);
+}
+
+.cifraTramo {
+  overflow: hidden;
+  padding: 0 var(--e-1);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leyenda {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.renglon {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr auto 3rem;
+  align-items: center;
+  gap: var(--e-2);
+  padding: var(--e-2) var(--e-2);
+  border-radius: var(--radio-control);
+  color: var(--grafito);
+  text-decoration: none;
+}
+
+.renglon:hover {
+  background: var(--papel-tenue);
+}
+
+.marca {
+  display: grid;
+  place-items: center;
+}
+
+.marca svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.renglon[data-estado='AGOTADO'] .marca {
+  color: var(--rojo-sello);
+}
+
+.renglon[data-estado='REABASTECER'] .marca {
+  color: var(--ambar);
+}
+
+.renglon[data-estado='DISPONIBLE'] .marca {
+  color: var(--verde-conforme);
+}
+
+.renglon[data-estado='INACTIVO'] .marca {
+  color: var(--grafito-suave);
+}
+
+.etiqueta {
+  font-size: var(--texto-s);
+}
+
+.cantidad {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.proporcion {
+  color: var(--grafito-suave);
+  font-size: var(--texto-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.vacio {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}

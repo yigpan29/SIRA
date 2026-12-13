@@ -150,7 +150,13 @@ class MovimientoSalida(BaseModel):
 
 
 class ResultadoMovimientoSalida(BaseModel):
-    """Respuesta de un movimiento registrado: lo que la pantalla necesita mostrar."""
+    """Respuesta de un movimiento registrado: lo que la pantalla necesita mostrar.
+
+    `estado_anterior` y `estado_existencias` vienen los dos calculados por el backend. Si
+    difieren, el movimiento acaba de generar o de resolver una alerta de reabastecimiento y
+    la interfaz lo anuncia (RF-08, RN-22, RN-24). Se envían los dos para que el frontend no
+    tenga que comparar existencias con el punto de reorden ni fiarse de la fila que tenía
+    cargada (RN-25)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -160,4 +166,5 @@ class ResultadoMovimientoSalida(BaseModel):
     cantidad: CantidadSalida
     existencias_anterior: CantidadSalida
     existencias_posterior: CantidadSalida
+    estado_anterior: EstadoExistencias
     estado_existencias: EstadoExistencias

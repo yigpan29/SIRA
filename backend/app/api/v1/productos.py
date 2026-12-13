@@ -144,18 +144,8 @@ ERRORES_NEGOCIO = (
 
 
 def _resumen(producto: Producto) -> ProductoResumen:
-    return ProductoResumen(
-        id=producto.id,
-        codigo_interno=producto.codigo_interno,
-        nombre=producto.nombre,
-        categoria=producto.categoria,
-        unidad_base=producto.unidad_base,
-        existencias=producto.existencias,
-        punto_reorden=producto.punto_reorden,
-        costo_habitual=producto.costo_habitual,
-        activo=producto.activo,
-        estado_existencias=reorden.estado_de_producto(producto),
-    )
+    """La misma fila que ven el dashboard y el reporte de inventario (`api/presentacion`)."""
+    return presentacion.producto_resumen(producto)
 
 
 def _detalle(producto: Producto) -> ProductoDetalle:
@@ -271,26 +261,8 @@ def comparar_costo(
 
 
 def _costo_historico(fila: HistorialCosto) -> CostoHistoricoSalida:
-    """Fila del historial con su origen: proveedor, entrada y factura cuando la haya.
-
-    La variación sale de `costos.comparar`, no de una resta escrita aquí: el historial
-    guarda los dos costos y la aritmética vive en un solo sitio (AGENTS §5)."""
-    detalle = fila.entrada_detalle
-    entrada = detalle.entrada if detalle is not None else None
-    factura = entrada.factura if entrada is not None else None
-    return CostoHistoricoSalida(
-        id=fila.id,
-        fecha=fila.fecha,
-        tipo=fila.tipo,
-        estado=fila.estado,
-        moneda=fila.moneda,
-        proveedor=ProveedorBreve.model_validate(fila.proveedor) if fila.proveedor else None,
-        factura=FacturaBreve.model_validate(factura) if factura is not None else None,
-        entrada_id=entrada.id if entrada is not None else None,
-        variacion=presentacion.variacion_salida(
-            costos.comparar(fila.costo_anterior, fila.costo_nuevo, tipo=fila.tipo)
-        ),
-    )
+    """La misma fila que el reporte de variaciones de costos (`api/presentacion`)."""
+    return presentacion.costo_historico(fila)
 
 
 @router.get(

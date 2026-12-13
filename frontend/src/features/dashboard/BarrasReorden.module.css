@@ -1,0 +1,133 @@
+/*
+ * Existencias frente al punto de reorden (RF-06) y listado de reabastecimiento (RF-07) en
+ * el mismo renglón. La barra se lee como una varilla de medir: la línea de puntos es el
+ * punto de reorden y está siempre en el mismo sitio del carril, de modo que se ve de un
+ * vistazo quién está más lejos de alcanzarlo. Las cifras acompañan siempre a la barra: el
+ * gráfico no es la única forma de leer el dato (PRD §11).
+ */
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.1fr) minmax(10rem, 1.6fr) auto;
+  align-items: center;
+  gap: var(--e-3) var(--e-4);
+  padding: var(--e-3) 0;
+}
+
+.fila + .fila {
+  border-top: 1px solid var(--linea-suave);
+}
+
+.producto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--grafito);
+  text-decoration: none;
+}
+
+.nombre {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.producto:hover .nombre {
+  color: var(--azul-calco-hundido);
+  text-decoration: underline;
+}
+
+.codigo {
+  color: var(--grafito-suave);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  letter-spacing: 0.02em;
+}
+
+.medida {
+  display: grid;
+  gap: var(--e-1);
+}
+
+.carril {
+  position: relative;
+  height: 0.875rem;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 2px;
+  background: var(--papel-tenue);
+}
+
+.barra {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  transition: width var(--duracion);
+}
+
+.carril[data-estado='AGOTADO'] .barra {
+  background: var(--rojo-sello);
+}
+
+.carril[data-estado='REABASTECER'] .barra {
+  background: var(--ambar-borde);
+}
+
+.carril[data-estado='DISPONIBLE'] .barra {
+  background: var(--verde-conforme);
+}
+
+/* La línea del punto de reorden: la que hay que volver a cruzar. */
+.marca {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 0;
+  border-left: 2px dashed var(--tinta);
+}
+
+.cifras {
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hay {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.de {
+  color: var(--grafito-suave);
+}
+
+.estado {
+  justify-self: end;
+}
+
+/* Estrecho: el producto y su estado arriba, la medida debajo a todo el ancho. */
+@media (max-width: 720px) {
+  .fila {
+    grid-template-columns: 1fr auto;
+  }
+
+  .producto {
+    grid-area: 1 / 1;
+  }
+
+  .estado {
+    grid-area: 1 / 2;
+  }
+
+  .medida {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}

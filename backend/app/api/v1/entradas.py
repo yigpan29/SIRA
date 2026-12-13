@@ -734,6 +734,8 @@ def confirmar(
                 cantidad_base=linea.cantidad_base,
                 existencias_anterior=linea.existencias_anterior,
                 existencias_posterior=linea.existencias_posterior,
+                estado_anterior=linea.estado_anterior,
+                estado_posterior=linea.estado_posterior,
                 costo_neto=linea.costo_neto,
                 tipo_costo=linea.tipo_costo.value,
                 variacion=_variacion(linea.variacion),

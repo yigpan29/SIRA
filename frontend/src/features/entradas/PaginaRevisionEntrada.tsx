@@ -42,6 +42,8 @@ import type {
   ResultadoConfirmacion,
 } from '../../types/entradas'
 import { useCatalogosProducto } from '../productos/useCatalogosProducto'
+import { avisoCambiosEstado } from '../alertas/avisoCambioEstado'
+import { useAlertas } from '../alertas/contextoAlertas'
 import { DatoLeido } from './DatoLeido'
 import { DatosEntradaEditables } from './DatosEntradaEditables'
 import { esArchivoRepetido, type ArchivoPendiente } from './archivoRepetido'
@@ -136,6 +138,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   const [borradorLocal, setBorradorLocal] = useState(borradorManualLocal)
   const [archivoManualPendiente, setArchivoManualPendiente] = useState<File | null>(null)
   const { avisar } = useAvisos()
+  const { recargar: recargarAlertas } = useAlertas()
 
   const [procesando, setProcesando] = useState(false)
   const [errorProceso, setErrorProceso] = useState<string | null>(null)
@@ -263,6 +266,22 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         ? 'No se volvió a sumar nada al inventario.'
         : 'Las existencias y los costos ya están actualizados.',
     })
+    if (!registrada.ya_estaba_confirmada) {
+      // Qué productos cruzaron su punto de reorden al entrar la mercancía (RF-08). Los
+      // estados los devuelve la confirmación: aquí no se compara nada (RN-25).
+      const cambio = avisoCambiosEstado(
+        registrada.lineas.map((aplicada) => ({
+          nombre:
+            registrada.entrada.lineas.find((linea) => linea.id === aplicada.linea_id)?.producto
+              ?.nombre ?? 'Un producto',
+          anterior: aplicada.estado_anterior,
+          posterior: aplicada.estado_posterior,
+        })),
+      )
+      if (cambio) avisar(cambio)
+      // El contador de la campana mira las mismas existencias (RN-22).
+      recargarAlertas()
+    }
   }
 
   const cancelar = async (motivo: string) => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { ErrorApi } from '../../api/cliente'
+import { useAlertas } from '../../features/alertas/contextoAlertas'
 import { useSesion } from '../../features/autenticacion/contextoSesion'
 import { Boton } from '../ui/Boton'
 import { BotonIcono } from '../ui/BotonIcono'
@@ -35,6 +36,9 @@ export function LayoutPrincipal() {
   const rutaAnterior = useRef(pathname)
   const restaurarFoco = useRef(false)
   const { estado: estadoSesion, cerrar } = useSesion()
+  // Alertas vigentes de existencias (RF-08). Las recarga cada operación que mueve
+  // existencias, desde `useAlertas().recargar`.
+  const { alertas } = useAlertas()
   const { avisar } = useAvisos()
   const [cerrandoSesion, setCerrandoSesion] = useState(false)
   const identificador = estadoSesion.fase === 'autenticada' ? estadoSesion.sesion.identificador : null
@@ -133,8 +137,7 @@ export function LayoutPrincipal() {
           )}
           {(esMovil || contraido) && <span className={estilos.marca}>SIRA</span>}
           <div className={estilos.herramientas}>
-            {/* RF-08: la fuente de alertas llega con la issue 08; hasta entonces, sin datos. */}
-            <Campana alertas={null} />
+            <Campana alertas={alertas} />
             {!esMovil && identificador && (
               <span className={estilos.cuenta}>
                 <span className="solo-lectores">Sesión iniciada como </span>

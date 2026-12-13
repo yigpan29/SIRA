@@ -4,6 +4,63 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Dashboard, puntos de reorden, alertas y reportes (issue 08, 2026-12-13)
+
+**Dashboard (`/dashboard`, RF-03 a RF-07).** Primera pantalla de la aplicación, ordenada por
+urgencia y no por el orden del PRD: qué hay que reabastecer hoy, después el recuento del
+catálogo y la distribución por estado, y al final las facturas y las variaciones de costo
+recientes. Todo llega en **una sola consulta**, así que las cifras, los gráficos y las listas
+corresponden al mismo instante de la base de datos.
+
+- **Recuento del inventario:** productos activos con su desglose (disponibles, por reabastecer,
+  agotados), proveedores activos y facturas registradas. Cada renglón abre su módulo **con el
+  filtro ya aplicado**.
+- **Distribución por estado:** una cinta con un tramo proporcional por estado, con cifra y
+  porcentaje; cada tramo abre Productos con ese estado filtrado.
+- **Existencias frente al punto de reorden:** un carril por producto, con la marca del umbral
+  siempre en el mismo sitio, sus cifras («15 de 20 sco») y el enlace a su ficha. Es a la vez el
+  listado de productos que requieren reabastecimiento.
+- Sin alertas lo dice con una frase; con el catálogo vacío invita a darlo de alta en lugar de
+  mostrar ceros.
+
+**Alertas de existencias (RF-08).** La campana de la barra superior, que existía sin fuente
+desde la issue 03, ya muestra las alertas reales: contador con el total vigente, las más
+urgentes primero (críticas antes que advertencias y, dentro de cada nivel, lo que está más
+lejos de su punto de reorden), cada una con su situación redactada y su nivel con icono y
+texto, y enlace a la ficha del producto. Una alerta **no se crea ni se descarta**: se calcula
+al consultar, hay como máximo una por producto y desaparece sola cuando las existencias
+superan el punto de reorden. Los productos desactivados no generan alertas.
+
+- **Aviso de cambio de estado:** una salida, un ajuste o una entrada confirmada que cruce el
+  punto de reorden lo dice en un aviso propio, y la campana se actualiza en el momento. Una
+  confirmación que cambie varios productos resume en un aviso.
+
+**Reportes (`/reportes`, RF-45 a RF-47).** Los tres del PRD, en pestañas dentro de una sola
+pantalla, con sus filtros guardados en la URL:
+
+- **Inventario y puntos de reorden:** existencias, punto de reorden, costo habitual y estado,
+  con pestañas por estado y filtros de categoría y proveedor.
+- **Facturas registradas:** por proveedor, por producto y por período (la fecha impresa en el
+  documento).
+- **Variaciones de costos:** aumentos, disminuciones y promociones, con filtros de producto,
+  proveedor, tipo de costo y período.
+
+Los tres son las consultas de sus módulos con los filtros del reporte, así que sus cifras son
+las de Productos, Facturas y el historial de costos por construcción. La exportación a Excel y
+PDF (RF-48) es complementaria y no está implementada.
+
+**Nuevas rutas de API:** `GET /dashboard`, `GET /alertas`, `GET /reportes/inventario`,
+`GET /reportes/facturas` y `GET /reportes/variaciones-costo`, todas privadas y de solo lectura.
+`POST /productos/{id}/movimientos` devuelve además `estado_anterior`, y
+`POST /entradas/{id}/confirmar` devuelve `estado_anterior` y `estado_posterior` por línea.
+
+**Sin migración y sin dependencias nuevas.** Las alertas y el estado de reorden se calculan en
+la consulta con la única función que los decide (`services/reorden`), que es la misma que usan
+el listado de productos, los filtros, la campana y los reportes; no hay tabla de alertas ni
+tareas programadas. Los dos gráficos están hechos con CSS y aritmética en `BigInt`: no se
+añadió biblioteca de gráficos, porque elegirla sigue siendo una decisión pendiente de la
+dirección del proyecto.
+
 ### Cambiado — Instrucciones de lectura de facturas escaneadas (issue 05, 2026-12-13)
 
 - **Las instrucciones del modelo distinguen las columnas de precio.** El costo unitario es el precio de una unidad antes del descuento de la fila y el importe es el de la línea entera, ya descontado y sin impuestos, nunca el precio de una unidad ni la columna de total que incluye el impuesto.

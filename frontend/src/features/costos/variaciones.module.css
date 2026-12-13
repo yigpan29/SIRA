@@ -1,0 +1,97 @@
+/*
+ * Columnas de una variación de costo, compartidas por la ficha del producto (issue 07) y
+ * por el reporte de variaciones (issue 08). Sin voz propia: es la misma tabla de albarán
+ * del resto del sistema. Lo único que destaca es la cifra del costo pagado, en DIN, porque
+ * es el dato que se viene a buscar; la variación la dice su insignia.
+ */
+
+.fecha {
+  white-space: nowrap;
+}
+
+.tenue {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+  font-weight: 400;
+}
+
+.producto {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--azul-calco-hundido);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.producto:hover .nombre {
+  text-decoration: underline;
+}
+
+.codigo {
+  color: var(--grafito-suave);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.origen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  color: var(--azul-calco-hundido);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.origen:hover {
+  text-decoration: underline;
+}
+
+.cifra {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* El costo pagado: la cifra que se viene a consultar. */
+.cifraFuerte {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+.costo,
+.variacion {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--e-1);
+}
+
+/* El importe de la variación. El signo y la insignia dicen lo mismo que el color. */
+.sube,
+.baja {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sube {
+  color: var(--rojo-sello);
+}
+
+.baja {
+  color: var(--verde-conforme);
+}
+
+/* Teléfono: cada fila es una ficha (Tabla.module.css) y los valores se alinean al inicio. */
+@media (max-width: 600px) {
+  .costo,
+  .variacion {
+    align-items: flex-start;
+  }
+}

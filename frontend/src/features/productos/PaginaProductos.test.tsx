@@ -513,6 +513,46 @@ describe('Página de productos: operaciones desde la fila', () => {
     expect(screen.queryByRole('form', { name: 'Registrar salida' })).not.toBeInTheDocument()
   })
 
+  it('una salida que deja el producto agotado lo avisa y actualiza la campana', async () => {
+    const espia = simularApi({
+      ...CATALOGOS,
+      'GET /api/v1/productos': () => respuestaJson(pagina([productoResumen()])),
+      // El estado anterior y el posterior los devuelve el backend (RN-25).
+      'POST /api/v1/productos/5/movimientos': () =>
+        respuestaJson(
+          resultadoMovimiento({
+            existencias_posterior: '0.0000',
+            estado_anterior: 'DISPONIBLE',
+            estado_existencias: 'AGOTADO',
+          }),
+          201,
+        ),
+    })
+    const usuario = renderizarEn('/productos')
+    await screen.findByRole('link', { name: 'Cemento gris 42.5 kg' })
+    const alertasAntes = llamadasA(espia, 'GET /api/v1/alertas').length
+
+    await usuario.click(
+      within(filaDe('Cemento gris 42.5 kg')).getByRole('button', {
+        name: 'Registrar salida de Cemento gris 42.5 kg',
+      }),
+    )
+    const formulario = await screen.findByRole('form', { name: 'Registrar salida' })
+    await usuario.type(within(formulario).getByLabelText('Cantidad que sale (sco)'), '21')
+    await usuario.type(within(formulario).getByLabelText('Motivo'), 'Consumo en obra')
+    await usuario.click(within(formulario).getByRole('button', { name: 'Registrar salida' }))
+
+    expect(await screen.findByText('Cemento gris 42.5 kg quedó agotado')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Tiene una alerta crítica en la campana hasta que vuelva a haber existencias.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(llamadasA(espia, 'GET /api/v1/alertas').length).toBeGreaterThan(alertasAntes),
+    )
+  })
+
   it('un producto inactivo solo ofrece abrir su ficha, y su fila se distingue', async () => {
     simularApi({
       ...CATALOGOS,

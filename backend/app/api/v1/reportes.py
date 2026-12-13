@@ -1,0 +1,191 @@
+"""Los tres reportes del PRD §5.9 (RF-45, RF-46, RF-47). Solo traduce HTTP ↔ servicio.
+
+**No hay un servicio de reportes y no debería haberlo.** Un reporte aquí es una consulta
+de un módulo con sus filtros y sus mismas columnas, así que estas rutas llaman a
+`services/productos`, `services/facturas` y `services/costos` y presentan sus filas con
+las traducciones compartidas de `api/presentacion`. Escribir de nuevo las consultas o los
+contratos daría dos versiones de la misma cifra, que es exactamente lo que el criterio de
+aceptación prohíbe: «los reportes muestran información consistente con los registros del
+sistema» (RF-45 a RF-47, AGENTS §5).
+
+Son **tres**, no más: el PRD limita el alcance expresamente y no se crean reportes por
+proveedor ni por categoría (PRD §5.9). Cada uno vive en su propia ruta
+—`/reportes/inventario`, `/reportes/facturas`, `/reportes/variaciones-costo`— en lugar de
+un `/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros con su tipo y
+FastAPI los valida y los documenta, en vez de aceptar cualquier combinación y comprobarla
+a mano (decisión técnica de la issue 08).
+
+La exportación a Excel y PDF (RF-48) es complementaria y no se implementa aquí.
+"""
+
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import AwareDatetime
+from sqlalchemy.orm import Session
+
+from app.api import presentacion
+from app.api.errores import error_en_campo
+from app.db.session import obtener_sesion
+from app.models.enums import EstadoExistencias, EstadoFactura, TipoCosto
+from app.schemas.comunes import Pagina
+from app.schemas.costos import HistorialCostosSalida
+from app.schemas.errores import ErrorRespuesta
+from app.schemas.facturas import FacturaResumen
+from app.schemas.productos import ProductoResumen
+from app.schemas.proveedores import ProveedorBreve
+from app.services import costos, facturas, productos
+
+router = APIRouter(prefix="/reportes", tags=["reportes"])
+
+ERRORES = {422: {"model": ErrorRespuesta}}
+
+
+@router.get("/inventario", response_model=Pagina[ProductoResumen])
+def inventario(
+    categoria_id: int | None = Query(None, ge=1),
+    proveedor_id: int | None = Query(None, ge=1),
+    estado_existencias: EstadoExistencias | None = Query(
+        None, description="AGOTADO, REABASTECER, DISPONIBLE o INACTIVO"
+    ),
+    activo: bool | None = Query(None),
+    busqueda: str | None = Query(None, max_length=200),
+    orden: productos.OrdenProductos | None = Query(None),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(20, ge=1, le=100),
+    bd: Session = Depends(obtener_sesion),
+) -> Pagina[ProductoResumen]:
+    """Inventario y puntos de reorden (RF-45): existencias, punto de reorden y estado.
+
+    Es la consulta de Productos con los filtros que pide el reporte —categoría, proveedor y
+    estado—, de modo que el estado de cada fila lo calcula la misma regla que usan el
+    listado, la campana y el dashboard (RN-25). Por eso un recuento aquí nunca puede
+    discrepar del indicador del dashboard (CP-19)."""
+    elementos, total = productos.listar(
+        bd,
+        busqueda=busqueda,
+        categoria_id=categoria_id,
+        proveedor_id=proveedor_id,
+        activo=activo,
+        estado_existencias=estado_existencias,
+        orden=orden,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
+    return Pagina.de(
+        [presentacion.producto_resumen(producto) for producto in elementos],
+        total,
+        pagina,
+        por_pagina,
+    )
+
+
+@router.get("/facturas", response_model=Pagina[FacturaResumen])
+def facturas_registradas(
+    proveedor_id: int | None = Query(None, ge=1),
+    producto_id: int | None = Query(
+        None, ge=1, description="Facturas que contienen alguna línea de este producto"
+    ),
+    desde: date | None = Query(None, description="Fecha impresa en la factura, inclusive"),
+    hasta: date | None = Query(None, description="Fecha impresa en la factura, inclusive"),
+    estado: EstadoFactura | None = Query(None),
+    busqueda: str | None = Query(None, max_length=200),
+    orden: facturas.OrdenFacturas | None = Query(None),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(20, ge=1, le=100),
+    bd: Session = Depends(obtener_sesion),
+) -> Pagina[FacturaResumen]:
+    """Facturas registradas (RF-46), con los filtros por proveedor, producto y período.
+
+    Es la consulta del módulo de Facturas: una factura aparece una sola vez aunque varias
+    de sus líneas coincidan con el producto buscado, y sin `estado` quedan fuera las
+    canceladas, que no registraron nada (RF-39). `desde` y `hasta` son fechas, no
+    instantes, porque filtran la fecha **impresa** en el documento."""
+    if desde is not None and hasta is not None and desde > hasta:
+        raise error_en_campo(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "hasta",
+            "La fecha final no puede ser anterior a la inicial.",
+        )
+    elementos, total = facturas.listar(
+        bd,
+        busqueda=busqueda,
+        proveedor_id=proveedor_id,
+        producto_id=producto_id,
+        desde=desde,
+        hasta=hasta,
+        estado=estado,
+        orden=orden,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
+    return Pagina.de(
+        [presentacion.factura_resumen(resumen) for resumen in elementos],
+        total,
+        pagina,
+        por_pagina,
+    )
+
+
+@router.get("/variaciones-costo", response_model=HistorialCostosSalida, responses=ERRORES)
+def variaciones_de_costo(
+    producto_id: int | None = Query(None, ge=1),
+    proveedor_id: int | None = Query(None, ge=1),
+    tipo: TipoCosto | None = Query(None, description="NORMAL o PROMOCIONAL"),
+    desde: Annotated[
+        AwareDatetime | None,
+        Query(description="Instante que abre el rango, incluido. Con zona horaria."),
+    ] = None,
+    hasta: Annotated[
+        AwareDatetime | None,
+        Query(description="Instante que cierra el rango, NO incluido. Con zona horaria."),
+    ] = None,
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(20, ge=1, le=100),
+    bd: Session = Depends(obtener_sesion),
+) -> HistorialCostosSalida:
+    """Variaciones de costos (RF-47): aumentos, disminuciones y promociones registradas.
+
+    Es el historial de costos de la issue 07 sin acotar a un producto
+    (`services/costos.variaciones`), con el producto en cada fila. Las compras al mismo
+    costo no son una variación y no se listan, igual que en la ficha del producto; la
+    primera compra sí, con `costo_anterior` nulo y sentido `SIN_REFERENCIA`, nunca con un
+    0 % inventado (RN-13, RN-15).
+
+    Los aumentos y las disminuciones se distinguen por el `sentido` de la variación y las
+    promociones por su `tipo`: una promoción nunca sustituyó el costo habitual (RN-14).
+
+    `desde` y `hasta` son **instantes con zona horaria** y el rango es semiabierto
+    (`desde <= fecha < hasta`), porque `historial_costo.fecha` es `timestamptz` y el día
+    que ve la persona depende de su zona (AGENTS §9).
+
+    `proveedores` son los que aparecen en las variaciones de todo el catálogo —no los de
+    la página ni los del filtro aplicado—, que son las únicas opciones de filtro que
+    devolverían filas."""
+    if desde is not None and hasta is not None and desde >= hasta:
+        raise error_en_campo(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "hasta",
+            "La fecha final debe ser posterior a la inicial.",
+        )
+    filtros = costos.FiltrosHistorial(
+        producto_id=producto_id,
+        proveedor_id=proveedor_id,
+        tipo=tipo,
+        desde=desde,
+        hasta=hasta,
+    )
+    filas, total = costos.variaciones(
+        bd, filtros=filtros, pagina=pagina, por_pagina=por_pagina
+    )
+    pagina_salida = Pagina.de(
+        [presentacion.costo_historico(fila) for fila in filas], total, pagina, por_pagina
+    )
+    return HistorialCostosSalida(
+        **pagina_salida.model_dump(),
+        proveedores=[
+            ProveedorBreve.model_validate(proveedor)
+            for proveedor in costos.proveedores_del_historial(bd)
+        ],
+    )

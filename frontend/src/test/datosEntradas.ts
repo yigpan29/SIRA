@@ -222,6 +222,8 @@ export function lineaAplicada(cambios: Partial<LineaAplicada> = {}): LineaAplica
     cantidad_base: '20.0000',
     existencias_anterior: '40.0000',
     existencias_posterior: '60.0000',
+    estado_anterior: 'DISPONIBLE',
+    estado_posterior: 'DISPONIBLE',
     costo_neto: '8.5000',
     tipo_costo: 'NORMAL',
     variacion: variacionCosto(),

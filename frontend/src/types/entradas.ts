@@ -7,7 +7,14 @@
 // - `null` significa «no se pudo leer», nunca cero (PRD §8.1). La interfaz lo escribe
 //   como «No legible» y jamás como 0.
 
-import type { Categoria, Pagina, ProveedorBreve, TextoDecimal, UnidadMedida } from './inventario'
+import type {
+  Categoria,
+  EstadoExistencias,
+  Pagina,
+  ProveedorBreve,
+  TextoDecimal,
+  UnidadMedida,
+} from './inventario'
 
 export type { Pagina }
 
@@ -292,6 +299,13 @@ export interface LineaAplicada {
   cantidad_base: TextoDecimal
   existencias_anterior: TextoDecimal
   existencias_posterior: TextoDecimal
+  /**
+   * Estado de existencias antes y después de la entrada, calculados por el backend. Si
+   * difieren, la entrada acaba de resolver —o de cambiar de nivel— la alerta del producto
+   * y la pantalla lo dice (RF-08, RN-24, CP-14).
+   */
+  estado_anterior: EstadoExistencias
+  estado_posterior: EstadoExistencias
   costo_neto: TextoDecimal
   tipo_costo: TipoCosto
   variacion: VariacionCosto

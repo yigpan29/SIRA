@@ -98,6 +98,78 @@ def test_condicion_sql_coincide_con_estado_de_en_postgresql(bd: Session, motor: 
     assert sorted(vistos) == sorted(p.id for p in productos)
 
 
+def test_condicion_con_alerta_son_los_activos_que_requieren_atencion(
+    bd: Session, motor: Engine
+) -> None:  # noqa: F811
+    """RF-08, RN-23, RN-24: la campana selecciona exactamente los productos cuyo estado
+    `requiere_atencion`, y ningún producto desactivado (CP-16)."""
+    with motor.begin() as con:
+        unidad = con.execute(
+            insert(UnidadMedida).values(nombre="Unidad", abreviatura="und").returning(UnidadMedida.id)
+        ).scalar_one()
+        for i, (existencias, punto, activo, _) in enumerate(CASOS):
+            con.execute(
+                insert(Producto).values(
+                    codigo_interno=f"C-{i:02d}",
+                    nombre=f"Producto {i}",
+                    unidad_base_id=unidad,
+                    existencias=existencias,
+                    punto_reorden=punto,
+                    activo=activo,
+                )
+            )
+
+    productos = list(bd.scalars(select(Producto)))
+    con_alerta = set(bd.scalars(select(Producto.id).where(reorden.condicion_con_alerta())))
+    esperados = {
+        p.id for p in productos if reorden.requiere_atencion(reorden.estado_de_producto(p))
+    }
+
+    assert con_alerta == esperados
+    assert con_alerta, "los casos de prueba incluyen productos con alerta"
+    # Ningún inactivo entra, cualesquiera que sean sus existencias (RN-24).
+    assert all(p.activo for p in productos if p.id in con_alerta)
+
+
+def test_deficit_relativo_mide_lo_que_falta_para_el_punto_de_reorden(
+    bd: Session, motor: Engine
+) -> None:  # noqa: F811
+    """RF-06: 1 cuando no hay nada, 0 cuando el umbral está cubierto, y entre medias la
+    fracción que falta. Es lo que decide a quién se mira primero."""
+    # (existencias, punto de reorden, déficit relativo esperado)
+    esperados = [
+        (D("0"), D("20"), D(1)),
+        (D("5"), D("20"), D("0.75")),
+        (D("10"), D("20"), D("0.5")),
+        (D("20"), D("20"), D(0)),
+        (D("50"), D("20"), D("-1.5")),  # por encima del umbral: sobra, no falta
+        (D("0"), D("0"), D(1)),  # agotado sin umbral: le falta todo lo que hay, que es nada
+        (D("5"), D("0"), D(0)),  # sin umbral y con existencias: nada que reponer
+    ]
+    with motor.begin() as con:
+        unidad = con.execute(
+            insert(UnidadMedida).values(nombre="Unidad", abreviatura="und").returning(UnidadMedida.id)
+        ).scalar_one()
+        for i, (existencias, punto, _) in enumerate(esperados):
+            con.execute(
+                insert(Producto).values(
+                    codigo_interno=f"F-{i:02d}",
+                    nombre=f"Producto {i}",
+                    unidad_base_id=unidad,
+                    existencias=existencias,
+                    punto_reorden=punto,
+                )
+            )
+
+    filas = bd.execute(
+        select(Producto.codigo_interno, reorden.deficit_relativo()).order_by(Producto.codigo_interno)
+    ).all()
+
+    calculados = {codigo: valor for codigo, valor in filas}
+    for i, (_, _, esperado) in enumerate(esperados):
+        assert calculados[f"F-{i:02d}"] == esperado, f"F-{i:02d}"
+
+
 def test_orden_de_atencion_sql_sigue_el_estado_de_cada_producto(bd: Session, motor: Engine) -> None:  # noqa: F811
     """Ordenar por estado (SQL) da la posición de `estado_de` en `ORDEN_DE_ATENCION`: agotado,
     por reabastecer, disponible e inactivo, también en los límites del punto de reorden."""

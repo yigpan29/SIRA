@@ -20,6 +20,8 @@ import { moduloDe } from '../../routes/modulos'
 import { conUnidad } from '../../lib/cantidades'
 import { siguienteOrden } from '../../lib/ordenListado'
 import type { ProductoDetalle, ProductoResumen, ResultadoMovimiento } from '../../types/inventario'
+import { avisoCambioEstado } from '../alertas/avisoCambioEstado'
+import { useAlertas } from '../alertas/contextoAlertas'
 import { DialogoMovimiento, type TipoOperacion } from './DialogoMovimiento'
 import {
   aConsulta,
@@ -76,6 +78,7 @@ const MODULO = moduloDe('/productos')
 export function PaginaProductos() {
   useTituloDocumento(MODULO.titulo)
   const { avisar } = useAvisos()
+  const { recargar: recargarAlertas } = useAlertas()
   const navegar = useNavigate()
   const ubicacion = useLocation()
   const [parametros, setParametros] = useSearchParams()
@@ -109,8 +112,18 @@ export function PaginaProductos() {
         mensaje: resultado.tipo === 'SALIDA' ? 'Salida registrada' : 'Ajuste registrado',
         detalle: `${producto.nombre}: ${existencias}. Estado: ${PRESENTACION_ESTADO[resultado.estado_existencias].texto.toLowerCase()}.`,
       })
+      // Si el movimiento cruzó el punto de reorden, se dice aparte: es lo que hay que
+      // atender después de registrarlo (RF-08).
+      const cambio = avisoCambioEstado(
+        producto.nombre,
+        resultado.estado_anterior,
+        resultado.estado_existencias,
+      )
+      if (cambio) avisar(cambio)
     }
     consulta.recargar()
+    // El contador de la campana mira las mismas existencias (RN-22).
+    recargarAlertas()
   }
 
   // La ficha recibe la URL del listado para que "Volver" conserve búsqueda, filtros y página.

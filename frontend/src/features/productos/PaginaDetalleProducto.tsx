@@ -18,6 +18,8 @@ import { useTituloDocumento } from '../../hooks/useTituloDocumento'
 import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantidades'
 import { formatearFecha, formatearFechaHora } from '../../lib/fechas'
 import type { Movimiento, ProductoDetalle, ResultadoMovimiento, TipoMovimiento } from '../../types/inventario'
+import { avisoCambioEstado } from '../alertas/avisoCambioEstado'
+import { useAlertas } from '../alertas/contextoAlertas'
 import { DialogoMovimiento, type TipoOperacion } from './DialogoMovimiento'
 import { HistorialCostos } from './HistorialCostos'
 import { FormularioProducto } from './FormularioProducto'
@@ -44,6 +46,7 @@ export function PaginaDetalleProducto() {
   const productoId = Number(id)
   const idValido = Number.isInteger(productoId) && productoId > 0
   const { avisar } = useAvisos()
+  const { recargar: recargarAlertas } = useAlertas()
 
   const producto = useConsulta(
     (senal) => (idValido ? consultarProducto(productoId, senal) : Promise.reject(new Error('El producto no existe.'))),
@@ -99,6 +102,13 @@ export function PaginaDetalleProducto() {
       mensaje: resultado.tipo === 'SALIDA' ? 'Salida registrada' : 'Ajuste registrado',
       detalle: `Existencias: ${conUnidad(resultado.existencias_posterior, unidad)}. Estado: ${PRESENTACION_ESTADO[resultado.estado_existencias].texto.toLowerCase()}.`,
     })
+    const cambio = avisoCambioEstado(
+      datos.nombre,
+      resultado.estado_anterior,
+      resultado.estado_existencias,
+    )
+    if (cambio) avisar(cambio)
+    recargarAlertas()
     producto.recargar()
     setPaginaMovimientos(1)
     movimientos.recargar()

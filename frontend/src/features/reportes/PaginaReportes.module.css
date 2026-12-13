@@ -1,0 +1,57 @@
+/*
+ * Reportes. Sin voz propia: son las mismas tablas de albarán del resto del sistema, con
+ * las pestañas de archivador que ya separan vistas en Productos y en Facturas. Lo único
+ * que se añade es la línea que explica qué registros entran en el reporte que se está
+ * viendo, porque un reporte que no dice qué cuenta se interpreta mal.
+ */
+
+.selector {
+  margin-bottom: var(--e-2);
+}
+
+.descripcion {
+  max-width: 68ch;
+  margin: 0 0 var(--e-4);
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3) var(--e-4);
+  margin-bottom: var(--e-4);
+}
+
+.codigo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito-suave);
+}
+
+.enlaceFila {
+  color: var(--azul-calco-hundido);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.enlaceFila:hover {
+  text-decoration: underline;
+}
+
+.cifra {
+  font-variant-numeric: tabular-nums;
+}
+
+.cifraFuerte {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tenue {
+  color: var(--grafito-suave);
+  font-style: italic;
+}

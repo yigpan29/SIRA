@@ -297,3 +297,51 @@ La issue 07 **no añade capa ni módulo**: amplía el lado de consulta del servi
 - **`api/presentacion.variacion_salida(...)`** es la única traducción de una `Variacion` al contrato de la API. La consumen la revisión de una entrada, el comparador de un producto y el historial: tres pantallas, una aritmética (AGENTS §5). Vive en la capa de API y no en el contrato porque `app.schemas` no puede importar servicios ni `app.services` importar contratos; la API es la única capa que ve a las dos, y `tests/test_arquitectura.py` lo comprueba.
 - **`schemas/costos.py`** existe porque sus contratos mezclan producto, proveedor y factura y no caben en ninguno de los tres. Importa de `facturas`, que importa de `entradas`, que importa de `productos`: queda como hoja del grafo y no introduce un ciclo.
 - **Frontend:** `features/productos/HistorialCostos.tsx`, la sección «Variaciones de costo» de la ficha del producto. Reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas: la misma variación se lee igual en las dos pantallas. No recalcula nada; la variación y el porcentaje llegan del backend.
+
+### Dashboard, alertas y reportes (issue 08)
+
+La issue 08 es sobre todo **consulta**, y no añade ninguna regla de negocio nueva: reutiliza
+la función única de reorden y la amplía con dos expresiones SQL.
+
+- **Sin migración.** Las alertas no son registros: se calculan al consultar (PRD §9), y el
+  estado de reorden es una expresión sobre `producto.existencias` y `producto.punto_reorden`.
+  No hay tabla de alertas, ni columna de estado, ni tareas programadas.
+- **`services/reorden.py`** sigue siendo el único sitio donde se decide
+  AGOTADO / REABASTECER / DISPONIBLE / INACTIVO (RN-25). Gana `condicion_con_alerta()` —los
+  productos activos que requieren atención— y `deficit_relativo()` —cuánto falta para el
+  punto de reorden, en proporción—, que es lo que ordena las alertas por urgencia sin
+  comparar cantidades de productos distintos.
+- **`services/alertas.py`** (nuevo, solo lectura) traduce esa condición a alertas:
+  `contar(bd)` y `vigentes(bd, limite=…)`, con el nivel (`CRITICA` para agotado,
+  `ADVERTENCIA` para el punto de reorden o por debajo) y el faltante. No guarda nada, no
+  deduplica nada —la identidad de una alerta es su producto (RN-23)— y no «resuelve» nada: al
+  dejar de cumplirse la condición, la alerta desaparece (RN-24).
+- **`services/dashboard.py`** (nuevo) **compone y no calcula**: pide los conteos al
+  repositorio de indicadores, las alertas a `services/alertas`, las facturas a
+  `services/facturas` y las variaciones a `services/costos`. Si algún día una cifra del
+  dashboard no cuadrara con su módulo, sería un error, no una regla distinta.
+- **`repositories/indicadores.py`** (nuevo) agrega los conteos en **una sola** consulta
+  (`count() FILTER (WHERE …)`). Recibe las condiciones como argumento porque un repositorio
+  no puede importar servicios (regla de capas); quien las pasa es el servicio de dashboard,
+  con las de `services/reorden`.
+- **`api/presentacion.py`** crece con las traducciones compartidas que esta issue necesita en
+  más de un sitio: `producto_resumen`, `factura_resumen`, `costo_historico`, `alerta_salida` y
+  `alertas_salida`. Los routers de productos, facturas, dashboard y reportes las consumen, así
+  que el mismo registro se presenta igual en su módulo y en su reporte.
+- **Routers nuevos:** `api/v1/dashboard.py`, `api/v1/alertas.py` y `api/v1/reportes.py`. El de
+  reportes **no tiene servicio detrás**: cada reporte es la consulta de su módulo con los
+  filtros del PRD §5.9. Son tres rutas concretas en lugar de `/reportes/{tipo}` para que
+  FastAPI valide y documente los filtros de cada reporte; una prueba compara el conjunto de
+  rutas del OpenAPI para que no aparezca un cuarto reporte.
+- **Aviso de cambio de estado (RN-22):** `services/inventario.asentar` guarda el estado
+  **anterior** antes de mutar existencias y lo devuelve en `ResultadoMovimiento`;
+  `services/confirmacion` hace lo mismo por línea. La interfaz avisa con esos dos valores y no
+  vuelve a comparar nada con el umbral (RN-25).
+- **Frontend:** `features/dashboard` (la pantalla, la cinta de distribución y el gráfico de
+  reorden), `features/alertas` (el proveedor de alertas que alimenta la campana, dentro de la
+  ruta protegida porque `GET /alertas` es privado, y el texto del aviso de cambio de estado),
+  `features/reportes` (una pantalla con las tres pestañas) y `features/costos`
+  (`columnasVariacion`, las columnas de una variación de costo, compartidas por la ficha del
+  producto y el reporte). Los dos gráficos están hechos con CSS y aritmética en `BigInt`:
+  **no se añadió biblioteca de gráficos**, porque elegirla es una decisión pendiente de la
+  dirección del proyecto (AGENTS §13.4) y no hacía falta para resolver RF-05 y RF-06.

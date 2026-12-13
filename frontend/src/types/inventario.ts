@@ -4,7 +4,7 @@
 // Las cantidades, costos y factores llegan como TEXTO decimal con escala fija ("21.0000"),
 // nunca como número JSON: así no pasan por coma flotante (RN-18). Ver `lib/cantidades.ts`.
 
-import type { TipoCosto, VariacionCosto } from './entradas'
+import type { ProductoCandidato, TipoCosto, VariacionCosto } from './entradas'
 
 /** Texto decimal tal como lo envía el backend, p. ej. "21.0000". */
 export type TextoDecimal = string
@@ -133,6 +133,14 @@ export type MovimientoEntrada =
   | { tipo: 'SALIDA'; cantidad: TextoDecimal; motivo: string }
   | { tipo: 'AJUSTE'; conteo_fisico: TextoDecimal; motivo: string }
 
+/**
+ * Lo que dejó un movimiento registrado.
+ *
+ * `estado_anterior` y `estado_existencias` llegan los dos calculados por el backend. Si
+ * difieren, el movimiento acaba de generar o de resolver una alerta de reabastecimiento y
+ * la interfaz lo anuncia (RF-08, RN-22, RN-24). El frontend no compara existencias con el
+ * punto de reorden (RN-25).
+ */
 export interface ResultadoMovimiento {
   movimiento_id: number
   producto_id: number
@@ -140,6 +148,7 @@ export interface ResultadoMovimiento {
   cantidad: TextoDecimal
   existencias_anterior: TextoDecimal
   existencias_posterior: TextoDecimal
+  estado_anterior: EstadoExistencias
   estado_existencias: EstadoExistencias
 }
 
@@ -167,6 +176,12 @@ export interface CostoHistorico {
   tipo: TipoCosto
   estado: EstadoCosto
   moneda: string
+  /**
+   * Qué producto cambió de costo. En el historial de un producto es el de la pantalla; en
+   * el reporte de variaciones (RF-47) y en el dashboard es lo que distingue una fila de
+   * otra.
+   */
+  producto: ProductoCandidato | null
   proveedor: ProveedorBreve | null
   factura: FacturaBreve | null
   entrada_id: number | null

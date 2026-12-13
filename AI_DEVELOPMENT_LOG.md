@@ -1197,3 +1197,41 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 **Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta lectura, que todavía necesita corrección manual de las filas cruzadas.
 
 **Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 08: Dashboard, puntos de reorden, alertas y reportes
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Dirección del proyecto:** responsable humana del repositorio. · **Sin commit:** el trabajo queda en el árbol de trabajo para su revisión y commit manual.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión lateral iniciada desde la sesión principal | Análisis | Lectura de `PRD_SIRA.md` (RF-03 a RF-08, RF-45 a RF-48, §6.3, §9, §10, §14), `AGENTS.md`, los documentos de `specs/` y la issue #8 de GitHub; revisión de lo implementado en las issues 03 a 07 para reutilizar en lugar de duplicar | Se confirmó que `services/reorden.py` ya existía (RN-25) y que `services/costos.py` ya tenía el historial: la issue se construyó encima de los dos | — |
+| 2 | Claude Code, misma sesión | Arquitectura | Decidir qué piezas nuevas hacían falta y cuáles no: sin migración, sin servicio de reportes, sin tabla de alertas, sin biblioteca de gráficos | `services/alertas.py`, `services/dashboard.py`, `repositories/indicadores.py` y tres routers; las traducciones compartidas se centralizaron en `api/presentacion.py` | Pendiente: revisión del PR |
+| 3 | Claude Code, misma sesión | Desarrollo | Backend (5 rutas nuevas, `estado_anterior` en movimientos y confirmación), frontend (dashboard, campana con alertas reales, pantalla de reportes con tres pestañas, aviso de cambio de estado) | Sin dependencias nuevas y sin migración | Pendiente: revisión del PR |
+| 4 | Claude Code, misma sesión | Pruebas / QA | 50 pruebas de backend nuevas, pruebas de frontend de la campana, el dashboard, los reportes, la escala del gráfico y el aviso de cambio de estado; suite completa, `tsc`, `oxlint` y `vite build`; verificación manual en el navegador contra PostgreSQL | `1 failed, 740 passed` en backend (el fallo es pre-existente, ver abajo) y `578 passed` en frontend | — |
+
+### Uso de las skills
+
+- **`architecture-patterns`** (obligatoria en el encargo): se aplicó la regla de dependencias que el proyecto ya tiene verificada por `tests/test_arquitectura.py`. Dos consecuencias concretas: `repositories/indicadores.py` **recibe** las condiciones de reorden como argumento en lugar de importar `app.services`, y las traducciones servicio→contrato viven en `api/presentacion.py`, la única capa que ve servicios y esquemas a la vez. El servicio de dashboard compone y no calcula: no hay una segunda versión de ninguna cifra.
+- **`frontend-design`** (obligatoria en el encargo): la pasada de revisión está en `specs/interfaz.md` («Novena pasada»). Lo que se descartó por genérico: la fila de cuatro tarjetas de indicadores (rasgo 4 del kit SaaS, ya rechazada dos veces en este sistema), el anillo de distribución, un gráfico y una lista separados con los mismos productos, y la biblioteca de gráficos. Lo que quedó: hoja de recuento, cinta medidora y carril con la marca del punto de reorden siempre en el mismo sitio.
+
+### Decisiones de criterio
+
+1. **Tres rutas de reportes** (`/reportes/inventario`, `/reportes/facturas`, `/reportes/variaciones-costo`) en lugar del `/reportes/{tipo}` que propone el PRD §10: así cada reporte declara sus filtros con su tipo y FastAPI los valida y los documenta. Una prueba compara el conjunto de rutas del OpenAPI para que no aparezca un cuarto reporte.
+2. **Sin servicio de reportes.** Un reporte es la consulta de su módulo con los filtros del PRD §5.9. Escribirla otra vez daría dos versiones de la misma cifra.
+3. **RF-06 y RF-07 en un solo bloque.** El gráfico comparativo y el listado de reabastecimiento son los mismos productos con los mismos números; separarlos solo daría ocasión de que un día no coincidan.
+4. **Sin biblioteca de gráficos.** Elegir una sigue siendo una decisión pendiente de la dirección (AGENTS §13.4) y los dos gráficos se resuelven con CSS y aritmética en `BigInt`, con la misma precisión que el resto de las cantidades (RN-18).
+5. **La campana se consulta dentro de la sesión.** `ProveedorAlertas` se montó dentro de la ruta protegida: `GET /alertas` es privado y consultarlo antes del inicio de sesión daría un 401 en cada carga.
+
+### Evidencia (salidas reales)
+
+- Backend, suite completa: `1 failed, 740 passed in 360.38s`. Antes de empezar la issue, sobre la misma rama recién creada: `1 failed, 690 passed` — el mismo fallo.
+- Frontend: `Test Files 50 passed (50)`, `Tests 578 passed (578)`; `npx tsc -b`, `oxlint` y `vite build` sin errores.
+- Dashboard frente a PostgreSQL (CP-19): 32 activos / 18 disponibles / 10 por reabastecer / 4 agotados / 3 proveedores activos / 4 facturas confirmadas en los dos lados.
+- Ciclo de alerta en el navegador sobre HER-001 (punto de reorden 5): salida de 10 und → aviso «está en su punto de reorden o por debajo» y campana 14 → 15; ajuste a 14 und → aviso «superó su punto de reorden» y campana 15 → 14. `movimiento_inventario` registró `SALIDA −10.0000` (14 → 4) y `AJUSTE +10.0000` (4 → 14).
+- Reporte de variaciones: 15 filas en pantalla; `historial_costo` tiene 16 filas y 15 cumplen la condición de variación.
+
+### Observaciones
+
+- **Defecto pre-existente reportado, no corregido:** `tests/test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion` falla con `422` desde el ayudante `confirmar_ok`, por la validación monetaria del commit `f994e57` (issue 06/07). Ya fallaba antes de los cambios de esta issue y se escala a la dirección del proyecto.
+- Corrección hecha durante la verificación en el navegador: en pantalla estrecha, la insignia de estado del gráfico de reorden se estiraba a todo el ancho del renglón; se colocó junto al nombre del producto.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró, conforme al encargo.

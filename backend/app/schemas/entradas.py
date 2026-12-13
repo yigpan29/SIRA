@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.models.enums import TipoCosto
+from app.models.enums import EstadoExistencias, TipoCosto
 from app.schemas.catalogos import CategoriaSalida, UnidadSalida
 from app.schemas.comunes import (
     CantidadNoNegativa,
@@ -416,6 +416,10 @@ class LineaAplicadaSalida(BaseModel):
     cantidad_base: CantidadSalida
     existencias_anterior: CantidadSalida
     existencias_posterior: CantidadSalida
+    # Estado de existencias antes y después, calculados por el backend. Si difieren, la
+    # entrada acaba de resolver o de cambiar la alerta del producto (RF-08, RN-24, CP-14).
+    estado_anterior: EstadoExistencias
+    estado_posterior: EstadoExistencias
     costo_neto: CostoSalida
     tipo_costo: str
     variacion: VariacionSalida
