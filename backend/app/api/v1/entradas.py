@@ -133,12 +133,6 @@ def _observaciones(detalle: Any) -> list[str]:
     return [v for v in valores if isinstance(v, str)] if isinstance(valores, list) else []
 
 
-def _promocion_sugerida(detalle: Any) -> bool | None:
-    originales = detalle.datos_originales or {}
-    valor = originales.get("promocion_sugerida") if isinstance(originales, dict) else None
-    return valor if isinstance(valor, bool) else None
-
-
 def _variacion(variacion: costos.Variacion | None) -> VariacionSalida | None:
     return presentacion.variacion_salida(variacion) if variacion is not None else None
 
@@ -166,7 +160,7 @@ def _linea(linea: LineaRevisada) -> LineaSalida:
         costo_unitario=detalle.costo_unitario,
         descuento=detalle.descuento,
         importe=detalle.importe,
-        promocion_sugerida=_promocion_sugerida(detalle),
+        promocion_sugerida=entradas.promocion_sugerida(detalle),
         tipo_costo=detalle.tipo_costo.value if detalle.tipo_costo is not None else None,
         factor_efectivo=linea.factor_efectivo,
         tipo_costo_efectivo=(

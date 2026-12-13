@@ -67,21 +67,17 @@ class CostoNegativo(Exception):
 
 
 def clasificacion_efectiva(
-    tipo_costo: TipoCosto | None, descuento: Decimal | None
+    tipo_costo: TipoCosto | None, descuento: Decimal | None, promocion_sugerida: bool | None = None
 ) -> TipoCosto | None:
-    """Clasificación con la que se registraría la línea, o `None` si falta decidirla.
+    """Propone promoción si se detectó o hay descuento positivo; la elección humana manda.
 
-    RN-16 dice dos cosas: la persona confirma la clasificación y **un descuento no se
-    considera automáticamente una promoción**. De ahí la regla, decidida por la dirección
-    del proyecto el 2026-12-10: una línea sin descuento es un costo normal, y confirmar la
-    entrada es la confirmación de la persona. Una línea **con** descuento no se clasifica
-    sola: ahí la diferencia entre rebaja y promoción cambia el costo habitual (RN-14), así
-    que se sigue pidiendo que la persona elija.
-
-    Es la única definición de esta regla: requisitos, previsualización y confirmación la
-    consumen (AGENTS §5)."""
+    Confirmar la entrada confirma la clasificación propuesta. Una elección explícita
+    normal/promocional siempre prevalece sobre el valor por omisión.
+    """
     if tipo_costo is not None:
         return tipo_costo
+    if promocion_sugerida is True or (descuento is not None and descuento > CERO):
+        return TipoCosto.PROMOCIONAL
     if descuento is None or descuento == CERO:
         return TipoCosto.NORMAL
     return None

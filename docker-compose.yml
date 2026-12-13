@@ -75,8 +75,13 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-      OPENAI_TIMEOUT_SEGUNDOS: ${OPENAI_TIMEOUT_SEGUNDOS:-90}
-      OPENAI_MAXIMO_TOKENS_SALIDA: ${OPENAI_MAXIMO_TOKENS_SALIDA:-8000}
+      OPENAI_TIMEOUT_SEGUNDOS: ${OPENAI_TIMEOUT_SEGUNDOS:-150}
+      # El tope cubre también los tokens de razonamiento, que con esfuerzo alto son la
+      # mayor parte: con 8000 la lectura se quedaba incompleta.
+      OPENAI_MAXIMO_TOKENS_SALIDA: ${OPENAI_MAXIMO_TOKENS_SALIDA:-48000}
+      # Cuánto se detiene el modelo a comprobar la tabla fila por fila: minimal, low,
+      # medium, high o vacío para no enviar el parámetro (RF-20).
+      OPENAI_ESFUERZO_RAZONAMIENTO: ${OPENAI_ESFUERZO_RAZONAMIENTO:-medium}
       # Reintentos automáticos ante fallos pasajeros; cada intento cuesta (RNF-13).
       OPENAI_REINTENTOS: ${OPENAI_REINTENTOS:-1}
     # Sin puertos publicados: solo el backend lo invoca por la red interna.

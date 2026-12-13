@@ -24,6 +24,14 @@ TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024
 CUERPO_MAXIMO_BYTES = TAMANO_MAXIMO_BYTES * 4 // 3 + 1024 * 1024
 
 
+# Esfuerzo de razonamiento de los modelos de la serie o/gpt-5, explícito para que no
+# dependa del valor por omisión de la API. Con "high" y gpt-5.4-mini una factura
+# escaneada de una página tardó más de 150 s y la lectura se cortó por tiempo, así que el
+# valor de trabajo es "medium"; se cambia por variable de entorno, y un valor desconocido
+# o vacío deja de enviar el parámetro para modelos que no lo admiten.
+ESFUERZOS = frozenset({"minimal", "low", "medium", "high"})
+
+
 def _entero(nombre: str, por_defecto: int, *, minimo: int = 1) -> int:
     valor = (os.environ.get(nombre) or "").strip()
     if not valor:
@@ -43,6 +51,7 @@ class Configuracion:
     timeout_segundos: int
     maximo_tokens_salida: int
     reintentos: int
+    esfuerzo_razonamiento: str | None
 
     @property
     def completa(self) -> bool:
@@ -58,8 +67,20 @@ def obtener_configuracion() -> Configuracion:
         clave_api=(os.environ.get("OPENAI_API_KEY") or "").strip(),
         modelo=(os.environ.get("OPENAI_MODEL") or "").strip(),
         url_base=(os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/"),
-        timeout_segundos=_entero("OPENAI_TIMEOUT_SEGUNDOS", 90),
-        maximo_tokens_salida=_entero("OPENAI_MAXIMO_TOKENS_SALIDA", 8000, minimo=256),
+        # Por debajo del tope del backend (MCP_TIMEOUT_SEGUNDOS, 180): así el fallo
+        # llega como un error con mensaje y no como un corte del lado del backend.
+        timeout_segundos=_entero("OPENAI_TIMEOUT_SEGUNDOS", 150),
+        # Los tokens de razonamiento se descuentan de este tope y son la mayor parte con
+        # esfuerzo alto: con 8000, y también con 20000, la lectura volvía "incompleta".
+        maximo_tokens_salida=_entero("OPENAI_MAXIMO_TOKENS_SALIDA", 48000, minimo=256),
         # Un reintento como máximo, y solo ante fallos transitorios (RNF-13).
         reintentos=_entero("OPENAI_REINTENTOS", 1, minimo=0),
+        esfuerzo_razonamiento=_esfuerzo(),
     )
+
+
+def _esfuerzo() -> str | None:
+    """Valor de `OPENAI_ESFUERZO_RAZONAMIENTO`, "medium" por omisión. Un valor desconocido
+    o "ninguno" deja de enviar el parámetro, para modelos que no lo admiten."""
+    valor = (os.environ.get("OPENAI_ESFUERZO_RAZONAMIENTO") or "medium").strip().lower()
+    return valor if valor in ESFUERZOS else None

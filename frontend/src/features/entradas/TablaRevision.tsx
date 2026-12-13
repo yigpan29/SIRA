@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import {
   ArrowRight,
   ChevronDown,
@@ -45,8 +45,8 @@ import estilos from './TablaRevision.module.css'
  * Una factura de almacén trae doce o cuarenta renglones y se revisa recorriéndolos, no
  * leyéndolos de uno en uno: por eso es una tabla y no una ficha por producto. Cada dato
  * aparece una sola vez: lo que calcula el sistema (unidades que entran y costo neto) se
- * escribe bajo la cantidad o el costo **solo cuando es distinto**, y el descuento ocupa
- * columna solo si alguna línea lo trae.
+ * escribe bajo la cantidad o el costo **solo cuando es distinto**. El descuento tiene
+ * su propia columna para consultar y corregir el importe de cada línea.
  *
  * El filete del margen izquierdo dice en qué punto está cada línea: recorrerlo con la
  * vista basta para saber qué falta, sin leer una palabra. Lo secundario —costo habitual,
@@ -81,9 +81,7 @@ export function TablaRevision({
       if (!siguiente.delete(id)) siguiente.add(id)
       return siguiente
     })
-  const conDescuento = entrada.lineas.some(
-    (linea) => linea.descuento !== null && aEscalado(linea.descuento) !== 0n,
-  )
+
 
   return (
     <div className={estilos.contenedor}>
@@ -116,11 +114,9 @@ export function TablaRevision({
             <th scope="col" className={estilos.cifra}>
               Costo unit.
             </th>
-            {conDescuento && (
-              <th scope="col" className={estilos.cifra}>
-                Descuento
-              </th>
-            )}
+            <th scope="col" className={estilos.cifra} title="Descuento total de la línea en dólares">
+              Descuento ($)
+            </th>
             <th scope="col" className={estilos.cifra}>
               Importe
             </th>
@@ -140,7 +136,6 @@ export function TablaRevision({
               unidades={unidades}
               estado={estados.get(linea.id) ?? 'PENDIENTE'}
               editable={editable}
-              conDescuento={conDescuento}
               desplegada={desplegadas.has(linea.id)}
               alDesplegar={() => alternar(linea.id)}
               guardar={guardar(linea.id)}
@@ -149,7 +144,7 @@ export function TablaRevision({
             />
           ))}
         </tbody>
-        <Pie entrada={entrada} lineas={lineas} conDescuento={conDescuento} />
+        <Pie entrada={entrada} lineas={lineas} />
       </table>
     </div>
   )
@@ -165,7 +160,6 @@ function Fila({
   linea,
   estado,
   editable,
-  conDescuento,
   desplegada,
   alDesplegar,
   guardar,
@@ -176,7 +170,6 @@ function Fila({
   linea: LineaEntrada
   estado: EstadoLinea
   editable: boolean
-  conDescuento: boolean
   desplegada: boolean
   alDesplegar: () => void
   guardar: (cambios: CambiosLinea) => Promise<void>
@@ -186,9 +179,8 @@ function Fila({
 }) {
   const [cambiandoInclusion, setCambiandoInclusion] = useState(false)
   const excluida = estado === 'EXCLUIDA'
-  // Sin columna de descuento, se escribe en el despliegue: toda línea editable lo tiene.
   const hayDetalles =
-    (editable && !conDescuento) ||
+    linea.producto === null ||
     excluida ||
     linea.observaciones.length > 0 ||
     linea.variacion !== null ||
@@ -312,11 +304,9 @@ function Fila({
           <MarcaVariacion linea={linea} desplegada={desplegada} alDesplegar={alDesplegar} />
         </td>
 
-        {conDescuento && (
-          <td className={estilos.cifra}>
-            <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
-          </td>
-        )}
+        <td className={estilos.cifra}>
+          <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
+        </td>
 
         <td className={estilos.cifra}>
           {linea.importe ? (
@@ -359,15 +349,8 @@ function Fila({
 
       {desplegada && (
         <tr className={`${estilos.filaDetalle} ${ESTILO_ESTADO[estado]}`}>
-          <td colSpan={conDescuento ? 11 : 10}>
-            <Detalles
-              linea={linea}
-              descuento={
-                editable && !conDescuento ? (
-                  <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
-                ) : null
-              }
-            />
+          <td colSpan={11}>
+            <Detalles linea={linea} />
           </td>
         </tr>
       )}
@@ -461,6 +444,7 @@ function CampoDescuento({
   return (
     <CampoRevision
       etiqueta={`Descuento de la línea ${linea.orden}`}
+      ausente="Sin dato"
       etiquetaOculta
       compacto
       ancho="ancho"
@@ -621,7 +605,9 @@ function TipoDeCosto({
         onChange={(evento) => void cambiar(evento.target.value)}
         title={
           porOmision
-            ? 'La línea no tiene descuento, así que se registra como costo normal. Cámbialo si fue una promoción.'
+            ? linea.tipo_costo_efectivo === 'PROMOCIONAL'
+              ? 'La línea tiene un descuento o una promoción detectada; se seleccionó Promoción por defecto. Puedes corregirla antes de confirmar la entrada.'
+              : 'La línea no tiene descuento, así que se registra como costo normal. Cámbialo si fue una promoción.'
             : undefined
         }
       >
@@ -722,7 +708,7 @@ function DetalleCosto({ linea }: { linea: LineaEntrada }) {
  * partir. Tres casillas diciendo «faltan datos» no son información: se dice una sola vez
  * qué falta hacer para que las haya.
  */
-function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactNode }) {
+function Detalles({ linea }: { linea: LineaEntrada }) {
   const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
   const sinReferencia = linea.variacion === null && linea.existencias_anterior === null
   const factorConocido = linea.coincidencia.factor_conversion_conocido
@@ -791,12 +777,7 @@ function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactN
         </div>
         )}
 
-        {descuento && (
-          <div className={estilos.datoDescuento}>
-            <dt>Descuento</dt>
-            <dd>{descuento}</dd>
-          </div>
-        )}
+
 
         {factorConocido && (
           <div>
@@ -816,17 +797,15 @@ function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactN
 function Pie({
   entrada,
   lineas,
-  conDescuento,
 }: {
   entrada: EntradaDetalle
   lineas: LineaEntrada[]
-  conDescuento: boolean
 }) {
   const incluidas = lineas.filter((linea) => linea.incluido).length
   return (
     <tfoot>
       <tr>
-        <td colSpan={conDescuento ? 8 : 7}>
+        <td colSpan={8}>
           {/* El reparto va en un div: `display: flex` sobre la propia celda le quita su
               comportamiento de celda y descuadra las columnas. */}
           <div className={estilos.pieRotulo}>

@@ -56,7 +56,7 @@ def _parte_documento(nombre_archivo: str, tipo_mime: str, base64_datos: str) -> 
 def _cuerpo(
     configuracion: Configuracion, nombre_archivo: str, tipo_mime: str, base64_datos: str
 ) -> dict[str, Any]:
-    return {
+    cuerpo: dict[str, Any] = {
         "model": configuracion.modelo,
         "max_output_tokens": configuracion.maximo_tokens_salida,
         # Sin almacenamiento del lado de OpenAI: el documento no se conserva fuera del
@@ -74,6 +74,9 @@ def _cuerpo(
         ],
         "text": FORMATO_RESPUESTA,
     }
+    if configuracion.esfuerzo_razonamiento:
+        cuerpo["reasoning"] = {"effort": configuracion.esfuerzo_razonamiento}
+    return cuerpo
 
 
 def _texto_de_salida(cuerpo: dict[str, Any]) -> str | None:
@@ -205,6 +208,15 @@ def leer_factura(
     assert cuerpo is not None
 
     if cuerpo.get("status") == "incomplete":
+        # Solo cifras: sirven para ajustar OPENAI_MAXIMO_TOKENS_SALIDA sin exponer nada
+        # del documento (RNF-05, RNF-12).
+        uso = cuerpo.get("usage") or {}
+        logger.warning(
+            "Lectura incompleta: tokens_salida=%s tope=%s motivo=%s",
+            uso.get("output_tokens"),
+            configuracion.maximo_tokens_salida,
+            (cuerpo.get("incomplete_details") or {}).get("reason"),
+        )
         return error(
             RESPUESTA_NO_VALIDA,
             "La lectura quedó incompleta. Vuelve a intentarlo o captura la factura a mano.",

@@ -59,6 +59,32 @@ async function cargada() {
 }
 
 describe('Corrección de una entrada en revisión', () => {
+  it('selecciona la promoción detectada usando la clasificación efectiva del backend', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL',
+    })] })))
+    renderizar()
+    const clasificacion = await screen.findByLabelText('Clasificación de la línea 1')
+    expect(clasificacion).toHaveValue('PROMOCIONAL')
+    expect(clasificacion).toHaveAttribute('title', expect.stringContaining('Promoción por defecto'))
+  })
+
+  it('adjunta una factura a la entrada manual sin ofrecer lectura con IA', async () => {
+    const manual = entradaLista({ origen: 'MANUAL', archivo: null, factura: null })
+    const adjunta = { ...manual, archivo: entradaDetalle().archivo }
+    const espia = simularApi(conEntrada(manual, {
+      'POST /api/v1/entradas/1/archivo': () => respuestaJson(adjunta),
+      'GET /api/v1/entradas/1': () => respuestaJson(llamadasA(espia, 'POST /api/v1/entradas/1/archivo').length ? adjunta : manual),
+    }))
+    const usuario = renderizar()
+    await screen.findByRole('button', { name: 'Adjuntar factura' })
+    expect(screen.queryByRole('button', { name: /Leer con IA/i })).not.toBeInTheDocument()
+    await usuario.upload(screen.getByLabelText('Factura en PDF, JPEG o PNG'), new File(['%PDF-1.4'], 'respaldo.pdf', { type: 'application/pdf' }))
+    await screen.findByRole('button', { name: 'Sustituir documento' })
+    expect(screen.queryByRole('button', { name: /leer con IA/i })).not.toBeInTheDocument()
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')).toHaveLength(0)
+  })
+
   it('muestra y actualiza subtotal, impuesto del 7 % y total de la entrada manual', async () => {
     const manual = entradaLista({ origen: 'MANUAL', archivo: null, factura: null,
       totales_manual: { subtotal: '100.00', impuesto: '7.00', total: '107.00', tasa_impuesto: '7.00' },
@@ -161,7 +187,7 @@ describe('Corrección de una entrada en revisión', () => {
       'GET /api/v1/entradas': () => respuestaJson(PAGINA_VACIA),
     }))
     const usuario = renderizar('/entradas')
-    await usuario.click(await screen.findByRole('button', { name: 'Entrada sin factura' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Entrada manual' }))
     await screen.findByRole('heading', { name: 'Nueva entrada manual' })
     await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Material recibido')
     await usuario.tab()
@@ -169,17 +195,23 @@ describe('Corrección de una entrada en revisión', () => {
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/NaN')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
     await usuario.click(within(principal()).getByRole('link', { name: 'Entradas de inventario' }))
-    await screen.findByRole('button', { name: 'Entrada sin factura' })
+    await screen.findByRole('button', { name: 'Entrada manual' })
     expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(0)
   })
 
-  it('guarda la entrada manual con su primer producto en una sola petición', async () => {
+  it.each([false, true])('guarda la entrada manual con su primer producto (respaldo: %s)', async (conRespaldo) => {
     const espia = simularApi(conEntrada(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), {
       'GET /api/v1/productos': () => respuestaJson({ ...PAGINA_VACIA, elementos: [productoResumen()], total: 1 }),
       'POST /api/v1/entradas/manual': () => respuestaJson(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), 201),
+      'POST /api/v1/entradas/1/archivo': () => respuestaJson(entradaDetalle({ origen: 'MANUAL' })),
     }))
     const usuario = renderizar('/entradas/nueva')
     await screen.findByRole('heading', { name: 'Nueva entrada manual' })
+    if (conRespaldo) {
+      await usuario.upload(screen.getByLabelText('Factura en PDF, JPEG o PNG'), new File(['%PDF-1.4'], 'respaldo.pdf', { type: 'application/pdf' }))
+      expect(screen.getByText(/respaldo.pdf. Se adjuntará/)).toBeInTheDocument()
+      expect(llamadasA(espia, 'POST /api/v1/entradas/1/archivo')).toHaveLength(0)
+    }
     await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Compra de material')
     await usuario.tab()
     await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
@@ -199,6 +231,7 @@ describe('Corrección de una entrada en revisión', () => {
       lineas: [{ producto_id: 5, cantidad: '3', costo_unitario: '5' }],
     })
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/archivo')).toHaveLength(conRespaldo ? 1 : 0)
   })
 
   it('permite elegir proveedor y añadir metros desde el catálogo en una entrada manual', async () => {
@@ -1061,15 +1094,14 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
   })
 
-  it('sin descuentos no hay columna: se escribe en el despliegue de la línea', async () => {
+  it('mantiene visible el descuento aunque no se haya indicado', async () => {
     simularApi(conEntrada(entradaLista({ lineas: [lineaLista({ descuento: null })] })))
-    const usuario = renderizar()
+    renderizar()
     await cargada()
 
-    expect(screen.queryByRole('columnheader', { name: 'Descuento' })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Descuento ($)' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Importe' })).toBeInTheDocument()
-    await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
-    expect(screen.getByLabelText('Descuento de la línea 1')).toBeInTheDocument()
+    expect(screen.getByLabelText('Descuento de la línea 1')).toHaveAttribute('placeholder', 'Sin dato')
   })
 
   it('una línea sin descuento se clasifica como normal por omisión', async () => {
@@ -1091,12 +1123,12 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(within(selector).queryByRole('option', { name: 'Sin clasificar' })).not.toBeInTheDocument()
   })
 
-  it('una línea con descuento sí pide clasificarla', async () => {
+  it('muestra el descuento y propone promoción por defecto', async () => {
     simularApi(
       conEntrada(
         entradaLista({
           lineas: [
-            lineaLista({ descuento: '3.00', tipo_costo: null, tipo_costo_efectivo: null }),
+            lineaLista({ descuento: '3.00', tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL' }),
           ],
         }),
       ),
@@ -1105,7 +1137,8 @@ describe('Revisión de una factura con muchas líneas', () => {
     await cargada()
 
     const selector = screen.getByLabelText('Clasificación de la línea 1')
-    expect(within(selector).getByRole('option', { name: 'Sin clasificar' })).toBeInTheDocument()
+    expect(selector).toHaveValue('PROMOCIONAL')
+    expect(screen.getByLabelText('Descuento de la línea 1')).toHaveValue('3')
   })
 
   it('el pie suma los importes de los renglones', async () => {

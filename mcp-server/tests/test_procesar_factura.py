@@ -150,6 +150,47 @@ def test_las_instrucciones_declaran_que_el_documento_no_da_ordenes(
     assert "null significa desconocido" in instrucciones
 
 
+def test_las_instrucciones_ensenan_a_no_cruzar_filas_ni_columnas(
+    configurado: None, simulador: respx.MockRouter
+) -> None:
+    """Lo que falló con una factura escaneada de columnas desalineadas: el precio de una
+    unidad acababa en el importe y las cifras se emparejaban con la descripción de otra
+    fila."""
+    ruta = simulador.post(URL_RESPUESTAS).respond(200, json=respuesta_openai(EXTRACCION_COMPLETA))
+
+    leer_factura("f.png", "image/png", imagen_png())
+
+    instrucciones = json.loads(ruta.calls[0].request.content)["input"][0]["content"][0]["text"]
+    assert "Jamás pongas un precio unitario en \"importe\"" in instrucciones
+    assert "no te guíes por la altura, sino por el orden" in instrucciones
+    assert "cantidad x costo_unitario" in instrucciones
+    assert "no se cuenta dos veces" in instrucciones
+
+
+def test_el_esfuerzo_de_razonamiento_viaja_en_la_peticion(
+    configurado: None, monkeypatch: pytest.MonkeyPatch, simulador: respx.MockRouter
+) -> None:
+    monkeypatch.setenv("OPENAI_ESFUERZO_RAZONAMIENTO", "low")
+    ruta = simulador.post(URL_RESPUESTAS).respond(200, json=respuesta_openai(EXTRACCION_COMPLETA))
+
+    leer_factura("f.png", "image/png", imagen_png())
+
+    assert json.loads(ruta.calls[0].request.content)["reasoning"] == {"effort": "low"}
+
+
+def test_un_esfuerzo_desconocido_no_envia_el_parametro(
+    configurado: None, monkeypatch: pytest.MonkeyPatch, simulador: respx.MockRouter
+) -> None:
+    """Para modelos que no admiten `reasoning`: vaciando la variable, la petición sale
+    sin el parámetro en lugar de fallar."""
+    monkeypatch.setenv("OPENAI_ESFUERZO_RAZONAMIENTO", "ninguno")
+    ruta = simulador.post(URL_RESPUESTAS).respond(200, json=respuesta_openai(EXTRACCION_COMPLETA))
+
+    leer_factura("f.png", "image/png", imagen_png())
+
+    assert "reasoning" not in json.loads(ruta.calls[0].request.content)
+
+
 # --- Configuración y archivos --------------------------------------------------------
 
 

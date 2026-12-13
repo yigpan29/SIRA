@@ -71,7 +71,7 @@ export function PaginaEntradas() {
     setParametros(escribirFiltrosEntradas({ ...filtros, pagina: 1, ...cambios }))
   const limpiar = () => aplicar({ busqueda: '', vista: 'pendientes' })
 
-  // Entrada sin factura (RF-31): se abre vacía y se completa en la pantalla de revisión.
+  // Entrada manual (RF-31): se abre vacía y se completa en la pantalla de revisión.
   const abrirManual = () => navegar('/entradas/nueva')
 
   const [repetido, setRepetido] = useState<ArchivoPendiente | null>(null)
@@ -266,7 +266,7 @@ export function PaginaEntradas() {
             icono={<PencilLine aria-hidden="true" size={16} />}
             onClick={abrirManual}
           >
-            Entrada sin factura
+            Entrada manual
           </Boton>
         }
       />

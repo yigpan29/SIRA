@@ -1125,3 +1125,26 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 **Evidencia real:** en el navegador, con la entrada n.º 15 abierta a 1440×800, tras `window.scrollTo(0, 1200)` la barra devuelve `getBoundingClientRect().top = 0` con `scrollY = 908` (fin del documento), y se ve en la captura. A 420×760, con `scrollY = 900`, la barra sigue en `top = 0`; al abrir el menú, el panel y el velo la cubren. El panel de alertas de la campana sigue abriéndose por encima del contenido. `oxlint` sin errores, `23 passed` en `LayoutPrincipal.test.tsx`, `vite build` correcto (`index-BfU05fQ5.js 477.96 kB`).
 
 **Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: la factura escaneada de Mafesa se leía mal
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Diagnosticar la lectura de `Mafesa2.pdf` (entrada n.º 18) y mejorar el prompt | Instrucciones y descripciones del esquema reescritas en `mcp-server/app/contrato.py`; `OPENAI_ESFUERZO_RAZONAMIENTO` nuevo; 3 pruebas añadidas |
+
+**Diagnóstico, cotejando el PDF con lo extraído.** La factura es un escaneo en el que el bloque de cifras está impreso medio renglón más alto que las descripciones. Tres fallos sistemáticos: (1) el `importe` de las trece líneas era el precio de **una** unidad (columna «Pr c/Desc»), no el de la línea (línea 1: `1.95` en vez de `46.80`); (2) el `costo_unitario` era el precio de lista, con el descuento perdido; (3) las cifras se emparejaban con la descripción de otra fila a partir de la cuarta línea. Además, la moneda quedaba en `null` por estar impresa como `B/.`.
+
+**Qué se cambió.** Reglas nuevas sobre las columnas de precio, sobre no contar el descuento dos veces, sobre emparejar por orden y no por altura, una comprobación por fila con un ejemplo resuelto y otra del documento entero; la moneda a partir del símbolo; los códigos carácter por carácter. Parámetro `reasoning.effort` configurable.
+
+**Resultados reales, con cinco lecturas de la misma factura (entrada n.º 18, `gpt-5.4-mini`):**
+
+- Corregido y estable: moneda `PAB`; el costo unitario pasa a ser el ya descontado; el importe deja de ser el precio de una unidad (línea 1: `24 × 1.95 = 46.80`); el descuento ya no se duplica (va `null` con el porcentaje en `observaciones`).
+- **No corregido:** el emparejamiento de filas. En la última lectura, 4 de 13 líneas coinciden con el documento y la suma de los importes da `231.00` frente al neto impreso `245.06`. Entre lecturas, los resultados varían.
+- Con `effort=high` la llamada superó los 150 s y se cortó por tiempo; con topes de salida de 8000 y 20000 tokens la respuesta volvió «incompleta» (el razonamiento consume el mismo tope). Valores de trabajo: `medium`, 48000 tokens, 150 s.
+- `pytest` del servidor MCP: `24 passed`.
+
+**Conclusión para la dirección:** el prompt no compensa la resolución con la que el modelo ve un escaneo. El siguiente paso propuesto es convertir las páginas del PDF a imagen de alta resolución antes de enviarlas, lo que revisaría la decisión AGENTS §13.1. **Pendiente de aprobación.**
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con la última lectura, que todavía tiene líneas mal emparejadas; hay que corregirlas a mano antes de confirmarla.
+
+**Revisión humana:** pendiente. Sin commits.

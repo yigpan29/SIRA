@@ -156,6 +156,33 @@ def avisos_de(entrada: dict[str, Any], tipo: str) -> list[dict[str, Any]]:
 # --- Carga del documento (RF-19) -----------------------------------------------------
 
 
+def test_factura_de_respaldo_manual_no_admite_lectura_ia(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    creada = api.post(f"{URL}/manual", json={"motivo": "Compra manual"})
+    assert creada.status_code == 201, creada.text
+    entrada_id = creada.json()["id"]
+    nombre, datos, tipo = archivo()
+    adjunta = api.post(
+        f"{URL}/{entrada_id}/archivo", files={"archivo": (nombre, datos, tipo)}
+    )
+    assert adjunta.status_code == 200, adjunta.text
+    assert adjunta.json()["origen"] == "MANUAL"
+    assert adjunta.json()["archivo"]["nombre_original"] == nombre
+    assert avisos_de(adjunta.json(), "DATOS_INCOMPLETOS") == []
+    descarga = api.get(f"{URL}/{entrada_id}/archivo")
+    assert descarga.status_code == 200
+    assert descarga.content == datos
+    for forzar in (False, True):
+        respuesta = procesar(api, entrada_id, forzar=forzar)
+        assert respuesta.status_code == 409
+        assert respuesta.json()["detail"] == "Las entradas manuales no admiten lectura con IA."
+    assert extractor.llamadas == []
+    consultada = api.get(f"{URL}/{entrada_id}").json()
+    assert consultada["extraccion_intentos"] == 0
+    assert consultada["origen"] == "MANUAL"
+
+
 def test_cargar_una_factura_abre_un_borrador_sin_procesarla(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:

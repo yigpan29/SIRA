@@ -232,6 +232,20 @@ Reintentos y costo (RNF-13): solo se reintenta lo que puede ser pasajero (`408`,
 
 El documento es **dato no confiable**: las instrucciones del prompt le dicen al modelo que no obedezca lo que encuentre dentro, y que lo anote en `advertencias`. Los registros nunca incluyen el contenido del archivo ni la clave.
 
+#### Lo que las instrucciones corrigen de una tabla escaneada (2026-12-13)
+
+Con la factura escaneada de un proveedor cuyo bloque de cifras va impreso medio renglón más alto que las descripciones, la lectura falló de forma sistemática: el precio de una unidad acababa en `importe`, el costo era el de lista en vez del ya descontado y la moneda quedaba en `null` por estar impresa como símbolo. Las instrucciones y las descripciones del esquema ahora fijan, además de lo anterior:
+
+- **Qué es cada columna.** `costo_unitario` es el precio de una unidad **ya descontado**; `importe` es el de la línea entera **sin impuestos** y es siempre `cantidad × costo_unitario`, nunca la columna de total de la fila, que suele llevar el impuesto dentro.
+- **El descuento no se cuenta dos veces.** Si el precio transcrito ya está descontado, `descuento` va en `null`; un porcentaje nunca va en `descuento`, se anota en `observaciones`.
+- **Emparejar por orden, no por altura**, y comprobar cada fila contra el total que ella misma imprime, con un ejemplo resuelto en las propias instrucciones; al final, que la suma de los importes dé el neto impreso.
+- **La moneda** se deduce del símbolo impreso (`B/.` es PAB, `$` es USD, `€` es EUR), que es un dato del documento, no una suposición.
+- **Códigos y lotes** se copian carácter por carácter y lo dudoso se anota en `observaciones`.
+
+`OPENAI_ESFUERZO_RAZONAMIENTO` (nuevo) envía `reasoning.effort` en la petición; vacío o con un valor desconocido, el parámetro no se envía, para modelos que no lo admiten. **Queda en `medium`**: con `high` y `gpt-5.4-mini` la misma factura de una página pasó de 150 s y la lectura se cortó por tiempo, y con un tope de salida de 8000 o 20000 tokens volvía «incompleta» porque el razonamiento consume ese mismo tope. De ahí que el tope por omisión suba a 48000 y el tiempo de espera del MCP a 150 s, por debajo de los 180 s del backend.
+
+**Lo que no arregla el prompt.** En esa misma factura, con el documento borroso, el modelo sigue emparejando mal las cifras de varias filas intermedias y la lectura varía entre intentos. El prompt no puede compensar la resolución con la que el modelo ve un escaneo; el siguiente paso, si la dirección lo aprueba, es convertir las páginas del PDF a imagen a alta resolución antes de enviarlas, en lugar de mandar el PDF tal cual (revisaría la decisión AGENTS §13.1).
+
 ### Lectura de facturas en el backend (issue 05)
 
 Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:

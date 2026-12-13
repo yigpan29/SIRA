@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Instrucciones de lectura de facturas escaneadas (issue 05, 2026-12-13)
+
+- **Las instrucciones del modelo distinguen las columnas de precio.** El costo unitario es el precio de una unidad ya descontado y el importe es el de la línea entera sin impuestos, nunca el precio de una unidad ni la columna de total que incluye el impuesto. El descuento deja de contarse dos veces y un porcentaje va a las observaciones.
+- **Emparejar por orden y comprobar fila por fila.** Las instrucciones explican que en un escaneo el bloque de cifras puede ir impreso medio renglón más arriba que las descripciones, dan un ejemplo resuelto de la comprobación y piden cuadrar la suma de los importes con el neto impreso.
+- **La moneda sale del símbolo impreso** (`B/.`, `$`, `€`) en lugar de quedar vacía, y los códigos y lotes se copian carácter por carácter, con lo dudoso anotado en la línea.
+- **Nuevo `OPENAI_ESFUERZO_RAZONAMIENTO`** (por omisión `medium`), con el tope de tokens de salida en 48000 porque el razonamiento consume ese mismo tope, y el tiempo de espera de la llamada en 150 s.
+
 ### Cambiado — La barra superior se queda fija (2026-12-13)
 
 - La barra con la marca, el botón de contraer el menú, la campana y la sesión deja de irse al desplazar la página: se queda arriba, como el menú lateral. Con el menú móvil abierto, el panel y su velo siguen cubriéndola.

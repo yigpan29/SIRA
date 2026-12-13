@@ -45,6 +45,7 @@ from app.repositories import entradas as repositorio, productos as repo_producto
 from app.services import auditoria, costos, inventario, productos, proveedores
 from app.services.borradores import ProductoPropuesto, ProveedorPropuesto
 from app.services.entradas import (
+    promocion_sugerida,
     EDITABLES,
     MENSAJE_NO_EDITABLE,
     EstadoNoPermitido,
@@ -169,7 +170,9 @@ def _requisitos_de_linea(bd: Session, detalle: EntradaDetalle) -> list[Requisito
             )
     if detalle.costo_unitario is None:
         requisitos.append(Requisito(f"Línea {numero}: escribe el costo unitario.", detalle.id))
-    if costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento) is None:
+    if costos.clasificacion_efectiva(
+        detalle.tipo_costo, detalle.descuento, promocion_sugerida(detalle)
+    ) is None:
         requisitos.append(
             Requisito(
                 f"Línea {numero}: tiene descuento; indica si el costo es normal o "
@@ -409,7 +412,9 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
         # Va antes de crear el producto: el factor de uno nuevo se deduce de la propuesta, y
         # al crearlo la propuesta se borra de la línea.
         detalle.factor_conversion = factor_efectivo(bd, detalle)
-        detalle.tipo_costo = costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento)
+        detalle.tipo_costo = costos.clasificacion_efectiva(
+            detalle.tipo_costo, detalle.descuento, promocion_sugerida(detalle)
+        )
         if detalle.producto_nuevo is not None:
             producto = _crear_producto(bd, detalle, proveedor_id, actor_id)
             producto_creado = True

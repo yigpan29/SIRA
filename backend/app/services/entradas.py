@@ -153,6 +153,12 @@ def _unidad_base_de(bd: Session, detalle: EntradaDetalle) -> UnidadMedida | None
     return None
 
 
+def promocion_sugerida(detalle: EntradaDetalle) -> bool | None:
+    originales = detalle.datos_originales or {}
+    valor = originales.get("promocion_sugerida") if isinstance(originales, dict) else None
+    return valor if isinstance(valor, bool) else None
+
+
 def factor_efectivo(bd: Session, detalle: EntradaDetalle) -> Decimal | None:
     """Factor con el que se registraría la línea, o `None` si falta confirmarlo (RN-05).
 
@@ -593,7 +599,9 @@ def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | Non
     coincidencia = coincidencias.identificar_producto(bd, _linea_de(detalle), proveedor_id)
     producto = detalle.producto
     factor = factor_efectivo(bd, detalle)
-    tipo = costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento)
+    tipo = costos.clasificacion_efectiva(
+        detalle.tipo_costo, detalle.descuento, promocion_sugerida(detalle)
+    )
     base: Decimal | None = None
     if detalle.cantidad is not None and factor is not None:
         if detalle.cantidad > 0 and factor > 0:
@@ -854,6 +862,8 @@ def _marcar_procesando(bd: Session, entrada_id: int, *, forzar: bool) -> Archivo
     entrada = repositorio.bloquear(bd, entrada_id)
     if entrada is None:
         raise NoEncontrada(entrada_id)
+    if entrada.origen is OrigenEntrada.MANUAL:
+        raise EstadoNoPermitido("Las entradas manuales no admiten lectura con IA.")
     if entrada.estado is EstadoEntrada.PROCESANDO:
         raise EstadoNoPermitido(MENSAJE_YA_PROCESANDO)
     if entrada.estado not in EDITABLES:
