@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { FileSearch, FileText, FilePlus2, Files } from 'lucide-react'
-import { cargarFactura, listarEntradas } from '../../api/entradas'
+import { CircleSlash, FileSearch, FileText, FilePlus2, History, PencilLine } from 'lucide-react'
+import { cancelarEntrada, cargarFactura, listarEntradas } from '../../api/entradas'
 import { Boton } from '../../components/ui/Boton'
 import { CampoBusqueda } from '../../components/ui/CampoBusqueda'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
@@ -18,7 +18,10 @@ import { formatearImporte } from '../../lib/cantidades'
 import { formatearFechaHora, formatearFechaSola } from '../../lib/fechas'
 import { siguienteOrden } from '../../lib/ordenListado'
 import { moduloDe } from '../../routes/modulos'
-import type { EntradaResumen } from '../../types/entradas'
+import type { EntradaDetalle, EntradaResumen } from '../../types/entradas'
+import { esArchivoRepetido, type ArchivoPendiente } from './archivoRepetido'
+import { DialogoArchivoRepetido } from './DialogoArchivoRepetido'
+import { DialogoCancelacion } from './DialogoCancelacion'
 import { InsigniaEstadoEntrada } from './InsigniasEntrada'
 import { ZonaCarga } from './ZonaCarga'
 import {
@@ -34,7 +37,7 @@ import estilos from './PaginaEntradas.module.css'
 const VISTAS: readonly OpcionPestana<VistaEntradas>[] = [
   { valor: 'pendientes', etiqueta: 'Por revisar', icono: <FileSearch />, tono: 'advertencia' },
   { valor: 'sin_procesar', etiqueta: 'Sin procesar', icono: <FilePlus2 />, tono: 'neutro' },
-  { valor: 'todas', etiqueta: 'Todas', icono: <Files /> },
+  { valor: 'historial', etiqueta: 'Historial', icono: <History />, tono: 'neutro' },
 ]
 
 const NOMBRES = { singular: 'entrada', plural: 'entradas' }
@@ -68,20 +71,44 @@ export function PaginaEntradas() {
     setParametros(escribirFiltrosEntradas({ ...filtros, pagina: 1, ...cambios }))
   const limpiar = () => aplicar({ busqueda: '', vista: 'pendientes' })
 
+  // Entrada sin factura (RF-31): se abre vacía y se completa en la pantalla de revisión.
+  const abrirManual = () => navegar('/entradas/nueva')
+
+  const [repetido, setRepetido] = useState<ArchivoPendiente | null>(null)
+  const abrirCargada = (entrada: EntradaDetalle, archivo: File) => {
+    avisar({ tono: 'exito', mensaje: 'Factura cargada', detalle: archivo.name })
+    navegar(`/entradas/${entrada.id}`)
+  }
+
   const subir = async (archivo: File) => {
     setCargando(true)
     setErrorCarga(null)
     try {
-      const entrada = await cargarFactura(archivo)
-      avisar({ tono: 'exito', mensaje: 'Factura cargada', detalle: archivo.name })
-      navegar(`/entradas/${entrada.id}`)
+      abrirCargada(await cargarFactura(archivo), archivo)
     } catch (motivo) {
-      setErrorCarga(
-        motivo instanceof ErrorApi ? motivo.message : 'No se pudo cargar la factura.',
-      )
+      if (esArchivoRepetido(motivo)) {
+        setRepetido({ archivo, mensaje: motivo.message })
+      } else {
+        setErrorCarga(motivo instanceof ErrorApi ? motivo.message : 'No se pudo cargar la factura.')
+      }
     } finally {
       setCargando(false)
     }
+  }
+
+  const subirDeTodosModos = async (archivo: File) => {
+    const entrada = await cargarFactura(archivo, true)
+    setRepetido(null)
+    abrirCargada(entrada, archivo)
+  }
+
+  // Descartar desde el listado una carga hecha por error (RF-34).
+  const [porCancelar, setPorCancelar] = useState<number | null>(null)
+  const cancelar = async (motivo: string) => {
+    if (porCancelar === null) return
+    await cancelarEntrada(porCancelar, motivo || undefined)
+    avisar({ tono: 'info', mensaje: 'Entrada cancelada', detalle: 'El inventario no se tocó.' })
+    consulta.recargar()
   }
 
   const columnas: ColumnaTabla<EntradaResumen>[] = [
@@ -138,7 +165,7 @@ export function PaginaEntradas() {
       alineacion: 'fin',
       celda: (entrada) =>
         entrada.total ? (
-          formatearImporte(entrada.total, null)
+          formatearImporte(entrada.total)
         ) : (
           <span className={estilos.sinDato}>No legible</span>
         ),
@@ -160,15 +187,27 @@ export function PaginaEntradas() {
       encabezado: 'Acciones',
       alineacion: 'fin',
       celda: (entrada) => (
-        <EnlaceBoton
-          variante="sutil"
-          to={`/entradas/${entrada.id}`}
-          // La revisión recibe la URL del listado para que "Volver" conserve la vista y la página.
-          state={{ desdeListado: ubicacion.search }}
-          aria-label={`Abrir la entrada n.º ${entrada.id}`}
-        >
-          Abrir
-        </EnlaceBoton>
+        <div className={estilos.acciones}>
+          <EnlaceBoton
+            variante="sutil"
+            to={`/entradas/${entrada.id}`}
+            // La revisión recibe la URL del listado para que "Volver" conserve la vista y la página.
+            state={{ desdeListado: ubicacion.search }}
+            aria-label={`Abrir la entrada n.º ${entrada.id}`}
+          >
+            Abrir
+          </EnlaceBoton>
+          {(entrada.estado === 'BORRADOR' || entrada.estado === 'PENDIENTE_REVISION') && (
+            <Boton
+              variante="sutil"
+              icono={<CircleSlash aria-hidden="true" size={16} />}
+              onClick={() => setPorCancelar(entrada.id)}
+              aria-label={`Cancelar la entrada n.º ${entrada.id}`}
+            >
+              Cancelar
+            </Boton>
+          )}
+        </div>
       ),
     },
   ]
@@ -204,11 +243,16 @@ export function PaginaEntradas() {
               titulo: 'No hay facturas sin procesar',
               descripcion: 'Las facturas que cargues y aún no hayas leído aparecerán aquí.',
             }
-          : {
-              titulo: filtros.vista === 'todas' ? 'Aún no hay entradas' : 'No hay nada por revisar',
-              descripcion:
-                'Carga la factura de un proveedor para leerla y preparar la entrada de mercancía.',
-            }
+          : filtros.vista === 'historial'
+            ? {
+                titulo: 'El historial está vacío',
+                descripcion: 'Aquí quedan las entradas que confirmes.',
+              }
+            : {
+                titulo: 'No hay nada por revisar',
+                descripcion:
+                  'Carga la factura de un proveedor para leerla y preparar la entrada de mercancía.',
+              }
 
   return (
     <>
@@ -216,6 +260,15 @@ export function PaginaEntradas() {
         titulo={MODULO.titulo}
         descripcion={MODULO.descripcion}
         icono={<MODULO.icono strokeWidth={1.75} />}
+        acciones={
+          <Boton
+            variante="secundario"
+            icono={<PencilLine aria-hidden="true" size={16} />}
+            onClick={abrirManual}
+          >
+            Entrada sin factura
+          </Boton>
+        }
       />
 
       <div className={estilos.carga}>
@@ -281,6 +334,17 @@ export function PaginaEntradas() {
           )
         }
         vacio={vacio}
+      />
+
+      <DialogoArchivoRepetido
+        pendiente={repetido}
+        alProceder={subirDeTodosModos}
+        alCerrar={() => setRepetido(null)}
+      />
+      <DialogoCancelacion
+        abierto={porCancelar !== null}
+        alCerrar={() => setPorCancelar(null)}
+        alCancelarEntrada={cancelar}
       />
     </>
   )

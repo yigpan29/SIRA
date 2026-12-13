@@ -172,7 +172,7 @@ ESQUEMA_JSON: dict[str, Any] = _objeto(
         "advertencias": {
             "type": "array",
             "description": "Problemas del documento completo: ilegible, incompleto, "
-            "cortado, varias facturas en un archivo, moneda distinta a USD o PAB, "
+            "cortado, varias facturas en un archivo, "
             "totales que no cuadran. Lista vacía si no hay ninguno.",
             "items": {"type": "string"},
         },

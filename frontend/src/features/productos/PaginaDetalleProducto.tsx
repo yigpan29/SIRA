@@ -15,7 +15,7 @@ import { Tarjeta } from '../../components/ui/Tarjeta'
 import { useAvisos } from '../../components/ui/contextoAvisos'
 import { useConsulta } from '../../hooks/useConsulta'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
-import { conUnidad, formatearCantidad, formatearCosto } from '../../lib/cantidades'
+import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantidades'
 import { formatearFecha, formatearFechaHora } from '../../lib/fechas'
 import type { Movimiento, ProductoDetalle, ResultadoMovimiento, TipoMovimiento } from '../../types/inventario'
 import { DialogoMovimiento, type TipoOperacion } from './DialogoMovimiento'
@@ -203,7 +203,7 @@ export function PaginaDetalleProducto() {
             </div>
             <div>
               <dt>Costo habitual</dt>
-              <dd>{datos.costo_habitual ? formatearCosto(datos.costo_habitual) : 'Pendiente de la primera compra normal'}</dd>
+              <dd>{datos.costo_habitual ? formatearImporte(datos.costo_habitual) : 'Pendiente de la primera compra normal'}</dd>
             </div>
           </dl>
         </section>

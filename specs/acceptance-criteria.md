@@ -212,3 +212,52 @@ Verificado el 2026-12-09 contra la pila completa en Docker (`db`, `backend`, `mc
 | Dos proveedores parecidos no se detectaban como ambiguos | Prueba de la API en rojo | `_proveedores_parecidos` compara en los dos sentidos y por palabras características |
 
 **Defecto preexistente corregido:** `test_iniciar_sesion_de_nuevo_revoca_la_sesion_anterior` (issue 03) fallaba por cómo la prueba reponía la cookie: dejaba dos cookies en el tarro y el servidor se quedaba con la válida. Se comprobó que **la aplicación es correcta** (la cookie revocada sola devuelve `401`) y se corrigió la prueba.
+
+---
+
+## Issue 06 — Entradas de inventario y gestión de facturas (RF-27 a RF-39)
+
+Verificado el 2026-12-09 contra la pila completa en Docker (`db`, `backend`, `mcp`) con el servidor de desarrollo del frontend. **Sin llamadas a OpenAI**: la entrada de verificación se escribió a mano y la lectura con IA de la issue 05 se reutilizó tal como quedó.
+
+| Criterio | Verificación y evidencia | Estado |
+|---|---|---|
+| Se revisan y corrigen los datos extraídos (RF-28) | **Navegador:** en la entrada n.º 3, escribir el factor de conversión y salir del campo guardó solo ese dato (`PATCH /entradas/3/lineas/6` con un cuerpo de un campo) y la pantalla se redibujó con la respuesta del servidor. Pruebas: 20 en `RevisionCorreccion.test.tsx`, 34 en `test_confirmacion_api.py` | Cumplido |
+| Se asocian las líneas a productos del catálogo (RF-28) | Diálogo de producto con búsqueda; al elegir uno se envía `producto_id` y se anula cualquier propuesta. Verificado en pruebas de interfaz y de API | Cumplido |
+| Se registran productos y proveedores nuevos (RF-29) | La propuesta vive en `entrada.proveedor_nuevo` / `entrada_detalle.producto_nuevo` y **solo se crea dentro de la transacción de confirmación**. Pruebas de API: el alta aparece en el mismo `commit` que el movimiento, y un fallo posterior no deja ni el producto ni el proveedor | Cumplido |
+| Se excluyen líneas que no deben entrar (RF-30) | `incluido: false` deja la línea en la factura sin mover existencias ni costos. Una línea **leída** no se puede borrar (`409`); una escrita a mano sí | Cumplido |
+| Se añaden líneas y entradas sin factura (RF-31) | `POST /entradas/manual` y `POST /entradas/{id}/lineas`. Sin documento fiscal inventado: el motivo identifica el origen (RN-10) | Cumplido |
+| Se previsualiza lo que entrará (RF-32) | **Navegador:** 2 cajas con factor 12 se mostraron como **24 u11** al inventario, costo neto **2.00 USD** por unidad base, «Primer costo» y existencias **0 → 24**, antes de confirmar nada | Cumplido |
+| La confirmación es atómica y actualiza existencias (RF-33, RN-02 a RN-05, RN-07) | **PostgreSQL tras confirmar la entrada n.º 3:** `producto.existencias = 24.0000`, un `movimiento_inventario` `ENTRADA` de 24.0000 con `existencias_anterior 0.0000 → existencias_posterior 24.0000`, `historial_costo` con `costo_anterior` nulo, `costo_nuevo 2.0000`, `NORMAL`, `VIGENTE`, y `producto.costo_habitual = 2.0000`. Libro mayor y valor derivado reconcilian | Cumplido |
+| Reintentar la confirmación no suma dos veces (RN-07, CP-06) | **API real:** segundo `POST /entradas/3/confirmar` → `200` con `ya_estaba_confirmada: true` y `lineas: []`; existencias sin cambio | Cumplido |
+| Todo o nada ante un fallo (CP-07) | Prueba que hace fallar el registro del costo de la segunda línea: la transacción se deshace entera (sin movimientos, sin factura, sin productos nuevos, existencias intactas) | Cumplido |
+| Se cancela una entrada sin tocar el inventario (RF-34, CP-21) | **API real:** la entrada n.º 4 quedó en `CANCELADA` y su factura también; cero movimientos. El número volvió a quedar libre | Cumplido |
+| No se registra dos veces la misma factura (RN-06) | **API real:** «ver 0001» contra «VER-0001» del mismo proveedor → **`409`** "La factura VER-0001 de este proveedor ya está registrada en la entrada n.º 3." Índice parcial `uq_factura_proveedor_numero_registrada` | Cumplido |
+| Las facturas se consultan, visualizan, descargan y filtran (RF-36 a RF-39) | **Navegador:** `/facturas` lista las registradas con estado; el detalle muestra el documento junto a lo que entró al inventario. **API real:** `GET /facturas/3/archivo` → `200 image/png`, `inline`; con `?descargar=1`, `attachment`; `Cache-Control: private, no-store`. Filtros combinables por búsqueda, proveedor, producto, fechas y estado | Cumplido |
+| El documento solo se sirve con sesión (RNF-04, CP-18) | Sin cookie, `401`. Prueba en `test_facturas_api.py` | Cumplido |
+| Los costos los calcula un único servicio (RN-11 a RN-19) | `services/costos.py`; la confirmación lo invoca y no reimplementa nada. 19 pruebas (22 casos con las parametrizadas) en `test_costos.py`: unidades base, costo neto con descuento, promoción que no sustituye al habitual, `N/D` con costo anterior nulo o cero, `Decimal` en todo | Cumplido |
+| La auditoría registra lo que ocurrió (RF-49 a RF-51, infraestructura) | **PostgreSQL:** `ENTRADA_CREADA`, cuatro `ENTRADA_CORREGIDA`, `ENTRADA_REGISTRADA` y `COSTO_REGISTRADO` sobre el producto, y `ENTRADA_CONFIRMADA`, todo en la misma transacción de la operación | Cumplido |
+
+**CP cubiertos:** CP-04 (revisión y corrección), CP-05 (confirmación que actualiza existencias), CP-06 (confirmación idempotente), CP-07 (fallo a mitad → nada registrado), CP-08 a CP-11 (costos, promoción, primer costo, factor de conversión), CP-16 (entrada manual), CP-17 (consulta de facturas), CP-18 (documento privado), CP-21 (cancelación sin efecto en inventario).
+
+**Fuera de alcance, declarado:** RF-35 (reversión de una entrada confirmada) es complementario en el PRD §4 y no se pidió en esta issue; no está implementado. La columna `movimiento_inventario.movimiento_revertido_id` ya existe para cuando se aborde.
+
+**Moneda (RN-20):** todos los importes de SIRA están en dólares (decisión de la dirección, 2026-12-12). No se muestra ni se corrige la moneda, no hay aviso por otra moneda y toda línea **normal** mueve `costo_habitual`.
+
+### Defectos encontrados y corregidos durante la verificación
+
+| Defecto | Cómo se encontró | Corrección |
+|---|---|---|
+| 23 pruebas fallaban con `CheckViolation` en líneas que sí tenían producto | Suite de API en rojo | SQLAlchemy guardaba `None` en JSONB como el valor JSON `null`, no como `NULL`: la propuesta «existía» vacía. `JSONB(none_as_null=True)` en las dos columnas |
+| Un duplicado de factura respondía `422` en lugar de `409` | Verificación por API en el navegador | El duplicado se comprueba aparte de los requisitos: es un choque con lo ya registrado, no un dato que falte (AGENTS §6) |
+| Una entrada escrita a mano mostraba «Proveedor según la factura: No legible» | Navegador, entrada n.º 3 | Ese bloque solo aparece cuando hubo lectura. Y los huecos de un documento escrito a mano dicen «Sin dato», no «No legible» |
+| Tras confirmar, la cabecera seguía mostrando el proveedor **leído** y no el de la entrada | Navegador, tras confirmar | Una vez elegido, manda el proveedor de la entrada |
+| «Existencias: Al asociar el producto» con el producto ya asociado | Navegador | Con producto y sin cantidad se muestran las existencias actuales («0 u11 ahora») |
+| El panel decía «Faltan 16 datos» sobre una lista de dieciséis puntos repetidos | Navegador, entrada leída con 5 líneas | Los requisitos de línea se resumen señalando las líneas, y el número solo se dice cuando coincide con lo enumerado |
+| Una factura con descuento se marcaba como descuadrada sin estarlo | Lectura de una factura real de Lanco (30/08/2025) | El aviso comparaba la suma de las líneas solo contra el subtotal. Cuando el subtotal es anterior al descuento y las líneas ya lo traen aplicado, la diferencia es el descuento exacto. Ahora también se acepta subtotal menos descuento |
+| El pie de la tabla descuadraba las columnas | Navegador, entrada n.º 6 filtrada | `display: flex` sobre un `<td>` le quita su comportamiento de celda; el reparto se movió a un `div` interior |
+| La tabla pedía desplazamiento horizontal sin necesitarlo | Medición en el navegador: 56 px de exceso | Los tooltips de la última columna salían por la derecha; ahora se abren hacia dentro |
+| «1 productos parecidos» | Navegador, factura de Lanco | Concordancia de singular en la sugerencia del catálogo |
+| Elegir el proveedor a mano no volvía a emparejar las líneas | Navegador, entrada n.º 6, con el RUC de Lanco mal leído | El emparejamiento leía `factura.proveedor_id`, vacío mientras la entrada es un borrador. Ahora manda `entrada.proveedor_id`, que es la decisión de la persona (RF-28) |
+| Una factura con descuento se pintaba en rojo en la pantalla | Navegador, entrada n.º 6 ya confirmada | La conciliación estaba escrita cuatro veces y las tres del navegador comparaban solo contra el subtotal. Un único `lib/conciliacion.ts` aplica ahora la regla del servicio (AGENTS §5) |
+| Una entrada confirmada ofrecía «Volver a leer con IA» y «Sustituir documento» | Navegador, tras confirmar la entrada n.º 6 | El backend responde `409` a las dos (RN-09): los botones solo salen mientras la entrada se puede editar |
+| Para asociar una línea había que escribir: el catálogo no se podía recorrer | Navegador, al asociar las 12 líneas de Lanco | El buscador arrancaba con el código de la factura y, si no coincidía, la lista salía vacía. Ahora hay selector de categoría, «Ver todo el catálogo», recuento y «Ver más productos»: se elige sin teclear |

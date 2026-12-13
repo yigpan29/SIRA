@@ -39,9 +39,16 @@ const conEntrada = (entrada: EntradaDetalle, extra: TablaApi = {}): TablaApi => 
   ...extra,
 })
 
+/**
+ * Entrada ya confirmada: la pantalla queda en modo lectura (RN-09). Las pruebas de cómo
+ * se presenta lo leído usan este estado; las de corrección usan el borrador.
+ */
+const registrada = (cambios: Partial<EntradaDetalle> = {}): EntradaDetalle =>
+  entradaDetalle({ estado: 'CONFIRMADA', fecha_confirmacion: '2026-12-09T16:00:00Z', ...cambios })
+
 const principal = () => screen.getByRole('main')
 const filaDe = (concepto: string) => screen.getByText(concepto).closest('tr')!
-/** El valor que acompaña a un rótulo de la ficha ("Total" → "181.90 USD"). */
+/** El valor que acompaña a un rótulo de la ficha ("Total" → "$181.90"). */
 const valorDe = (rotulo: string) =>
   within(principal()).getByText(rotulo).parentElement!.querySelector('dd')!.textContent
 
@@ -57,7 +64,10 @@ describe('Revisión de una factura leída', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })).toBeInTheDocument()
     // El PDF se incrusta pidiéndolo al backend, que lo sirve solo con sesión (RNF-04).
     const incrustado = principal().querySelector('object')!
-    expect(incrustado).toHaveAttribute('data', '/api/v1/entradas/1/archivo')
+    expect(incrustado).toHaveAttribute(
+      'data',
+      '/api/v1/entradas/1/archivo#navpanes=0&view=FitH',
+    )
     expect(incrustado).toHaveAttribute('type', 'application/pdf')
     expect(within(principal()).getByText('factura-a-00123.pdf')).toBeInTheDocument()
     expect(within(principal()).getByText('PDF · 180 kB')).toBeInTheDocument()
@@ -83,7 +93,7 @@ describe('Revisión de una factura leída', () => {
   })
 
   it('presenta la cabecera de la factura y los totales leídos (RF-20)', async () => {
-    simularApi(conEntrada(entradaDetalle()))
+    simularApi(conEntrada(registrada()))
     renderizar()
     await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
 
@@ -92,14 +102,13 @@ describe('Revisión de una factura leída', () => {
     expect(valorDe('Proveedor')).toContain('RUC 8-NT-2-2024')
     expect(valorDe('N.º de factura')).toBe('A-00123')
     expect(valorDe('Fecha')).toBe('5 de diciembre de 2026')
-    expect(valorDe('Moneda')).toBe('USD')
-    expect(valorDe('Subtotal')).toBe('170.00 USD')
-    expect(valorDe('Impuesto')).toBe('11.90 USD')
-    expect(valorDe('Total')).toBe('181.90 USD')
+    expect(valorDe('Subtotal')).toBe('$170.00')
+    expect(valorDe('Impuesto')).toBe('$11.90')
+    expect(valorDe('Total')).toBe('$181.90')
     // La suma de las líneas se concilia con el SUBTOTAL, no con el total: el total lleva
     // el impuesto, que no está en las líneas. Aquí cuadran, y se ve sin hacer cuentas.
-    expect(valorDe('Suma de las líneas')).toBe('170.00 USD')
-    expect(valorDe('Subtotal menos líneas')).toBe('0.00 USD')
+    expect(valorDe('Suma de las líneas')).toBe('$170.00')
+    expect(valorDe('Subtotal menos líneas')).toBe('$0.00')
     expect(within(principal()).getByText(/Leída el .* con gpt-5.4-mini/)).toBeInTheDocument()
   })
 
@@ -107,7 +116,7 @@ describe('Revisión de una factura leída', () => {
     // Antes el campo quedaba en blanco con solo la insignia: un hueco sin explicación.
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           proveedor_sugerido: coincidenciaProveedor({ nombre_leido: null, ruc_leido: null }),
         }),
       ),
@@ -122,7 +131,7 @@ describe('Revisión de una factura leída', () => {
   it('un dato que la factura no dejó leer se escribe "No legible", nunca como cero', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           factura: facturaExtraida({ numero_original: null, fecha: null, impuesto: null, total: null }),
           suma_lineas: null,
         }),
@@ -133,13 +142,13 @@ describe('Revisión de una factura leída', () => {
 
     // Cuatro campos sin leer: ninguno aparece como 0.00 (PRD §8.1).
     expect(within(principal()).getAllByText('No legible').length).toBeGreaterThanOrEqual(4)
-    expect(within(principal()).queryByText('0.00 USD')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('$0.00')).not.toBeInTheDocument()
   })
 
   it('cada línea dice si el producto ya está en el catálogo, es nuevo o hay que decidir (RF-23)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           lineas: [
             lineaEntrada({
               id: 1,
@@ -183,7 +192,7 @@ describe('Revisión de una factura leída', () => {
   it('lo que no se pudo leer de una línea se dice en su renglón (RF-24)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           lineas: [
             lineaEntrada({
               descripcion: 'Bloque 15 cm',
@@ -205,7 +214,7 @@ describe('Revisión de una factura leída', () => {
   })
 
   it('marca la línea que la factura presenta como promoción (RF-41), sin decidir por nadie', async () => {
-    simularApi(conEntrada(entradaDetalle({ lineas: [lineaEntrada({ promocion_sugerida: true })] })))
+    simularApi(conEntrada(registrada({ lineas: [lineaEntrada({ promocion_sugerida: true })] })))
     renderizar()
     await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
 
@@ -215,7 +224,7 @@ describe('Revisión de una factura leída', () => {
   it('el proveedor leído se presenta como sugerencia, no como asignado (RN-01)', async () => {
     simularApi(
       conEntrada(
-        entradaDetalle({
+        registrada({
           proveedor_sugerido: coincidenciaProveedor({
             tipo: 'AMBIGUA',
             motivo: 'nombre parecido',
@@ -239,6 +248,32 @@ describe('Revisión de una factura leída', () => {
         'Hay 2 proveedores que coinciden por nombre parecido: Materiales del Istmo Norte, Materiales del Istmo Sur.',
       ),
     ).toBeInTheDocument()
+    // El selector de proveedor sigue sin elegir: nadie ha asignado nada (RN-01).
+    expect(within(principal()).queryByRole('combobox', { name: /Proveedor de esta entrada/ })).toBeNull()
+  })
+
+  it('una anotación de la lectura se quita con la «x»; los demás avisos no la tienen', async () => {
+    const aviso = (tipo: 'LECTURA' | 'TOTALES_NO_CUADRAN', mensaje: string) => ({
+      tipo,
+      mensaje,
+      entrada_id: null,
+      factura_id: null,
+    })
+    const totales = aviso('TOTALES_NO_CUADRAN', 'La suma no coincide.')
+    const espia = simularApi(
+      conEntrada(entradaDetalle({ avisos: [totales, aviso('LECTURA', 'El sello tapa la fecha.')] }), {
+        'POST /api/v1/entradas/1/anotaciones/descartar': () => respuestaJson(entradaDetalle({ avisos: [totales] })),
+      }),
+    )
+    const usuario = renderizar()
+    await screen.findByText('El sello tapa la fecha.')
+    expect(screen.getAllByRole('button', { name: 'Quitar la anotación' })).toHaveLength(1)
+
+    await usuario.click(screen.getByRole('button', { name: 'Quitar la anotación' }))
+
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/anotaciones/descartar')).toHaveLength(1)
+    expect(screen.queryByText('El sello tapa la fecha.')).not.toBeInTheDocument()
+    expect(screen.getByText('La suma no coincide.')).toBeInTheDocument()
   })
 
   it('los avisos del backend se muestran arriba, con enlace al duplicado (RF-25)', async () => {
@@ -296,8 +331,9 @@ describe('Revisión de una factura leída', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Leer con IA' }))
 
-    expect(await within(principal()).findByRole('table')).toBeInTheDocument()
-    expect(within(principal()).getByText('A-00123')).toBeInTheDocument()
+    // La línea leída aparece como renglón de la tabla, no como ficha con su título.
+    expect(await within(principal()).findByText('Cemento gris 42.5 kg')).toBeInTheDocument()
+    expect(within(principal()).getByLabelText('N.º de factura')).toHaveValue('A-00123')
     // Primera lectura: sin forzar.
     expect(Object.fromEntries(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')[0].consulta).forzar).toBe('false')
     // Una vez leída, se ofrece volver a leerla, no leerla de nuevo a ciegas.
@@ -314,6 +350,16 @@ describe('Revisión de una factura leída', () => {
     await usuario.click(boton)
 
     expect(Object.fromEntries(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')[0].consulta).forzar).toBe('true')
+  })
+
+  it('una entrada confirmada no ofrece volver a leerla ni cambiar su documento (RN-09)', async () => {
+    // El backend responde 409 a las dos cosas: ofrecerlas sería ofrecer un error.
+    simularApi(conEntrada(registrada()))
+    renderizar()
+    await screen.findByText('Entrada n.º 1')
+
+    expect(screen.queryByRole('button', { name: /leer con IA/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sustituir documento' })).not.toBeInTheDocument()
   })
 
   it('un fallo del servicio de lectura se explica y se puede reintentar (RF-26)', async () => {

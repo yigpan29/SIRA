@@ -43,6 +43,10 @@ class EntradaDetalle(MarcasTiempo, Base):
         CheckConstraint("factor_conversion > 0", name="factor_conversion_positivo"),
         CheckConstraint("costo_unitario >= 0", name="costo_unitario_no_negativo"),
         CheckConstraint("descuento >= 0", name="descuento_no_negativo"),
+        # Una línea no apunta a un producto y propone otro a la vez (RF-28, RF-29).
+        CheckConstraint(
+            "producto_id IS NULL OR producto_nuevo IS NULL", name="producto_o_propuesta"
+        ),
     )
 
     id: Mapped[IdPk]
@@ -53,6 +57,16 @@ class EntradaDetalle(MarcasTiempo, Base):
     # Nulo mientras la línea no está asociada a un producto existente o nuevo.
     producto_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("producto.id"), index=True
+    )
+    # Producto que la persona quiere dar de alta para esta línea, aún sin crear (RF-29):
+    # `{codigo_interno, nombre, descripcion, categoria_id, unidad_base_id,
+    # punto_reorden, codigo_proveedor}` ya validado. Se materializa al confirmar, dentro
+    # de la misma transacción que su movimiento de inventario. Excluyente con
+    # `producto_id`: una línea apunta a un producto del catálogo o propone uno nuevo.
+    producto_nuevo: Mapped[dict[str, Any] | None] = mapped_column(
+        # `none_as_null`: sin esto, SQLAlchemy guardaría `None` como el valor JSON
+        # `null` en lugar de NULL, y la propuesta parecería existir estando vacía.
+        JSONB(none_as_null=True)
     )
     datos_originales: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     codigo: Mapped[str | None] = mapped_column(String(100))

@@ -8,6 +8,8 @@ import { PaginaInicioSesion } from '../features/autenticacion/PaginaInicioSesion
 import { RutaProtegida } from '../features/autenticacion/RutaProtegida'
 import { PaginaEntradas } from '../features/entradas/PaginaEntradas'
 import { PaginaRevisionEntrada } from '../features/entradas/PaginaRevisionEntrada'
+import { PaginaFactura } from '../features/facturas/PaginaFactura'
+import { PaginaFacturas } from '../features/facturas/PaginaFacturas'
 import { PaginaModulo } from '../features/modulos/PaginaModulo'
 import { PaginaDetalleProducto } from '../features/productos/PaginaDetalleProducto'
 import { PaginaProductos } from '../features/productos/PaginaProductos'
@@ -19,11 +21,12 @@ import { MODULOS, RUTA_INICIO } from './modulos'
 // catálogo (con sus datos de demostración) queda fuera de la compilación.
 const CatalogoComponentes = import.meta.env.DEV ? lazy(() => import('../features/desarrollo/CatalogoComponentes')) : null
 
-/** Módulos ya implementados (issues 04 y 05); el resto muestra `PaginaModulo`. */
+/** Módulos ya implementados (issues 04 a 06); el resto muestra `PaginaModulo`. */
 const PAGINAS_IMPLEMENTADAS: Record<string, ComponentType> = {
   '/productos': PaginaProductos,
   '/proveedores': PaginaProveedores,
   '/entradas': PaginaEntradas,
+  '/facturas': PaginaFacturas,
 }
 
 /**
@@ -53,7 +56,9 @@ export function RutasApp() {
             )
           })}
           <Route path="/productos/:id" element={<PaginaDetalleProducto />} />
-          <Route path="/entradas/:id" element={<PaginaRevisionEntrada />} />
+          <Route path="/entradas/nueva" element={<PaginaRevisionEntrada key="nueva" nueva />} />
+          <Route path="/entradas/:id" element={<PaginaRevisionEntrada key="existente" />} />
+          <Route path="/facturas/:id" element={<PaginaFactura />} />
           {CatalogoComponentes && (
             <Route
               path="/desarrollo/componentes"

@@ -255,6 +255,7 @@ Verificado en el navegador a 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024 
 - La cookie de sesión es `HttpOnly`: el código no la lee.
 - El token CSRF vive solo en memoria (ni `localStorage` ni la URL). Al recargar, `ProveedorSesion` lo recupera con `GET /sesion`, siempre que la respuesta siga vigente.
 - nginx envía CSP `default-src 'self'` y `frame-ancestors 'none'`, además de `nosniff` y `Referrer-Policy`.
+- **Excepción del documento de una factura** (`/api/v1/{entradas|facturas}/{id}/archivo`): `object-src 'self'`, `frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN`. El visor incrusta el PDF en un `<object>` y el visor del navegador lo dibuja en un marco interno; con `'none'` y `DENY` ese marco se bloquea y la factura nunca se ve junto a la tabla. El resto del sitio conserva `'none'` y `DENY`, y el archivo se sigue sirviendo solo con sesión válida (RNF-04, CP-18).
 
 ## Productos y proveedores (issue 04)
 
@@ -276,7 +277,7 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
   - El enlace "Productos" de la ficha regresa al listado con los mismos filtros, orden y página desde los que se abrió la ficha.
   - Un producto inexistente muestra un estado "no encontrado" con enlace al listado.
 - **Formulario de producto:**
-  - Campos agrupados en tres secciones: **Identificación** (código interno, nombre, categoría, descripción), **Inventario** (unidad base, punto de reorden, existencias iniciales, estas solo al crear) y **Códigos de proveedor** (filas).
+  - Campos agrupados en tres secciones: **Identificación** (código interno solo al editar, porque al crear lo asigna el sistema; nombre, categoría, descripción), **Inventario** (unidad base, punto de reorden, existencias iniciales, estas solo al crear) y **Códigos de proveedor** (filas).
   - Los selectores ofrecen solo opciones activas, más el valor actual si ya está desactivado.
   - Los errores del backend (`409`, `422`) se muestran junto al campo. Los de `codigos_proveedor.N.*` van a su fila.
   - Reorden y existencias iniciales empiezan vacíos y son obligatorios. Con un "0" ya escrito, teclear "10" dejaba "100".
@@ -291,7 +292,7 @@ Los datos son siempre los de PostgreSQL. Ninguna pantalla muestra cifras fijas.
   - Formulario modal agrupado en **Identificación** (nombre comercial, RUC) y **Contacto** (teléfono, correo, dirección).
   - Desactivar o reactivar con confirmación.
   - "Productos" abre el listado de productos filtrado por ese proveedor. Las facturas del proveedor se consultarán en el módulo Facturas (issue 06).
-- **Cantidades y costos:** `lib/cantidades.ts` formatea con coma de miles y punto decimal ("1,250.5"). Valida con las mismas reglas que el backend: no negativas, hasta 4 decimales, y factor mayor que cero con hasta 6. Los costos se muestran con la moneda fija "USD" mientras el PRD no defina otra.
+- **Cantidades y costos:** `lib/cantidades.ts` formatea con coma de miles y punto decimal ("1,250.5"). Valida con las mismas reglas que el backend: no negativas, hasta 4 decimales, y factor mayor que cero con hasta 6. Los importes y costos se muestran como `$12.50`: todos los importes de SIRA están en dólares (decisión de la dirección, 2026-12-12).
   - Al escribir, **solo el punto es decimal**. Una coma se rechaza con "Usa punto para los decimales (12.5) y no escribas separador de miles.". Si se aceptara como decimal, "1,250" copiado de la ficha se registraría como 1.25.
 - **Fechas:** con el mes en letras ("8 dic 2026, 4:18 p. m."). `dateStyle: 'medium'` en `es-PA` da "12/08/2026", que se lee como 12 de agosto.
 - **Listados:**
@@ -359,19 +360,21 @@ Dos pantallas: el archivador de facturas y la mesa de revisión.
 
 La **bandeja de recepción** va arriba, antes que la tabla: lo primero que se hace aquí es dejar una factura que acaba de llegar con la mercancía. No es el rectángulo de línea discontinua con una nube de todas partes; es una bandeja de papel con el filo de tinta del menú a la izquierda, como la ficha de kárdex. Al arrastrar un archivo encima, el filo se vuelve cinta de señalización amarilla —el mismo amarillo del anillo de foco— y la bandeja "se abre" para recibir. Se puede arrastrar y soltar o elegir el archivo: en una tableta junto a la mercancía, lo segundo es lo único cómodo.
 
-Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Todas), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Historial; el historial son solo las confirmadas y las canceladas no se listan), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+
+Un archivo que ya está en otra entrada abre «Este archivo ya se cargó antes», con «Cargar de todos modos» o «Cancelar»; al cancelar no se guarda nada. Las entradas sin confirmar se cancelan desde su fila, y las que aún no se han leído, también desde la cabecera de su pantalla.
 
 ### Revisión (`/entradas/:id`)
 
 El documento a la izquierda y lo que se leyó de él a la derecha, para comparar sin cambiar de pantalla (RF-27). Por debajo de 68 rem las columnas se apilan y el documento va primero: sin verlo no se revisa nada.
 
-- **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
-- **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. La conciliación compara la suma de las líneas con el **subtotal**, no con el total.
+- **Visor:** una lámina de papel sobre la mesa de cemento. Las imágenes se muestran tal cual; los PDF, en el visor del propio navegador (`<object>`), sin traer una biblioteca de PDF al paquete. Incrustado se ve la hoja al ancho del recuadro, con la barra de herramientas del visor (zoom, rotación, impresión) y sin miniaturas (`#navpanes=0&view=FitH`). Si el navegador no lo dibuja, queda el enlace para abrirlo aparte. El archivo se pide al backend con la cookie de sesión.
+- **Datos leídos:** rótulos en versalitas DIN, como los campos impresos de un talonario. En el borrador, subtotal, impuesto y total van en una franja de solo lectura, calculados de las líneas incluidas; el único importe que se escribe es el descuento global.
 - **Líneas:** una tabla con el concepto, las cifras a la derecha y una columna "En el catálogo" que dice, con insignia y una frase, si el producto ya está registrado, si hay varios parecidos o si es nuevo.
 
 **«No legible», nunca un cero.** Es la regla de esta pantalla. En el contrato (PRD §8.1) `null` significa «no se pudo leer», y escribirlo como `0.00` sería inventar un dato. Todo valor ausente se escribe «No legible» en gris y cursiva, y quien revisa distingue de un vistazo un total de cero de un total que no se leyó. Lo mismo con el proveedor: si la factura no dejó leer el nombre, el campo lo dice en lugar de quedarse en blanco.
 
-Lo que la IA anotó mientras leía (`advertencias`) se presenta como **"Anotación de la lectura"**, en tono de advertencia, no de error: la factura sí se leyó. El fallo del servicio de lectura es otra cosa y se muestra aparte, con un botón para reintentar.
+Lo que la IA anotó mientras leía (`advertencias`) se presenta como **"Anotación de la lectura"**, en tono de advertencia, no de error: la factura sí se leyó. El fallo del servicio de lectura es otra cosa y se muestra aparte, con un botón para reintentar. Cada anotación lleva una «x» («Quitar la anotación») que la oculta de forma permanente; los demás avisos no la tienen porque siguen vigentes hasta resolverse.
 
 Nada de esta pantalla guarda cambios. El botón primario es **"Leer con IA"** (o "Volver a leer con IA" si ya se leyó): la lectura se pide a mano, no ocurre al cargar el archivo, para no gastar una llamada sin querer (RNF-13). Corregir líneas y confirmar la entrada son la issue 06.
 
@@ -382,3 +385,62 @@ Nada de esta pantalla guarda cambios. El botón primario es **"Leer con IA"** (o
 | `DatoLeido` / `ValorLeido` | Un dato leído con su rótulo; escribe «No legible» cuando falta |
 | `TablaLineasLeidas` | Las líneas de la factura y lo que el catálogo tiene registrado |
 | `InsigniasEntrada` | Estado de la entrada, coincidencia con el catálogo y marca de promoción |
+
+## Revisión, confirmación y facturas — issue 06 (RF-27 a RF-39)
+
+La mesa de revisión deja de ser un informe y pasa a ser **un formulario sobre el albarán**: el documento sigue a la izquierda, y a la derecha cada dato se corrige donde está escrito, sin diálogos ni modo edición.
+
+### Corrección en el sitio (`/entradas/:id`)
+
+- **`CampoRevision`** es el campo de esta pantalla: línea de escritura sola, sin caja. Guarda **al salir del campo** y solo si el valor cambió; `Intro` sale del campo, `Escape` revierte. Vacío significa `null`, no cero.
+- El valor que manda es **el del servidor**: cada corrección devuelve la entrada recalculada y la pantalla se redibuja con ella. No hay estado local que pueda discrepar de lo guardado.
+- **«No legible» frente a «Sin dato».** Un hueco en una factura que se leyó es una lectura fallida; en una entrada escrita a mano nadie intentó leer nada. La pantalla distingue las dos cosas en lugar de decir siempre lo mismo.
+- **`TablaRevision`** presenta las líneas como un renglón cada una (ver «Cuarta revisión» más abajo). La variación se escribe con palabra e icono, nunca solo con color: «Sube +12 %», «Baja −8 %», «Primer costo». Sin costo anterior, **`N/D`** (RN-13).
+- Una línea leída del documento **se excluye**, no se borra: queda tachada en gris con su insignia «Excluida», porque sigue estando en la factura. Las escritas a mano sí se borran (RF-30).
+- **`DialogoProductoLinea`** resuelve el producto de una línea: buscar en el catálogo o proponer uno nuevo, en dos pestañas. La propuesta dice explícitamente que el producto **se creará al confirmar**, y el selector de proveedor hace lo mismo (RF-29).
+
+### Cuarta revisión (2026-12-09), a pedido de la dirección: la revisión como tabla
+
+La ficha por línea medía **265 px** y una factura de doce renglones ocupaba 3 317 px de lista y 4 944 px de página: casi cinco pantallas para revisar un albarán. Con el catálogo real cargado se vio que la revisión no se lee, **se recorre**. `LineaRevision` se retira y `TablaRevision` la sustituye: **51 px por renglón** y la misma factura en 803 px de tabla y 2 319 px de página, que caben de un vistazo.
+
+**Tres tintas**, que es lo que de verdad hay que distinguir en esta pantalla:
+
+| Registro | Tratamiento |
+|---|---|
+| Leído de la factura | grafito sobre papel, sin marco: es una transcripción |
+| Editable | la celda enseña su filete azul calco al pasar por encima y al enfocar |
+| Calculado | en azul, bajo la cifra de la que sale, y solo cuando difiere de ella |
+
+**El filete del margen.** Cada renglón lleva 3 px de color a la izquierda con el estado de la línea —verde «lista», ámbar «pendiente», gris «excluida»—. Recorrer el margen con la vista dice qué falta sin leer una palabra; es el margen del albarán y el único gesto llamativo de la pantalla.
+
+**Contadores que filtran.** `12 líneas · 11 pendientes · 0 listas · 1 excluida`, y cada ficha deja a la vista solo ese grupo. Con una factura larga, la revisión es vaciar la cuenta de pendientes. **El estado sale de los requisitos del backend**, no de una regla repetida en el navegador: «pendientes» es exactamente lo que impide confirmar (AGENTS §5). Un grupo en cero se queda como dato y no se ofrece como filtro.
+
+**Qué se ve y qué se despliega.** En el renglón, cada dato una sola vez y centrado (salvo el concepto): concepto y producto, cantidad, unidad, factor, costo unitario, importe y clasificación. El descuento tiene columna solo si alguna línea lo trae; si no, se escribe en el despliegue. Las unidades que entran y el costo neto aparecen en azul bajo la cantidad o el costo solo cuando son distintos (RF-32). Al desplegar un renglón: costo habitual con su variación, existencias antes → después y lo que la IA anotó. El **factor se queda a la vista** aunque sea un dato secundario, porque sin él no se puede confirmar (RN-05) y esconder un campo obligatorio tras un desplegable es lo que vuelve penosos los sistemas de este tipo. Desde el 2026-12-10 el factor y la clasificación llegan con un **valor por omisión que calcula el backend** (`factor_efectivo`, `tipo_costo_efectivo`): la casilla del factor enseña como texto de ayuda el `1` que se aplicaría cuando la factura vende por unidad o ya viene en la unidad base, y el selector de clasificación abre en «Costo normal (por omisión)» mientras la línea no tenga descuento. Las dos siguen siendo editables y lo que la persona escriba manda; lo que desaparece es tener que escribir dos veces por línea lo que no había que decidir.
+
+**El pie cierra la cuenta** con la suma de los renglones incluidos, que es el subtotal. Si las líneas no coinciden con lo que imprime la factura, lo dice el aviso «Los totales no cuadran».
+
+La cabecera de columnas se queda fija al desplazar. `CampoRevision` gana una variante compacta —misma lógica de guardado, sin rótulo visible porque lo pone la columna— en lugar de un segundo campo que pudiera discrepar.
+
+### Confirmar y cancelar
+
+`PanelConfirmacion` reúne lo que falta y las dos acciones. La lista de requisitos es **la del backend**: el botón se bloquea con `puede_confirmarse` y el servidor vuelve a comprobarlo todo. Los requisitos de la entrada se enumeran uno a uno; los de las líneas se resumen señalándolas («Completa los datos de 5 líneas: 1, 2, 3, 4 y 5»), porque cada renglón ya enseña sus propios huecos y una factura larga llenaría el panel de puntos repetidos.
+
+Confirmar pide confirmación y dice lo que va a pasar antes de que pase. Al volver, `ResumenConfirmacion` cuenta lo que se registró —cada línea con su cantidad, sus existencias antes y después y su costo—, si se dieron de alta productos o un proveedor, y enlaza con la factura. Si la entrada ya estaba confirmada, lo dice y aclara que **no se volvió a sumar nada**. Cancelar avisa de que no toca el inventario y acepta un motivo.
+
+Una entrada confirmada vuelve a presentarse en solo lectura (RN-09): ni campos, ni botón de confirmar, ni añadir líneas.
+
+### Facturas (`/facturas`, `/facturas/:id`)
+
+El archivador: número, fecha, proveedor, productos, total y estado, con búsqueda, filtros de proveedor, fechas y estado, y orden por fecha, número o total, todo en la URL (RF-39). Los filtros activos se muestran como marcas que se quitan de una en una.
+
+El detalle es la factura tal como quedó registrada: el documento original a la izquierda —con el mismo visor de la revisión, ampliable y descargable (RF-38)— y a la derecha sus datos y sus líneas con **dos lecturas en paralelo**: lo que decía el documento y lo que entró de verdad al inventario. Una factura registrada a mano lo dice en lugar de dejar el hueco del documento vacío.
+
+| Pieza | Función |
+|---|---|
+| `CampoRevision` | Campo corregible en el sitio, con validación y guardado al salir |
+| `DatosEntradaEditables` | Datos de la factura y proveedor de la entrada, corregibles. El proveedor es una ficha con botones; lo calculado va en una franja aparte |
+| `DialogoProveedor` | Elegir el proveedor del catálogo o registrar uno nuevo, en pestañas como el diálogo de producto (RF-28, RF-29) |
+| `LineaRevision` | Ficha de una línea: producto, cifras y previsualización de lo que entraría |
+| `DialogoProductoLinea` | Elegir el producto del catálogo o proponer uno nuevo |
+| `PanelConfirmacion` | Requisitos, confirmar, cancelar y resumen de lo registrado |
+| `PaginaFacturas` / `PaginaFactura` | Archivador de facturas y detalle con su documento |

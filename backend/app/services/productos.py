@@ -3,6 +3,8 @@ reorden (RF-09 a RF-16).
 
 Reglas que se aplican aquí:
 
+- El código interno lo asigna el sistema (`siguiente_codigo_interno`) y nunca es el del
+  proveedor: tres letras de la categoría y un consecutivo, como `CEM-005`.
 - El código interno es único. Se normaliza a mayúsculas sin espacios en los extremos,
   para que `p-001` y `P-001` sean el mismo código; PostgreSQL mantiene la unicidad.
 - Una combinación proveedor + código externo no apunta a dos productos (RF-11).
@@ -14,13 +16,15 @@ Reglas que se aplican aquí:
   inventario, que es el único que las toca (RN-02, AGENTS §5).
 - El estado de existencias no se guarda: lo calcula `services/reorden` (RN-25)."""
 
+import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, Numeric, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import EstadoExistencias
@@ -66,6 +70,14 @@ class NoEncontrado(Exception):
 
 class CodigoInternoDuplicado(Exception):
     """Otro producto ya usa ese código interno (409)."""
+
+    def __init__(self, codigo: str) -> None:
+        super().__init__(codigo)
+        self.codigo = codigo
+
+
+class CodigoInternoDeProveedor(Exception):
+    """El código interno escrito es el mismo que usa un proveedor del producto (422)."""
 
     def __init__(self, codigo: str) -> None:
         super().__init__(codigo)
@@ -121,6 +133,62 @@ def normalizar_codigo_interno(codigo: str) -> str:
 
 def normalizar_codigo_proveedor(codigo: str) -> str:
     return codigo.strip().upper()
+
+
+# Prefijo del código interno de un producto sin categoría.
+PREFIJO_SIN_CATEGORIA = "GEN"
+
+
+def prefijo_de_categoria(nombre: str | None) -> str:
+    """Las tres primeras letras de la categoría, sin acentos: «Fontanería» → `FON`."""
+    letras = [c for c in unicodedata.normalize("NFKD", nombre or "") if c.isascii() and c.isalpha()]
+    return "".join(letras[:3]).upper() or PREFIJO_SIN_CATEGORIA
+
+
+def siguiente_codigo_interno(
+    bd: Session, categoria_id: int | None, excluidos: Sequence[str] = ()
+) -> str:
+    """El siguiente código libre del prefijo de la categoría, saltando `excluidos` (los
+    códigos de proveedor del producto).
+
+    El código es permanente: cambiar después la categoría no lo cambia. Un bloqueo de
+    transacción por prefijo evita que dos altas simultáneas tomen el mismo número."""
+    prefijo = _prefijo_de(bd, categoria_id)
+    bd.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"codigo_interno:{prefijo}"))))
+    return _codigo_libre(bd, prefijo, excluidos)
+
+
+def prever_codigo_interno(
+    bd: Session,
+    categoria_id: int | None,
+    excluidos: Sequence[str] = (),
+    reservados: Sequence[str] = (),
+) -> str:
+    """El código que `siguiente_codigo_interno` daría ahora, sin reservarlo ni bloquear.
+
+    `reservados` son los de las altas que irán antes en la misma transacción."""
+    return _codigo_libre(bd, _prefijo_de(bd, categoria_id), excluidos, reservados)
+
+
+def _prefijo_de(bd: Session, categoria_id: int | None) -> str:
+    categoria = catalogos.categoria_por_id(bd, categoria_id) if categoria_id is not None else None
+    return prefijo_de_categoria(categoria.nombre if categoria else None)
+
+
+def _codigo_libre(
+    bd: Session, prefijo: str, excluidos: Sequence[str], reservados: Sequence[str] = ()
+) -> str:
+    patron = f"^{prefijo}-[0-9]+$"
+    ultimo = bd.scalar(
+        select(func.max(cast(func.split_part(Producto.codigo_interno, "-", 2), Numeric))).where(
+            Producto.codigo_interno.regexp_match(patron)
+        )
+    )
+    previos = [int(c.split("-")[1]) for c in reservados if re.match(patron, c)]
+    numero = max([int(ultimo or 0), *previos]) + 1
+    while (codigo := f"{prefijo}-{numero:03d}") in excluidos:
+        numero += 1
+    return codigo
 
 
 def _retrato(producto: Producto) -> dict[str, Any]:
@@ -326,7 +394,7 @@ def crear(
     bd: Session,
     actor_id: int,
     *,
-    codigo_interno: str,
+    codigo_interno: str | None = None,
     nombre: str,
     unidad_base_id: int,
     descripcion: str | None = None,
@@ -337,8 +405,8 @@ def crear(
 ) -> Producto:
     """Alta de producto con sus códigos de proveedor y, si se indica, sus existencias
     iniciales. Todo ocurre en una sola transacción: si algo falla, no queda producto a
-    medias (RF-12)."""
-    codigo = normalizar_codigo_interno(codigo_interno)
+    medias (RF-12). Sin `codigo_interno`, el sistema asigna el siguiente de la categoría."""
+    codigo = normalizar_codigo_interno(codigo_interno or "")
     with traducir_unicidad(bd, _traducciones(codigo)):
         return _crear(
             bd,
@@ -354,11 +422,53 @@ def crear(
         )
 
 
-def _traducciones(codigo_interno: str) -> dict[str, Any]:
+def traducciones_unicidad(codigo_interno: str = "") -> dict[str, Any]:
+    """Restricciones de PostgreSQL de este módulo, traducidas a errores de negocio.
+
+    Las usa `crear`, y también la confirmación de una entrada, que puede dar de alta
+    productos nuevos dentro de su propia transacción (RF-29)."""
     return {
         UQ_CODIGO_INTERNO: lambda: CodigoInternoDuplicado(codigo_interno),
         UQ_CODIGO_PROVEEDOR: lambda: CodigoProveedorEnUso(None, None),
     }
+
+
+_traducciones = traducciones_unicidad
+
+
+def crear_sin_confirmar(
+    bd: Session,
+    actor_id: int,
+    *,
+    codigo_interno: str | None = None,
+    nombre: str,
+    unidad_base_id: int,
+    descripcion: str | None = None,
+    categoria_id: int | None = None,
+    punto_reorden: Decimal = Decimal(0),
+    existencias_iniciales: Decimal = Decimal(0),
+    codigos: Sequence[CodigoDeProveedor] = (),
+) -> Producto:
+    """Las mismas validaciones y la misma auditoría que `crear`, **sin confirmar la
+    transacción** y sin traducir las violaciones de unicidad.
+
+    Es la puerta que usa la confirmación de una entrada para materializar los productos
+    nuevos de la revisión (RF-29): así las reglas de alta se aplican una sola vez
+    (AGENTS §5) y el producto nace dentro de la misma transacción que su movimiento de
+    inventario, o no nace."""
+    return _crear(
+        bd,
+        actor_id,
+        codigo=normalizar_codigo_interno(codigo_interno or ""),
+        nombre=nombre,
+        unidad_base_id=unidad_base_id,
+        descripcion=descripcion,
+        categoria_id=categoria_id,
+        punto_reorden=punto_reorden,
+        existencias_iniciales=existencias_iniciales,
+        codigos=codigos,
+        confirmar=False,
+    )
 
 
 def _crear(
@@ -373,13 +483,19 @@ def _crear(
     punto_reorden: Decimal,
     existencias_iniciales: Decimal,
     codigos: Sequence[CodigoDeProveedor],
+    confirmar: bool = True,
 ) -> Producto:
-    if productos.por_codigo_interno(bd, codigo):
+    if codigo and productos.por_codigo_interno(bd, codigo):
         raise CodigoInternoDuplicado(codigo)
     _validar_categoria(bd, categoria_id)
     _validar_unidad(bd, unidad_base_id)
     normalizados = _normalizar_codigos(codigos)
     _validar_codigos(bd, normalizados, producto_id=None)
+    de_proveedor = [c.codigo for c in normalizados]
+    if not codigo:
+        codigo = siguiente_codigo_interno(bd, categoria_id, de_proveedor)
+    elif codigo in de_proveedor:
+        raise CodigoInternoDeProveedor(codigo)
 
     producto = Producto(
         codigo_interno=codigo,
@@ -405,7 +521,8 @@ def _crear(
     )
     # El movimiento inicial y su auditoría entran en esta misma transacción (RF-12).
     inventario.asentar_existencias_iniciales(bd, producto, existencias_iniciales, actor_id)
-    bd.commit()
+    if confirmar:
+        bd.commit()
     return producto
 
 
@@ -438,6 +555,10 @@ def _actualizar(
             bd, codigo, excepto_id=producto_id
         ):
             raise CodigoInternoDuplicado(codigo)
+        if codigo != producto.codigo_interno and codigo in {
+            c.codigo_proveedor for c in producto.codigos_proveedor
+        }:
+            raise CodigoInternoDeProveedor(codigo)
         producto.codigo_interno = codigo
     if "categoria_id" in cambios and cambios["categoria_id"] != producto.categoria_id:
         # Solo se valida una categoría nueva: la actual se conserva aunque se desactivara.
@@ -455,9 +576,13 @@ def _actualizar(
     codigos_nuevos = codigos_anteriores
     if "codigos_proveedor" in cambios:
         normalizados = _normalizar_codigos(cambios["codigos_proveedor"])
-        _validar_codigos(
-            bd, normalizados, producto_id=producto_id, existentes=_claves_codigos(producto)
-        )
+        existentes = _claves_codigos(producto)
+        if any(
+            c.codigo == producto.codigo_interno and (c.proveedor_id, c.codigo) not in existentes
+            for c in normalizados
+        ):
+            raise CodigoInternoDeProveedor(producto.codigo_interno)
+        _validar_codigos(bd, normalizados, producto_id=producto_id, existentes=existentes)
         _reemplazar_codigos(bd, producto, normalizados)
         bd.flush()
         codigos_nuevos = _codigos_auditables(producto)

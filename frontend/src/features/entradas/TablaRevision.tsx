@@ -1,0 +1,680 @@
+import { useState, type ReactNode } from 'react'
+import {
+  ArrowRight,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  PackagePlus,
+  Pencil,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react'
+import { Link } from 'react-router'
+import { BotonIcono } from '../../components/ui/BotonIcono'
+import { Insignia } from '../../components/ui/Insignia'
+import {
+  aEscalado,
+  conUnidad,
+  errorCantidad,
+  errorFactor,
+  formatearCantidad,
+  formatearImporte,
+  sinCerosSobrantes,
+} from '../../lib/cantidades'
+import type { CambiosLinea, EntradaDetalle, LineaEntrada, TipoCosto } from '../../types/entradas'
+import type { UnidadMedida } from '../../types/inventario'
+import { CampoRevision } from './CampoRevision'
+import { InsigniaCoincidencia, InsigniaPromocion, InsigniaVariacion } from './InsigniasEntrada'
+import { asociacionDeLinea, type EstadoLinea } from './estadoLinea'
+import { PRESENTACION_TIPO_COSTO, textoPorcentaje } from './presentacionCosto'
+import estilos from './TablaRevision.module.css'
+
+/**
+ * Las líneas de la factura como un renglón cada una, corregibles en su sitio
+ * (RF-28, RF-30, RF-32).
+ *
+ * Una factura de almacén trae doce o cuarenta renglones y se revisa recorriéndolos, no
+ * leyéndolos de uno en uno: por eso es una tabla y no una ficha por producto. Cada dato
+ * aparece una sola vez: lo que calcula el sistema (unidades que entran y costo neto) se
+ * escribe bajo la cantidad o el costo **solo cuando es distinto**, y el descuento ocupa
+ * columna solo si alguna línea lo trae.
+ *
+ * El filete del margen izquierdo dice en qué punto está cada línea: recorrerlo con la
+ * vista basta para saber qué falta, sin leer una palabra. Lo secundario —costo habitual,
+ * existencias y lo que la IA anotó— se despliega por renglón, para que
+ * estar ahí no cueste altura en los once renglones que no se están mirando.
+ */
+export function TablaRevision({
+  entrada,
+  lineas,
+  estados,
+  editable,
+  guardar,
+  alAbrirProducto,
+  alBorrar,
+  unidades,
+}: {
+  entrada: EntradaDetalle
+  /** Ya filtradas por el resumen: la tabla no decide qué se ve. */
+  lineas: LineaEntrada[]
+  estados: Map<number, EstadoLinea>
+  editable: boolean
+  guardar: (lineaId: number) => (cambios: CambiosLinea) => Promise<void>
+  alAbrirProducto: (lineaId: number) => void
+  /** Solo las líneas escritas a mano se borran; las leídas se excluyen (RF-30). */
+  alBorrar: (lineaId: number) => (() => Promise<void>) | null
+  unidades: UnidadMedida[]
+}) {
+  const [desplegadas, setDesplegadas] = useState<ReadonlySet<number>>(new Set())
+  const alternar = (id: number) =>
+    setDesplegadas((previas) => {
+      const siguiente = new Set(previas)
+      if (!siguiente.delete(id)) siguiente.add(id)
+      return siguiente
+    })
+  const conDescuento = entrada.lineas.some(
+    (linea) => linea.descuento !== null && aEscalado(linea.descuento) !== 0n,
+  )
+
+  return (
+    <div className={estilos.contenedor}>
+      <table className={estilos.tabla}>
+        <caption className={estilos.titulo}>Líneas de la factura</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={estilos.columnaDespliegue}>
+              <span className={estilos.soloLector}>Detalles</span>
+            </th>
+            <th scope="col" className={estilos.columnaOrden}>
+              N.º
+            </th>
+            <th scope="col" className={estilos.columnaConcepto}>
+              Producto
+            </th>
+            <th scope="col" className={estilos.cifra}>
+              Cantidad
+            </th>
+            <th scope="col" className={estilos.columnaUnidad}>
+              Unidad
+            </th>
+            <th scope="col" className={estilos.cifra} title="Unidades base por unidad de la factura">
+              Factor
+            </th>
+            <th scope="col" className={estilos.cifra}>
+              Costo unit.
+            </th>
+            {conDescuento && (
+              <th scope="col" className={estilos.cifra}>
+                Descuento
+              </th>
+            )}
+            <th scope="col" className={estilos.cifra}>
+              Importe
+            </th>
+            <th scope="col" className={estilos.columnaClasificacion}>
+              Clasificación
+            </th>
+            <th scope="col" className={estilos.columnaAcciones}>
+              <span className={estilos.soloLector}>Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lineas.map((linea) => (
+            <Fila
+              key={linea.id}
+              linea={linea}
+              unidades={unidades}
+              estado={estados.get(linea.id) ?? 'PENDIENTE'}
+              editable={editable}
+              conDescuento={conDescuento}
+              desplegada={desplegadas.has(linea.id)}
+              alDesplegar={() => alternar(linea.id)}
+              guardar={guardar(linea.id)}
+              alAbrirProducto={() => alAbrirProducto(linea.id)}
+              alBorrar={alBorrar(linea.id)}
+            />
+          ))}
+        </tbody>
+        <Pie entrada={entrada} lineas={lineas} conDescuento={conDescuento} />
+      </table>
+    </div>
+  )
+}
+
+const ESTILO_ESTADO: Record<EstadoLinea, string> = {
+  EXCLUIDA: estilos.filaExcluida,
+  PENDIENTE: estilos.filaPendiente,
+  LISTA: estilos.filaLista,
+}
+
+function Fila({
+  linea,
+  estado,
+  editable,
+  conDescuento,
+  desplegada,
+  alDesplegar,
+  guardar,
+  alAbrirProducto,
+  alBorrar,
+  unidades,
+}: {
+  linea: LineaEntrada
+  estado: EstadoLinea
+  editable: boolean
+  conDescuento: boolean
+  desplegada: boolean
+  alDesplegar: () => void
+  guardar: (cambios: CambiosLinea) => Promise<void>
+  alAbrirProducto: () => void
+  alBorrar: (() => Promise<void>) | null
+  unidades: UnidadMedida[]
+}) {
+  const [cambiandoInclusion, setCambiandoInclusion] = useState(false)
+  const excluida = estado === 'EXCLUIDA'
+  // Sin columna de descuento, se escribe en el despliegue: toda línea editable lo tiene.
+  const hayDetalles =
+    (editable && !conDescuento) ||
+    excluida ||
+    linea.observaciones.length > 0 ||
+    linea.variacion !== null ||
+    linea.existencias_anterior !== null ||
+    linea.coincidencia.factor_conversion_conocido !== null
+
+  const alternarInclusion = async () => {
+    setCambiandoInclusion(true)
+    try {
+      await guardar({ incluido: excluida })
+    } finally {
+      setCambiandoInclusion(false)
+    }
+  }
+
+  return (
+    <>
+      <tr className={`${estilos.fila} ${ESTILO_ESTADO[estado]}`}>
+        <td className={estilos.columnaDespliegue}>
+          {hayDetalles && (
+            <button
+              type="button"
+              className={`${estilos.despliegue} ${desplegada ? estilos.desplegado : ''}`}
+              aria-expanded={desplegada}
+              aria-label={
+                desplegada
+                  ? `Ocultar los detalles de la línea ${linea.orden}`
+                  : `Ver los detalles de la línea ${linea.orden}`
+              }
+              onClick={alDesplegar}
+            >
+              <ChevronDown aria-hidden="true" size={15} />
+            </button>
+          )}
+        </td>
+
+        <td className={estilos.columnaOrden}>
+          <span className={estilos.orden}>{linea.orden}</span>
+          {linea.observaciones.length > 0 && (
+            <TriangleAlert aria-hidden="true" size={13} className={estilos.marcaObservacion} />
+          )}
+        </td>
+
+        <td className={estilos.columnaConcepto}>
+          <Concepto linea={linea} editable={editable} alAbrir={alAbrirProducto} />
+        </td>
+
+        <td className={estilos.cifra}>
+          <CampoRevision
+            etiqueta={`Cantidad de la línea ${linea.orden}`}
+            etiquetaOculta
+            compacto
+            ancho="ancho"
+            valor={linea.cantidad ? sinCerosSobrantes(linea.cantidad) : null}
+            deshabilitado={!editable}
+            validar={(texto) => errorCantidad(texto, { positiva: true })}
+            alGuardar={(valor) => guardar({ cantidad: valor })}
+          />
+          <UnidadesQueEntran linea={linea} />
+        </td>
+
+        <td className={estilos.columnaUnidad}>
+          <UnidadDeLinea linea={linea} unidades={unidades} editable={editable} guardar={guardar} />
+        </td>
+
+        <td
+          className={`${estilos.cifra} ${
+            linea.factor_conversion === null && linea.factor_efectivo !== null ? estilos.porOmision : ''
+          }`}
+          title={
+            linea.factor_conversion === null && linea.factor_efectivo !== null
+              ? `Factor por omisión: cada ${linea.unidad ?? 'unidad'} es ${sinCerosSobrantes(linea.factor_efectivo)}. Escribe otro si no es así.`
+              : undefined
+          }
+        >
+          <CampoRevision
+            etiqueta={`Factor de conversión de la línea ${linea.orden}`}
+            etiquetaOculta
+            compacto
+            ancho="ancho"
+            valor={linea.factor_conversion ? sinCerosSobrantes(linea.factor_conversion) : null}
+            // Sin factor escrito, el campo muestra el que se aplicaría: 1 cuando la
+            // factura vende por unidad o en la unidad base del producto (RN-05). Lo
+            // calcula el backend; aquí solo se presenta.
+            ausente={
+              linea.factor_efectivo !== null
+                ? sinCerosSobrantes(linea.factor_efectivo)
+                : 'Confirma'
+            }
+            deshabilitado={!editable}
+            validar={errorFactor}
+            alGuardar={(valor) => guardar({ factor_conversion: valor })}
+          />
+        </td>
+
+        <td className={estilos.cifra}>
+          <CampoRevision
+            etiqueta={`Costo unitario de la línea ${linea.orden}`}
+            etiquetaOculta
+            compacto
+            ancho="ancho"
+            valor={linea.costo_unitario ? sinCerosSobrantes(linea.costo_unitario) : null}
+            deshabilitado={!editable}
+            validar={(texto) => errorCantidad(texto)}
+            alGuardar={(valor) => guardar({ costo_unitario: valor })}
+          />
+          <CostoNeto linea={linea} />
+        </td>
+
+        {conDescuento && (
+          <td className={estilos.cifra}>
+            <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
+          </td>
+        )}
+
+        <td className={estilos.cifra}>
+          {linea.importe ? (
+            <span className={estilos.importe}>{formatearImporte(linea.importe)}</span>
+          ) : (
+            <span className={estilos.sinImporte}>—</span>
+          )}
+        </td>
+
+        <td className={estilos.columnaClasificacion}>
+          <TipoDeCosto linea={linea} editable={editable} guardar={guardar} />
+        </td>
+
+        <td className={estilos.columnaAcciones}>
+          {editable && (
+            <div className={estilos.acciones}>
+              <BotonIcono
+                etiqueta={
+                  excluida ? `Incluir la línea ${linea.orden} en la entrada` : `Excluir la línea ${linea.orden} de la entrada`
+                }
+                icono={excluida ? <Eye size={16} /> : <EyeOff size={16} />}
+                // En el borde derecho de la tabla el tooltip se sale y obliga a
+                // desplazarla: aquí se abre hacia dentro.
+                ladoTooltip="izquierda"
+                disabled={cambiandoInclusion}
+                onClick={() => void alternarInclusion()}
+              />
+              {alBorrar && (
+                <BotonIcono
+                  etiqueta={`Borrar la línea ${linea.orden}`}
+                  icono={<Trash2 size={16} />}
+                  ladoTooltip="izquierda"
+                  onClick={() => void alBorrar()}
+                />
+              )}
+            </div>
+          )}
+        </td>
+      </tr>
+
+      {desplegada && (
+        <tr className={`${estilos.filaDetalle} ${ESTILO_ESTADO[estado]}`}>
+          <td colSpan={conDescuento ? 11 : 10}>
+            <Detalles
+              linea={linea}
+              descuento={
+                editable && !conDescuento ? (
+                  <CampoDescuento linea={linea} editable={editable} guardar={guardar} />
+                ) : null
+              }
+            />
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+/** Unidades base que entran (cantidad × factor, RN-05), solo si no son las de la factura. */
+function UnidadesQueEntran({ linea }: { linea: LineaEntrada }) {
+  const { cantidad, cantidad_base: base } = linea
+  if (!cantidad || !base || aEscalado(cantidad) === aEscalado(base)) return null
+  const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
+  return (
+    <span className={estilos.calculo}>
+      entran {unidadBase ? conUnidad(base, unidadBase) : formatearCantidad(base)}
+    </span>
+  )
+}
+
+/** Costo neto por unidad base (RN-12), solo si difiere del costo que se lee en la casilla. */
+function CostoNeto({ linea }: { linea: LineaEntrada }) {
+  const { costo_unitario: unitario, costo_neto: neto } = linea
+  if (!unitario || !neto || aEscalado(unitario) === aEscalado(neto)) return null
+  return <span className={estilos.calculo}>neto {formatearImporte(neto)}</span>
+}
+
+function CampoDescuento({
+  linea,
+  editable,
+  guardar,
+}: {
+  linea: LineaEntrada
+  editable: boolean
+  guardar: (cambios: CambiosLinea) => Promise<void>
+}) {
+  return (
+    <CampoRevision
+      etiqueta={`Descuento de la línea ${linea.orden}`}
+      etiquetaOculta
+      compacto
+      ancho="ancho"
+      valor={linea.descuento ? sinCerosSobrantes(linea.descuento) : null}
+      deshabilitado={!editable}
+      validar={(texto) => errorCantidad(texto)}
+      alGuardar={(valor) => guardar({ descuento: valor })}
+    />
+  )
+}
+
+/**
+ * El concepto manda en la fila: arriba lo que dice la factura, debajo a qué producto del
+ * catálogo se va a imputar. Son dos cosas distintas y por eso llevan dos tintas.
+ */
+function Concepto({
+  linea,
+  editable,
+  alAbrir,
+}: {
+  linea: LineaEntrada
+  editable: boolean
+  alAbrir: () => void
+}) {
+  const asociacion = asociacionDeLinea(linea)
+  return (
+    <div className={estilos.concepto}>
+      <span className={estilos.leido}>
+        {linea.descripcion ?? <em className={estilos.sinLeer}>Sin descripción en la factura</em>}
+        {linea.codigo && <span className={estilos.codigo}>{linea.codigo}</span>}
+        {linea.promocion_sugerida && <InsigniaPromocion />}
+      </span>
+
+      <span className={estilos.destino}>
+        {!linea.incluido && (
+          <Insignia tono="neutro" icono={<EyeOff />}>
+            Excluida
+          </Insignia>
+        )}
+        {asociacion === 'CATALOGO' && linea.producto ? (
+          <Link className={estilos.enlaceProducto} to={`/productos/${linea.producto.id}`}>
+            {linea.producto.codigo_interno} · {linea.producto.nombre}
+          </Link>
+        ) : asociacion === 'NUEVO' && linea.producto_nuevo ? (
+          <span className={estilos.propuesta}>
+            <Insignia tono="info" icono={<PackagePlus />}>
+              Se registrará
+            </Insignia>
+            {linea.codigo_previsto && `${linea.codigo_previsto} · `}
+            {linea.producto_nuevo.nombre}
+          </span>
+        ) : (
+          <span className={estilos.sinProducto}>
+            <InsigniaCoincidencia tipo={linea.coincidencia.tipo} />
+            {linea.coincidencia.producto
+              ? `Sugerido: ${linea.coincidencia.producto.codigo_interno} · ${linea.coincidencia.producto.nombre}`
+              : linea.coincidencia.candidatos.length === 1
+                ? '1 producto parecido'
+                : linea.coincidencia.candidatos.length > 1
+                  ? `${linea.coincidencia.candidatos.length} productos parecidos`
+                  : 'No está en el catálogo'}
+          </span>
+        )}
+        {editable && (
+          <button
+            type="button"
+            className={estilos.botonProducto}
+            // El rótulo visible cabe en la celda; el nombre accesible dice de qué línea
+            // es, que fuera de la fila no se deduce.
+            aria-label={`${asociacion === 'SIN_ASOCIAR' ? 'Elegir' : 'Cambiar'} el producto de la línea ${linea.orden}`}
+            onClick={alAbrir}
+          >
+            <Pencil aria-hidden="true" size={13} />
+            {asociacion === 'SIN_ASOCIAR' ? 'Elegir' : 'Cambiar'}
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+function UnidadDeLinea({ linea, unidades, editable, guardar }: {
+  linea: LineaEntrada
+  unidades: UnidadMedida[]
+  editable: boolean
+  guardar: (cambios: CambiosLinea) => Promise<void>
+}) {
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const texto = linea.unidad?.trim().toLocaleLowerCase('es')
+  const actual = unidades.find((unidad) => [unidad.nombre, unidad.abreviatura].some(
+    (valor) => valor.toLocaleLowerCase('es') === texto,
+  ))
+  const valor = actual?.abreviatura ?? linea.unidad ?? ''
+  const cambiar = async (unidad: string) => {
+    if (unidad === valor) return
+    setGuardando(true)
+    setError(null)
+    try {
+      await guardar({ unidad, factor_conversion: null })
+    } catch (motivo) {
+      setError(motivo instanceof Error ? motivo.message : 'No se pudo cambiar la unidad.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+  return <>
+    <label className={estilos.soloLector} htmlFor={`unidad-${linea.id}`}>Unidad de la línea {linea.orden}</label>
+    <select id={`unidad-${linea.id}`} className={estilos.selector} value={valor}
+      disabled={!editable || guardando} aria-invalid={Boolean(error) || undefined}
+      aria-describedby={error ? `error-unidad-${linea.id}` : undefined}
+      onChange={(evento) => void cambiar(evento.target.value)}>
+      {!actual && <option value={valor} disabled>{linea.unidad || 'Elige unidad'}</option>}
+      {unidades.filter((unidad) => unidad.activo || unidad.id === actual?.id).map((unidad) => (
+        <option key={unidad.id} value={unidad.abreviatura} disabled={!unidad.activo}>
+          {unidad.nombre} ({unidad.abreviatura}){unidad.activo ? '' : ' · inactiva'}
+        </option>
+      ))}
+    </select>
+    {error && <span id={`error-unidad-${linea.id}`} className={estilos.errorUnidad} role="alert">{error}</span>}
+  </>
+}
+
+/** La clasificación normal o promocional la confirma la persona, no la IA (RN-16). */
+function TipoDeCosto({
+  linea,
+  editable,
+  guardar,
+}: {
+  linea: LineaEntrada
+  editable: boolean
+  guardar: (cambios: CambiosLinea) => Promise<void>
+}) {
+  const [guardando, setGuardando] = useState(false)
+  // Sin elección explícita, el backend ya dice con qué se registraría la línea: normal
+  // cuando no hay descuento (RN-16). La regla no se repite aquí (AGENTS §5).
+  const porOmision = linea.tipo_costo === null && linea.tipo_costo_efectivo !== null
+  const cambiar = async (valor: string) => {
+    setGuardando(true)
+    try {
+      await guardar({ tipo_costo: (valor || null) as TipoCosto | null })
+    } finally {
+      setGuardando(false)
+    }
+  }
+  return (
+    <>
+      <label className={estilos.soloLector} htmlFor={`tipo-costo-${linea.id}`}>
+        Clasificación de la línea {linea.orden}
+      </label>
+      <select
+        id={`tipo-costo-${linea.id}`}
+        className={`${estilos.selector} ${
+          linea.tipo_costo || porOmision ? '' : estilos.selectorVacio
+        }`}
+        value={linea.tipo_costo ?? (porOmision ? (linea.tipo_costo_efectivo ?? '') : '')}
+        disabled={!editable || guardando}
+        onChange={(evento) => void cambiar(evento.target.value)}
+        title={
+          porOmision
+            ? 'La línea no tiene descuento, así que se registra como costo normal. Cámbialo si fue una promoción.'
+            : undefined
+        }
+      >
+        {!porOmision && <option value="">Sin clasificar</option>}
+        {(Object.keys(PRESENTACION_TIPO_COSTO) as TipoCosto[]).map((tipo) => (
+          <option key={tipo} value={tipo}>
+            {PRESENTACION_TIPO_COSTO[tipo]}
+          </option>
+        ))}
+      </select>
+    </>
+  )
+}
+
+/** Lo secundario de una línea, desplegado solo cuando se pide. */
+function Detalles({ linea, descuento }: { linea: LineaEntrada; descuento: ReactNode }) {
+  const unidadBase = linea.producto?.unidad_base.abreviatura ?? null
+  return (
+    <div className={estilos.detalles}>
+      {!linea.incluido && (
+        <p className={estilos.notaExcluida}>
+          Esta línea se queda en la factura y no moverá existencias ni costos.
+        </p>
+      )}
+      {linea.observaciones.length > 0 && (
+        <ul className={estilos.observaciones}>
+          {linea.observaciones.map((observacion) => (
+            <li key={observacion}>
+              <TriangleAlert aria-hidden="true" size={13} />
+              {observacion}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <dl className={estilos.datos}>
+        <div>
+          <dt>Costo habitual</dt>
+          <dd>
+            {linea.variacion ? (
+              <span className={estilos.variacion}>
+                {linea.variacion.costo_anterior ? (
+                  <>
+                    {formatearImporte(linea.variacion.costo_anterior)}
+                    <ArrowRight aria-hidden="true" size={13} />
+                  </>
+                ) : (
+                  <span className={estilos.falta}>Sin costo anterior · </span>
+                )}
+                {formatearImporte(linea.variacion.costo_nuevo)}
+                <InsigniaVariacion variacion={linea.variacion} />
+                {linea.variacion.porcentaje === null && linea.variacion.sentido !== 'SIN_REFERENCIA' && (
+                  <span className={estilos.falta}>Variación {textoPorcentaje(linea.variacion)}</span>
+                )}
+              </span>
+            ) : (
+              <span className={estilos.falta}>Faltan datos</span>
+            )}
+          </dd>
+        </div>
+
+        <div>
+          <dt>Existencias</dt>
+          <dd>
+            {linea.existencias_anterior === null ? (
+              <span className={estilos.falta}>Al asociar el producto</span>
+            ) : linea.existencias_resultantes === null ? (
+              // Con el producto elegido ya se sabe de cuántas se parte, aunque falte la
+              // cantidad para saber en cuántas se termina.
+              <span className={estilos.variacion}>
+                <span>
+                  {unidadBase
+                    ? conUnidad(linea.existencias_anterior, unidadBase)
+                    : formatearCantidad(linea.existencias_anterior)}
+                </span>
+                <span className={estilos.falta}>ahora</span>
+              </span>
+            ) : (
+              <span className={estilos.variacion}>
+                {formatearCantidad(linea.existencias_anterior)}
+                <ArrowRight aria-hidden="true" size={13} />
+                <strong>{formatearCantidad(linea.existencias_resultantes)}</strong>
+                {unidadBase}
+              </span>
+            )}
+          </dd>
+        </div>
+
+        {descuento && (
+          <div className={estilos.datoDescuento}>
+            <dt>Descuento</dt>
+            <dd>{descuento}</dd>
+          </div>
+        )}
+
+        {linea.coincidencia.factor_conversion_conocido && (
+          <div>
+            <dt>Factor de este proveedor</dt>
+            <dd>{formatearCantidad(linea.coincidencia.factor_conversion_conocido)}</dd>
+          </div>
+        )}
+      </dl>
+    </div>
+  )
+}
+
+/**
+ * El pie cierra la cuenta: lo que suman los renglones frente a lo que imprime la factura.
+ * Es la comprobación que se hace con el documento delante.
+ */
+function Pie({
+  entrada,
+  lineas,
+  conDescuento,
+}: {
+  entrada: EntradaDetalle
+  lineas: LineaEntrada[]
+  conDescuento: boolean
+}) {
+  const incluidas = lineas.filter((linea) => linea.incluido).length
+  return (
+    <tfoot>
+      <tr>
+        <td colSpan={conDescuento ? 8 : 7}>
+          {/* El reparto va en un div: `display: flex` sobre la propia celda le quita su
+              comportamiento de celda y descuadra las columnas. */}
+          <div className={estilos.pieRotulo}>
+            {incluidas === 1 ? '1 línea entra al inventario' : `${incluidas} líneas entran al inventario`}
+          </div>
+        </td>
+        <td className={`${estilos.cifra} ${estilos.pieSuma}`}>
+          {entrada.suma_lineas ? formatearImporte(entrada.suma_lineas) : '—'}
+        </td>
+        <td colSpan={2} />
+      </tr>
+    </tfoot>
+  )
+}

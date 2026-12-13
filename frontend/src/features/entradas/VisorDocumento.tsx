@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Download, ExternalLink, FileText } from 'lucide-react'
-import { urlDocumento } from '../../api/entradas'
 import type { ArchivoFactura } from '../../types/entradas'
 import { formatearTamano, nombreDeTipo } from './validacionArchivo'
 import estilos from './VisorDocumento.module.css'
+
+// Parámetros de apertura de PDF que entiende el visor del navegador.
+const AL_ANCHO = '#navpanes=0&view=FitH'
 
 /**
  * El documento original, al lado de lo que se leyó de él (RF-27).
@@ -12,12 +14,24 @@ import estilos from './VisorDocumento.module.css'
  * del propio navegador, sin traer una biblioteca de PDF al paquete (AGENTS §12). Si el
  * navegador no sabe mostrarlo, queda el enlace para abrirlo en otra pestaña.
  *
+ * Incrustado se ve la hoja al ancho del recuadro, con la barra de herramientas del visor
+ * (zoom, rotación, impresión) y sin miniaturas, que le quitan sitio a la factura.
+ * «Ampliar» lo abre en otra pestaña.
+ *
  * El archivo se pide al backend con la cookie de sesión: no está en ninguna ruta pública
- * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación.
+ * (RNF-04, CP-18). Por eso son enlaces normales y no rutas de la aplicación. La URL la da
+ * quien lo usa: la del borrador en revisión o la de la factura ya registrada (RF-38).
  */
-export function VisorDocumento({ entradaId, archivo }: { entradaId: number; archivo: ArchivoFactura }) {
+export function VisorDocumento({
+  archivo,
+  url,
+  urlDescarga,
+}: {
+  archivo: ArchivoFactura
+  url: string
+  urlDescarga: string
+}) {
   const [falloImagen, setFalloImagen] = useState(false)
-  const url = urlDocumento(entradaId)
   const esImagen = archivo.tipo_mime.startsWith('image/')
 
   const respaldo = (texto: string, accion: string) => (
@@ -33,7 +47,7 @@ export function VisorDocumento({ entradaId, archivo }: { entradaId: number; arch
 
   return (
     <figure className={estilos.visor}>
-      <div className={estilos.lamina}>
+      <div className={esImagen ? estilos.lamina : `${estilos.lamina} ${estilos.laminaPdf}`}>
         {esImagen ? (
           falloImagen ? (
             respaldo('No se pudo mostrar la imagen aquí.', 'Abrirla en otra pestaña')
@@ -48,7 +62,7 @@ export function VisorDocumento({ entradaId, archivo }: { entradaId: number; arch
         ) : (
           <object
             className={estilos.pdf}
-            data={url}
+            data={`${url}${AL_ANCHO}`}
             type={archivo.tipo_mime}
             aria-label={`Factura ${archivo.nombre_original}`}
           >
@@ -70,7 +84,7 @@ export function VisorDocumento({ entradaId, archivo }: { entradaId: number; arch
             <ExternalLink aria-hidden="true" size={16} />
             Ampliar
           </a>
-          <a className={estilos.enlace} href={urlDocumento(entradaId, true)}>
+          <a className={estilos.enlace} href={urlDescarga}>
             <Download aria-hidden="true" size={16} />
             Descargar
           </a>

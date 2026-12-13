@@ -35,7 +35,7 @@ function enlacesActivos() {
 }
 
 /** Módulos implementados (issue 04): ya no muestran la página provisional. */
-const IMPLEMENTADOS = new Set(['/productos', '/proveedores', '/entradas'])
+const IMPLEMENTADOS = new Set(['/productos', '/proveedores', '/entradas', '/facturas'])
 
 describe('Navegación de la aplicación', () => {
   beforeEach(() => {

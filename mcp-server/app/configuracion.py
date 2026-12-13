@@ -17,6 +17,12 @@ MIME_ADMITIDOS = frozenset({MIME_PDF}) | MIME_IMAGENES
 # el backend (RNF-04). Evita enviar a OpenAI un documento desproporcionado por error.
 TAMANO_MAXIMO_BYTES = 25 * 1024 * 1024
 
+# Tope del cuerpo HTTP que acepta el transporte streamable del servidor MCP. El archivo
+# viaja en base64 dentro de la petición JSON-RPC, así que ocupa ~4/3 de su tamaño; se
+# suma 1 MiB de margen para el resto de la trama. Debe declararse explícitamente: el
+# valor por defecto del SDK (4 MiB) responde 413 a cualquier factura de más de ~3 MB.
+CUERPO_MAXIMO_BYTES = TAMANO_MAXIMO_BYTES * 4 // 3 + 1024 * 1024
+
 
 def _entero(nombre: str, por_defecto: int, *, minimo: int = 1) -> int:
     valor = (os.environ.get(nombre) or "").strip()

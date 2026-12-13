@@ -1,7 +1,8 @@
-import { FileClock, Sparkles } from 'lucide-react'
+import { FileClock, Minus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
 import { Insignia } from '../../components/ui/Insignia'
-import type { EstadoEntrada, TipoCoincidencia } from '../../types/entradas'
+import type { EstadoEntrada, TipoCoincidencia, VariacionCosto } from '../../types/entradas'
 import { PRESENTACION_COINCIDENCIA, PRESENTACION_ESTADO_ENTRADA } from './presentacionEntrada'
+import { textoPorcentaje } from './presentacionCosto'
 
 /** Insignias de las entradas. Todas llevan texto e icono: nunca solo color (PRD §11). */
 
@@ -38,6 +39,30 @@ export function InsigniaPendienteLectura() {
   return (
     <Insignia tono="neutro" icono={<FileClock />}>
       Sin leer
+    </Insignia>
+  )
+}
+
+/** Insignia de la variación: siempre con texto e icono, nunca solo color (PRD §11). */
+export function InsigniaVariacion({ variacion }: { variacion: VariacionCosto }) {
+  if (variacion.sentido === 'SIN_REFERENCIA') {
+    return (
+      <Insignia tono="info" icono={<Minus />}>
+        Primer costo
+      </Insignia>
+    )
+  }
+  if (variacion.sentido === 'IGUAL') {
+    return (
+      <Insignia tono="neutro" icono={<Minus />}>
+        Sin cambio
+      </Insignia>
+    )
+  }
+  const sube = variacion.sentido === 'AUMENTO'
+  return (
+    <Insignia tono={sube ? 'critico' : 'exito'} icono={sube ? <TrendingUp /> : <TrendingDown />}>
+      {sube ? 'Sube' : 'Baja'} {textoPorcentaje(variacion)}
     </Insignia>
   )
 }

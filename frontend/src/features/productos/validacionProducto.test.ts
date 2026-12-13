@@ -35,8 +35,13 @@ describe('validarProducto', () => {
     expect(sinErrores(validarProducto(valores(), true))).toBe(true)
   })
 
-  it('exige código interno, nombre y unidad base', () => {
-    const { campos } = validarProducto(valores({ codigo_interno: '  ', nombre: '', unidad_base_id: '' }), true)
+  it('en el alta no pide código interno, que lo asigna el sistema', () => {
+    expect(sinErrores(validarProducto(valores({ codigo_interno: '' }), true))).toBe(true)
+    expect(aEntrada(valores({ codigo_interno: '  ' })).codigo_interno).toBeNull()
+  })
+
+  it('exige nombre y unidad base, y al editar también el código interno', () => {
+    const { campos } = validarProducto(valores({ codigo_interno: '  ', nombre: '', unidad_base_id: '' }), false)
     expect(campos.codigo_interno).toBe('Escribe el código interno.')
     expect(campos.nombre).toBe('Escribe el nombre del producto.')
     expect(campos.unidad_base_id).toBe('Elige la unidad en la que se cuentan las existencias.')

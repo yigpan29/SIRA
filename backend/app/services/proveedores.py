@@ -87,6 +87,54 @@ def crear(
     correo: str | None = None,
     direccion: str | None = None,
 ) -> Proveedor:
+    proveedor = _crear(
+        bd,
+        actor_id,
+        nombre_comercial=nombre_comercial,
+        ruc=ruc,
+        telefono=telefono,
+        correo=correo,
+        direccion=direccion,
+    )
+    bd.commit()
+    return proveedor
+
+
+def crear_sin_confirmar(
+    bd: Session,
+    actor_id: int,
+    *,
+    nombre_comercial: str,
+    ruc: str | None = None,
+    telefono: str | None = None,
+    correo: str | None = None,
+    direccion: str | None = None,
+) -> Proveedor:
+    """El mismo alta y la misma auditoría que `crear`, **sin confirmar la transacción**.
+
+    La usa la confirmación de una entrada para materializar el proveedor nuevo que se
+    indicó en la revisión (RF-29): nace con la factura y los movimientos, o no nace."""
+    return _crear(
+        bd,
+        actor_id,
+        nombre_comercial=nombre_comercial,
+        ruc=ruc,
+        telefono=telefono,
+        correo=correo,
+        direccion=direccion,
+    )
+
+
+def _crear(
+    bd: Session,
+    actor_id: int,
+    *,
+    nombre_comercial: str,
+    ruc: str | None,
+    telefono: str | None,
+    correo: str | None,
+    direccion: str | None,
+) -> Proveedor:
     proveedor = Proveedor(
         nombre_comercial=nombre_comercial,
         ruc=ruc,
@@ -105,7 +153,6 @@ def crear(
         entidad_id=proveedor.id,
         posteriores=_retrato(proveedor),
     )
-    bd.commit()
     return proveedor
 
 

@@ -38,6 +38,13 @@
   color: var(--grafito-suave);
 }
 
+.acciones {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--e-1);
+}
+
 .estado {
   display: grid;
   gap: var(--e-1);

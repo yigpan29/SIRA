@@ -47,6 +47,14 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
 
    No hay registro público ni gestión de usuarios: el sistema tiene una única cuenta preconfigurada (PRD §3).
 
+4. **Opcional — catálogo inicial.** Siembra las unidades, categorías, proveedores y productos del archivo `backend/app/datos/catalogo_inicial.json`, tomados de facturas reales de los proveedores:
+
+   ```powershell
+   docker compose exec backend python -m app.sembrar_catalogo
+   ```
+
+   Se puede repetir sin miedo: lo que ya existe se deja como está. No crea existencias ni costos —eso solo ocurre al confirmar una entrada— y sirve para que la lectura con IA reconozca el producto por el código del proveedor (RF-23) en lugar de proponerlo todo como nuevo. Para otro negocio, edite ese archivo y vuelva a ejecutarlo.
+
 Otros accesos:
 
 - Documentación OpenAPI: <http://127.0.0.1:8000/api/docs> (solo por el puerto 8000: la política de seguridad de contenido de nginx, en el 8080, bloquea los recursos externos de Swagger UI)

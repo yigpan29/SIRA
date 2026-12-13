@@ -10,14 +10,16 @@ Lo que **no** hace, y es deliberado:
   estado anterior a CONFIRMADA modifica inventario o costos (PRD §7.4);
 - no crea proveedores ni productos, ni asigna `producto_id` a una línea: las
   coincidencias se calculan al consultar y las confirma una persona (RN-01, RF-23);
-- no confirma ni cancela nada: eso es la issue 06 (RF-27 a RF-35).
+- no confirma ni cancela nada: eso lo hacen `services/confirmacion.py` (RF-33, RF-34) y
+  `services/borradores.py` (RF-28 a RF-31), que son los únicos que corrigen un borrador.
 
 Estados que recorre un borrador aquí: `BORRADOR → PROCESANDO → PENDIENTE_REVISION`, y
 de vuelta a `BORRADOR` si la lectura falla, para poder reintentar o capturar a mano."""
 
 import logging
 import re
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -30,12 +32,14 @@ from sqlalchemy.orm import Session
 from app.models.archivo_factura import ArchivoFactura
 from app.models.entrada import Entrada
 from app.models.entrada_detalle import EntradaDetalle
-from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada
+from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada, TipoCosto
 from app.models.factura import Factura
+from app.models.producto import Producto
+from app.models.unidad_medida import UnidadMedida
 from app.repositories import entradas as repositorio
 from app.repositories.entradas import FiltrosEntrada
-from app.schemas.extraccion import ExtraccionFactura, LineaExtraida
-from app.services import archivos, auditoria, coincidencias
+from app.schemas.extraccion import ExtraccionFactura, FacturaExtraida, LineaExtraida
+from app.services import archivos, auditoria, coincidencias, costos, productos
 from app.services.archivos import ArchivoGuardado
 from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
 from app.services.extraccion import Documento, ExtractorFacturas, FalloExtraccion
@@ -44,6 +48,9 @@ logger = logging.getLogger(__name__)
 
 # Estados desde los que se puede cargar o sustituir un documento y pedir la lectura.
 EDITABLES = frozenset({EstadoEntrada.BORRADOR, EstadoEntrada.PENDIENTE_REVISION})
+
+# Factor de una línea cuya unidad ya es la unidad base del producto (RN-05).
+UNO = Decimal(1)
 
 MENSAJE_SIN_ARCHIVO = "Esta entrada no tiene ningún documento cargado."
 MENSAJE_YA_PROCESANDO = "La factura se está procesando en este momento."
@@ -72,6 +79,23 @@ class EstadoNoPermitido(Exception):
         self.mensaje = mensaje
 
 
+class ArchivoRepetido(Exception):
+    """El mismo documento ya está en otra entrada (RF-25).
+
+    No es un rechazo: la persona puede pedir la carga de todos modos. Mientras no lo haga,
+    no se crea nada."""
+
+    def __init__(self, otra: Entrada) -> None:
+        estado = {
+            EstadoEntrada.CONFIRMADA: "ya confirmada",
+            EstadoEntrada.BORRADOR: "sin procesar",
+            EstadoEntrada.PENDIENTE_REVISION: "por revisar",
+        }.get(otra.estado)
+        detalle = f" ({estado})" if estado else ""
+        self.mensaje = f"Este mismo archivo ya está en la entrada n.º {otra.id}{detalle}."
+        super().__init__(self.mensaje)
+
+
 class LecturaFallida(Exception):
     """El servicio de IA no devolvió datos (502/503). Nada se registró (RF-26)."""
 
@@ -95,6 +119,70 @@ def normalizar_numero(numero: str | None) -> str | None:
     return limpio or None
 
 
+def normalizar_unidad(unidad: str | None) -> str | None:
+    """Unidad comparable: minúsculas, sin puntuación y sin la «s» del plural.
+
+    «UND», «und.» y «unds» son la misma unidad. Solo sirve para decidir si la factura usa
+    la presentación base del producto; nunca convierte nada."""
+    if not unidad:
+        return None
+    limpio = re.sub(r"[^0-9a-záéíóúñü]", "", unidad.lower())
+    if not limpio:
+        return None
+    return limpio[:-1] if len(limpio) > 2 and limpio.endswith("s") else limpio
+
+
+# Formas de escribir «unidad» en una factura, ya pasadas por `normalizar_unidad`.
+UNIDADES_SUELTAS = frozenset({"u", "un", "ud", "und", "uni", "unid", "unidad", "unidade", "pza", "pieza"})
+
+
+def _unidad_base_de(bd: Session, detalle: EntradaDetalle) -> UnidadMedida | None:
+    """Unidad base del producto de la línea: el del catálogo o el que se dará de alta."""
+    if detalle.producto is not None:
+        return detalle.producto.unidad_base
+    propuesto = detalle.producto_nuevo
+    if isinstance(propuesto, dict):
+        unidad_id = propuesto.get("unidad_base_id")
+        if isinstance(unidad_id, int):
+            return bd.get(UnidadMedida, unidad_id)
+    return None
+
+
+def factor_efectivo(bd: Session, detalle: EntradaDetalle) -> Decimal | None:
+    """Factor con el que se registraría la línea, o `None` si falta confirmarlo (RN-05).
+
+    RN-05 exige que la persona confirme el factor **«si la factura usa otra
+    presentación»**: una caja no se presupone igual a una unidad. Cuando la unidad de la
+    factura es la unidad base del producto no hay presentación distinta que convertir, y
+    el factor es 1 sin que nadie tenga que escribirlo. Decidido por la dirección del
+    proyecto el 2026-12-10 para quitar un paso por línea que no aportaba nada.
+
+    Una línea que la factura vende **por unidad** tiene factor 1 por omisión, tenga o no
+    producto: no es una presentación que haya que convertir. Se puede escribir otro.
+    Decidido por la dirección del proyecto el 2026-12-12.
+
+    Para cualquier otra unidad, mientras la línea no tenga producto no se puede afirmar
+    nada: sin unidad base con la que comparar, devuelve `None`.
+
+    Es la única definición de esta regla: requisitos, previsualización y confirmación la
+    consumen (AGENTS §5)."""
+    if detalle.factor_conversion is not None:
+        return detalle.factor_conversion
+    linea = normalizar_unidad(detalle.unidad)
+    if linea is None:
+        return None
+    if linea in UNIDADES_SUELTAS:
+        return UNO
+    unidad_base = _unidad_base_de(bd, detalle)
+    if unidad_base is None:
+        return None
+    equivalentes = {
+        normalizar_unidad(unidad_base.nombre),
+        normalizar_unidad(unidad_base.abreviatura),
+    }
+    return UNO if linea in equivalentes else None
+
+
 # --- Vista de revisión (calculada, nunca almacenada) ---------------------------------
 
 
@@ -111,8 +199,6 @@ class TipoAviso(StrEnum):
     """La suma de las líneas no coincide con el subtotal leído (RN-18)."""
     LECTURA = "LECTURA"
     """Advertencia que informó el servicio de lectura sobre el documento."""
-    MONEDA = "MONEDA"
-    """La factura no está en la moneda operativa (RN-20)."""
 
 
 @dataclass(frozen=True)
@@ -128,6 +214,24 @@ class Aviso:
 class LineaRevisada:
     detalle: EntradaDetalle
     coincidencia: CoincidenciaProducto
+    # Producto ya asociado a la línea, si la persona lo eligió o lo creó (RF-28).
+    producto: Producto | None = None
+    # Lo que entraría al inventario si se confirmara ahora: unidades base, costo neto y
+    # variación frente al costo habitual (RF-32, RN-05, RN-13). Todo esto es una
+    # previsualización: se calcula al consultar y no se guarda en ninguna parte.
+    cantidad_base: Decimal | None = None
+    costo_neto: Decimal | None = None
+    variacion: costos.Variacion | None = None
+    existencias_anterior: Decimal | None = None
+    existencias_resultantes: Decimal | None = None
+    # Valores con los que se registraría la línea aunque nadie los haya escrito: el factor
+    # implícito cuando la factura ya viene en la unidad base (RN-05) y la clasificación
+    # normal cuando la línea no tiene descuento (RN-16). La pantalla los muestra como lo
+    # que son, un valor por omisión que se puede cambiar.
+    factor_efectivo: Decimal | None = None
+    tipo_costo_efectivo: TipoCosto | None = None
+    # Código interno que recibiría el producto propuesto si se confirmara ahora.
+    codigo_previsto: str | None = None
 
 
 @dataclass(frozen=True)
@@ -148,8 +252,6 @@ class Revision:
     suma_lineas: Decimal | None = None
 
 
-# Moneda operativa del MVP (RN-20).
-MONEDAS_OPERATIVAS = frozenset({"USD", "PAB"})
 # Diferencia que se tolera al conciliar la suma de líneas con el subtotal.
 TOLERANCIA_CONCILIACION = Decimal("0.05")
 
@@ -161,13 +263,25 @@ def _suma_de_lineas(detalles: list[EntradaDetalle]) -> Decimal | None:
     return sum((d.importe for d in incluidas), Decimal(0))
 
 
-def _avisos_de_datos(factura: Factura | None, proveedor: CoincidenciaProveedor) -> list[Aviso]:
+def _avisos_de_datos(
+    entrada: Entrada, factura: Factura | None, proveedor: CoincidenciaProveedor
+) -> list[Aviso]:
+    """Lo que el documento no dejó leer, contando ya las correcciones (RF-24, RF-28).
+
+    Este aviso habla de la **lectura**: un dato que la persona completó deja de faltar.
+    No es lo mismo que la lista de requisitos para confirmar (`services/confirmacion.py`),
+    que además exige decisiones como asociar el proveedor reconocido.
+
+    El proveedor solo falta si el documento no dejó identificarlo con certeza y la
+    persona todavía no ha elegido ninguno: una coincidencia exacta ya dice de quién es la
+    factura, aunque asignarla siga siendo decisión suya (RN-01)."""
     faltantes: list[str] = []
     if factura is None or not factura.numero_original:
         faltantes.append("el número")
     if factura is None or factura.fecha is None:
         faltantes.append("la fecha")
-    if proveedor.tipo is not coincidencias.TipoCoincidencia.EXACTA:
+    sin_elegir = entrada.proveedor_id is None and entrada.proveedor_nuevo is None
+    if sin_elegir and proveedor.tipo is not coincidencias.TipoCoincidencia.EXACTA:
         faltantes.append("el proveedor")
     if not faltantes:
         return []
@@ -234,36 +348,152 @@ def _avisos_de_archivo(bd: Session, entrada: Entrada, archivo: ArchivoFactura | 
     ]
 
 
-def _avisos_de_conciliacion(factura: Factura | None, suma: Decimal | None) -> list[Aviso]:
-    if factura is None or factura.subtotal is None or suma is None:
+def _descuento_global(
+    datos: FacturaExtraida, importes: list[Decimal | None]
+) -> Decimal | None:
+    """El descuento que la factura aplica **después** del subtotal. Si los importes de las
+    líneas ya suman lo que queda tras descontar, el descuento está dentro de ellas y
+    restarlo otra vez lo cobraría dos veces."""
+    if not datos.descuento or any(importe is None for importe in importes):
+        return datos.descuento
+    if datos.total is not None and datos.impuesto is not None:
+        neto = datos.total - datos.impuesto
+    elif datos.subtotal is not None:
+        neto = datos.subtotal - datos.descuento
+    else:
+        return datos.descuento
+    cuadra = abs(sum(importes, Decimal(0)) - neto) <= TOLERANCIA_CONCILIACION
+    return Decimal("0.00") if cuadra else datos.descuento
+
+
+def _base_e_impuesto_leidos(
+    datos: FacturaExtraida, importes: list[Decimal | None]
+) -> tuple[Decimal | None, Decimal | None]:
+    """Sobre qué base calculó el documento su impuesto, y cuánto fue."""
+    if datos.impuesto is None:
+        return None, None
+    if datos.total is not None:
+        return datos.total - datos.impuesto, datos.impuesto
+    if datos.subtotal is not None:
+        return datos.subtotal - (_descuento_global(datos, importes) or Decimal(0)), datos.impuesto
+    return None, datos.impuesto
+
+
+def _lectura_de(entrada: Entrada) -> ExtraccionFactura:
+    return ExtraccionFactura.model_validate((entrada.extraccion or {}).get("datos") or {})
+
+
+def recalcular_totales(bd: Session, entrada: Entrada) -> None:
+    """Deja el subtotal, el impuesto y el total de la factura según las líneas incluidas.
+
+    Se llama en cada cambio del borrador y antes de confirmar. Lo que decía el documento
+    no se pierde: queda en el rastro de la extracción y se sigue cotejando (RN-18)."""
+    bd.flush()
+    bd.refresh(entrada, ["factura", "detalles"])
+    factura = entrada.factura
+    if factura is None:
+        return
+    if not entrada.detalles:
+        factura.subtotal = factura.impuesto = factura.total = None
+        return
+    lectura = _lectura_de(entrada)
+    base, impuesto = _base_e_impuesto_leidos(
+        lectura.factura, [linea.importe for linea in lectura.lineas]
+    )
+    totales = costos.totales_de(
+        (detalle.importe for detalle in entrada.detalles if detalle.incluido),
+        descuento=factura.descuento,
+        base_leida=base,
+        impuesto_leido=impuesto,
+    )
+    factura.subtotal = totales.subtotal
+    factura.impuesto = totales.impuesto
+    factura.total = totales.total
+
+
+def _avisos_de_conciliacion(entrada: Entrada) -> list[Aviso]:
+    """Coteja lo que dice el documento con **todas** sus líneas, incluidas o no: excluir
+    una es una decisión y no un descuadre. Lo que sí avisa es una cantidad o un importe
+    mal leídos, porque entonces las líneas no suman lo que la factura imprime (RN-18).
+
+    Hay facturas que listan el subtotal antes de descontar y ya traen el descuento en cada
+    línea, y otras que descuentan solo al final: valen las dos formas."""
+    leida = _lectura_de(entrada).factura
+    importes = [detalle.importe for detalle in entrada.detalles]
+    if not importes or any(importe is None for importe in importes):
         return []
-    diferencia = suma - factura.subtotal
-    if abs(diferencia) <= TOLERANCIA_CONCILIACION:
+    suma = sum(importes, Decimal(0))
+    if leida.subtotal is not None:
+        referencias = [leida.subtotal]
+        if leida.descuento is not None:
+            referencias.append(leida.subtotal - leida.descuento)
+        if not any(abs(suma - r) <= TOLERANCIA_CONCILIACION for r in referencias):
+            return [
+                Aviso(
+                    TipoAviso.TOTALES_NO_CUADRAN,
+                    f"La suma de las líneas ({suma}) no coincide con el subtotal de la factura "
+                    f"({leida.subtotal}). Revisa las cantidades y los importes.",
+                )
+            ]
+    if leida.total is None:
+        return []
+    base, impuesto = _base_e_impuesto_leidos(leida, importes)
+    calculado = costos.totales_de(
+        importes,
+        descuento=_descuento_global(leida, importes),
+        base_leida=base,
+        impuesto_leido=impuesto,
+    ).total
+    if abs(calculado - leida.total) <= TOLERANCIA_CONCILIACION:
         return []
     return [
         Aviso(
             TipoAviso.TOTALES_NO_CUADRAN,
-            f"La suma de las líneas ({suma}) no coincide con el subtotal leído "
-            f"({factura.subtotal}). Revisa las cantidades y los importes.",
+            f"El total calculado ({calculado}) no coincide con el total de la factura "
+            f"({leida.total}). Compara con el documento.",
         )
     ]
 
 
-def _avisos_de_lectura(entrada: Entrada, factura: Factura | None) -> list[Aviso]:
-    avisos = [
+def _avisos_de_lectura(entrada: Entrada) -> list[Aviso]:
+    extraccion = entrada.extraccion or {}
+    descartadas = set(extraccion.get("advertencias_descartadas", []))
+    return [
         Aviso(TipoAviso.LECTURA, texto)
-        for texto in (entrada.extraccion or {}).get("advertencias", [])
-        if isinstance(texto, str)
+        for texto in dict.fromkeys(extraccion.get("advertencias", []))
+        if isinstance(texto, str) and texto not in descartadas
     ]
-    if factura is not None and factura.moneda and factura.moneda not in MONEDAS_OPERATIVAS:
-        avisos.append(
-            Aviso(
-                TipoAviso.MONEDA,
-                f"La factura está en {factura.moneda}. SIRA trabaja en USD/PAB y no "
-                "convierte importes: revisa los costos antes de confirmar.",
-            )
-        )
-    return avisos
+
+
+def descartar_anotacion(bd: Session, entrada_id: int, mensaje: str) -> Entrada:
+    """Quita de la pantalla una anotación de la lectura que la persona ya atendió.
+
+    La anotación sigue guardada en el rastro de la extracción: solo se marca para no
+    mostrarla. No toca el documento ni el inventario, así que vale en cualquier estado.
+    Una nueva lectura reescribe el rastro y trae sus propias anotaciones."""
+    entrada = repositorio.bloquear(bd, entrada_id)
+    if entrada is None:
+        raise NoEncontrada(entrada_id)
+    extraccion = entrada.extraccion or {}
+    descartadas = extraccion.get("advertencias_descartadas", [])
+    if mensaje in extraccion.get("advertencias", []) and mensaje not in descartadas:
+        # Diccionario nuevo: SQLAlchemy no detecta cambios dentro de un JSON.
+        entrada.extraccion = {**extraccion, "advertencias_descartadas": [*descartadas, mensaje]}
+    bd.commit()
+    _releer(bd)
+    return obtener(bd, entrada_id)
+
+
+def totales_manual(entrada: Entrada) -> costos.Totales | None:
+    if entrada.origen is not OrigenEntrada.MANUAL:
+        return None
+    if entrada.factura is not None:
+        factura = entrada.factura
+        return costos.Totales(factura.subtotal, factura.impuesto, factura.total)
+    return costos.totales_manual(
+        (detalle.cantidad, detalle.costo_unitario, detalle.descuento)
+        for detalle in entrada.detalles if detalle.incluido
+    )
 
 
 def revisar(bd: Session, entrada: Entrada) -> Revision:
@@ -275,29 +505,38 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     extraida = ExtraccionFactura.model_validate((entrada.extraccion or {}).get("datos") or {})
     proveedor = coincidencias.identificar_proveedor(bd, extraida)
     leido = extraida.proveedor
-    # El proveedor confirmado manda sobre el sugerido al buscar los códigos de producto.
-    proveedor_id = (
-        factura.proveedor_id
-        if factura is not None and factura.proveedor_id is not None
-        else (proveedor.proveedor.id if proveedor.proveedor is not None else None)
-    )
+    # El proveedor elegido manda sobre el sugerido al buscar los códigos de producto.
+    # Primero el de la entrada, que es la decisión de la persona (RF-28): mientras la
+    # entrada es un borrador la factura todavía no lo tiene —se le asigna al confirmar—,
+    # así que mirar solo ahí dejaba sin efecto elegir el proveedor a mano, que es
+    # precisamente lo que hay que hacer cuando la IA leyó mal el RUC.
+    proveedor_id = entrada.proveedor_id
+    if proveedor_id is None and factura is not None:
+        proveedor_id = factura.proveedor_id
+    if proveedor_id is None and proveedor.proveedor is not None:
+        proveedor_id = proveedor.proveedor.id
 
+    previstos = codigos_previstos(bd, entrada) if entrada.estado in EDITABLES else {}
     lineas = [
-        LineaRevisada(
-            detalle=detalle,
-            coincidencia=coincidencias.identificar_producto(
-                bd, _linea_de(detalle), proveedor_id
-            ),
+        replace(
+            _revisar_linea(bd, detalle, proveedor_id),
+            codigo_previsto=previstos.get(detalle.id),
         )
         for detalle in entrada.detalles
     ]
     suma = _suma_de_lineas(entrada.detalles)
     avisos = [
-        *_avisos_de_lectura(entrada, factura),
-        *_avisos_de_datos(factura, proveedor),
+        *_avisos_de_lectura(entrada),
+        # Los avisos de «no se pudo leer» no aplican a lo escrito a mano.
+        *(
+            _avisos_de_datos(entrada, factura, proveedor)
+            if archivo is not None
+            or (factura is not None and entrada.origen is not OrigenEntrada.MANUAL)
+            else []
+        ),
         *_avisos_de_duplicado(bd, entrada, factura),
         *_avisos_de_archivo(bd, entrada, archivo),
-        *_avisos_de_conciliacion(factura, suma),
+        *_avisos_de_conciliacion(entrada),
     ]
     return Revision(
         entrada=entrada,
@@ -309,6 +548,76 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
         lineas=lineas,
         avisos=avisos,
         suma_lineas=suma,
+    )
+
+
+def codigos_previstos(
+    bd: Session, entrada: Entrada, propuestas: Mapping[int, Mapping[str, Any]] | None = None
+) -> dict[int, str]:
+    """Código interno de cada producto propuesto, por id de línea, en el mismo orden en
+    que la confirmación los dará de alta. Es una previsión: no reserva nada.
+
+    `propuestas` sustituye la de una línea por la que aún se está escribiendo."""
+    propuestas = propuestas or {}
+    con_proveedor = entrada.proveedor_id is not None or entrada.proveedor_nuevo is not None
+    previstos: dict[int, str] = {}
+    for detalle in sorted(entrada.detalles, key=lambda d: d.orden):
+        propuesta = propuestas.get(detalle.id)
+        if propuesta is None:
+            propuesta = detalle.producto_nuevo if detalle.incluido else None
+        if not propuesta:
+            continue
+        codigo = productos.normalizar_codigo_interno(propuesta.get("codigo_interno") or "")
+        if not codigo:
+            externo = productos.normalizar_codigo_proveedor(propuesta.get("codigo_proveedor") or "")
+            codigo = productos.prever_codigo_interno(
+                bd,
+                propuesta.get("categoria_id"),
+                [externo] if con_proveedor and externo else [],
+                list(previstos.values()),
+            )
+        previstos[detalle.id] = codigo
+    return previstos
+
+
+def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | None) -> LineaRevisada:
+    """Una línea con lo que el catálogo encuentra (RF-23) y lo que entraría si se
+    confirmara ahora (RF-32).
+
+    El cálculo del costo y de las unidades base sale del servicio de costos, el mismo que
+    usará la confirmación: lo que se previsualiza aquí es lo que se registrará (RN-12)."""
+    coincidencia = coincidencias.identificar_producto(bd, _linea_de(detalle), proveedor_id)
+    producto = detalle.producto
+    factor = factor_efectivo(bd, detalle)
+    tipo = costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento)
+    base: Decimal | None = None
+    if detalle.cantidad is not None and factor is not None:
+        if detalle.cantidad > 0 and factor > 0:
+            base = costos.unidades_base(detalle.cantidad, factor)
+    neto: Decimal | None = None
+    try:
+        neto = costos.costo_neto_unitario(
+            cantidad=detalle.cantidad,
+            costo_unitario=detalle.costo_unitario,
+            descuento=detalle.descuento,
+            factor_conversion=factor,
+        )
+    except (costos.DatosInsuficientes, costos.CostoNegativo):
+        neto = None
+    variacion = costos.comparar(producto.costo_habitual, neto) if producto and neto is not None else None
+    anterior = producto.existencias if producto is not None else None
+    resultantes = anterior + base if anterior is not None and base is not None and detalle.incluido else None
+    return LineaRevisada(
+        detalle=detalle,
+        coincidencia=coincidencia,
+        producto=producto,
+        cantidad_base=base,
+        costo_neto=neto,
+        variacion=variacion,
+        existencias_anterior=anterior,
+        existencias_resultantes=resultantes,
+        factor_efectivo=factor,
+        tipo_costo_efectivo=tipo,
     )
 
 
@@ -393,6 +702,18 @@ def documento(bd: Session, entrada_id: int, *, directorio: Path) -> tuple[Archiv
 # --- Carga del documento (RF-19) -----------------------------------------------------
 
 
+def _exigir_archivo_nuevo(
+    bd: Session, guardado: ArchivoGuardado, *, directorio: Path, excepto_entrada_id: int | None
+) -> None:
+    """Si ese contenido ya está en otra entrada, borra lo recién guardado y lo avisa."""
+    repetidas = repositorio.entradas_con_el_mismo_archivo(
+        bd, guardado.hash_sha256, excepto_entrada_id=excepto_entrada_id
+    )
+    if repetidas:
+        archivos.eliminar(guardado.ruta_interna, directorio=directorio)
+        raise ArchivoRepetido(repetidas[0])
+
+
 def _registrar_archivo(bd: Session, entrada: Entrada, guardado: ArchivoGuardado) -> ArchivoFactura:
     archivo = ArchivoFactura(
         entrada_id=entrada.id,
@@ -416,6 +737,7 @@ def crear_con_documento(
     tipo_declarado: str | None,
     directorio: Path,
     maximo_bytes: int,
+    permitir_repetido: bool = False,
 ) -> Entrada:
     """Crea el borrador con su documento en una sola operación (RF-19).
 
@@ -424,6 +746,8 @@ def crear_con_documento(
     guardado = archivos.guardar(
         flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
     )
+    if not permitir_repetido:
+        _exigir_archivo_nuevo(bd, guardado, directorio=directorio, excepto_entrada_id=None)
     try:
         entrada = Entrada(origen=OrigenEntrada.IA, estado=EstadoEntrada.BORRADOR)
         bd.add(entrada)
@@ -464,6 +788,7 @@ def reemplazar_documento(
     tipo_declarado: str | None,
     directorio: Path,
     maximo_bytes: int,
+    permitir_repetido: bool = False,
 ) -> Entrada:
     """Sustituye el documento de un borrador (por ejemplo, tras cargar el archivo
     equivocado). El anterior se borra del volumen una vez guardado el nuevo."""
@@ -475,6 +800,10 @@ def reemplazar_documento(
     guardado = archivos.guardar(
         flujo, nombre, tipo_declarado, directorio=directorio, maximo_bytes=maximo_bytes
     )
+    if not permitir_repetido:
+        _exigir_archivo_nuevo(
+            bd, guardado, directorio=directorio, excepto_entrada_id=entrada_id
+        )
     try:
         if anterior is not None:
             bd.delete(anterior)
@@ -574,7 +903,6 @@ def _escribir_factura(bd: Session, entrada: Entrada, extraida: ExtraccionFactura
     factura.numero_original = datos.numero
     factura.numero_normalizado = normalizar_numero(datos.numero)
     factura.fecha = datos.fecha
-    factura.moneda = datos.moneda
     factura.subtotal = datos.subtotal
     factura.descuento = datos.descuento
     factura.impuesto = datos.impuesto
@@ -653,8 +981,12 @@ def procesar(
     entrada.extraccion_modelo = resultado.modelo
     entrada.extraccion_fecha = datetime.now(UTC)
     entrada.extraccion_error = None
-    _escribir_factura(bd, entrada, extraida)
+    factura = _escribir_factura(bd, entrada, extraida)
     total_lineas = _escribir_lineas(bd, entrada, extraida)
+    factura.descuento = _descuento_global(
+        extraida.factura, [linea.importe for linea in extraida.lineas]
+    )
+    recalcular_totales(bd, entrada)
     entrada.estado = EstadoEntrada.PENDIENTE_REVISION
     auditoria.registrar(
         bd,

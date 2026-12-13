@@ -1,0 +1,40 @@
+/* Listado de facturas registradas. */
+
+.busqueda {
+  max-width: 36rem;
+  margin-bottom: var(--e-4);
+}
+
+.numero {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+  font-variant-numeric: tabular-nums;
+}
+
+.sinDato {
+  color: var(--grafito-suave);
+  font-style: italic;
+}
+
+.lineas,
+.estado {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-2);
+}
+
+.nota {
+  font-size: var(--texto-2xs);
+  color: var(--ambar);
+}
+
+.adjunto {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--texto-2xs);
+  color: var(--grafito-suave);
+}

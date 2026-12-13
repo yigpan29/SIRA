@@ -1,0 +1,12 @@
+{
+  "_nota": "Catálogo inicial de Materiales JK, tomado de facturas reales de sus proveedores. Solo datos comerciales del proveedor (los que la propia factura publica); ningún dato del comprador. Lo siembra `python -m app.sembrar_catalogo`.",
+  "unidades": [
+    { "nombre": "Unidad", "abreviatura": "und" },
+    { "nombre": "Galón", "abreviatura": "gal" },
+    { "nombre": "Cuarto", "abreviatura": "qt" },
+    { "nombre": "Caja", "abreviatura": "cja" }
+  ],
+  "categorias": [],
+  "proveedores": [],
+  "productos": []
+}

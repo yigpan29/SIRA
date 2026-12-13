@@ -39,6 +39,15 @@ class Entrada(MarcasTiempo, Base):
     # Motivo u origen de una entrada manual sin factura (RF-31, RN-10).
     motivo: Mapped[str | None] = mapped_column(Text)
     fecha_confirmacion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Proveedor que la persona quiere dar de alta con esta entrada, aún sin crear
+    # (RF-29): `{nombre_comercial, ruc, telefono, correo, direccion}` ya validado. El
+    # alta se materializa al confirmar, no al escribirlo, para no dejar proveedores
+    # sueltos si el borrador se cancela.
+    proveedor_nuevo: Mapped[dict[str, Any] | None] = mapped_column(
+        # `none_as_null`: sin esto, SQLAlchemy guardaría `None` como el valor JSON
+        # `null` en lugar de NULL, y la propuesta parecería existir estando vacía.
+        JSONB(none_as_null=True)
+    )
 
     # --- Lectura asistida de la factura (issue 05, RF-20 a RF-26) --------------------
     # Rastro de la extracción: las advertencias sobre el documento completo y los datos

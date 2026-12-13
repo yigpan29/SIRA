@@ -32,7 +32,6 @@ export type TipoAviso =
   | 'DATOS_INCOMPLETOS'
   | 'TOTALES_NO_CUADRAN'
   | 'LECTURA'
-  | 'MONEDA'
 
 export interface ArchivoFactura {
   id: number
@@ -72,6 +71,52 @@ export interface CoincidenciaProducto {
   factor_conversion_conocido: TextoDecimal | null
 }
 
+export type TipoCosto = 'NORMAL' | 'PROMOCIONAL'
+
+/** Hacia dónde se movió el costo frente al habitual anterior (RF-40). */
+export type SentidoVariacion = 'AUMENTO' | 'DISMINUCION' | 'IGUAL' | 'SIN_REFERENCIA'
+
+/**
+ * Comparación del costo nuevo con el habitual (RF-40, RN-13).
+ *
+ * `porcentaje` nulo se escribe «N/D»: o no hay costo anterior, o era cero. Nunca un 0 %
+ * inventado.
+ */
+export interface VariacionCosto {
+  costo_anterior: TextoDecimal | null
+  costo_nuevo: TextoDecimal
+  diferencia: TextoDecimal | null
+  porcentaje: TextoDecimal | null
+  sentido: SentidoVariacion
+}
+
+/** Producto que se dará de alta al confirmar la entrada (RF-29). */
+export interface ProductoPropuesto {
+  /** Sin él, el sistema asigna uno al confirmar. */
+  codigo_interno?: string | null
+  nombre: string
+  descripcion?: string | null
+  categoria_id?: number | null
+  unidad_base_id: number
+  punto_reorden?: TextoDecimal | null
+  codigo_proveedor?: string | null
+}
+
+/** Proveedor que se dará de alta al confirmar la entrada (RF-29). */
+export interface ProveedorPropuesto {
+  nombre_comercial: string
+  ruc?: string | null
+  telefono?: string | null
+  correo?: string | null
+  direccion?: string | null
+}
+
+/** Algo que falta para poder confirmar (RF-33); `linea_id` lo sitúa en una línea. */
+export interface RequisitoEntrada {
+  mensaje: string
+  linea_id: number | null
+}
+
 export interface LineaEntrada {
   id: number
   orden: number
@@ -87,8 +132,34 @@ export interface LineaEntrada {
   /** Qué no se pudo leer de esta línea (RF-24). */
   observaciones: string[]
   incluido: boolean
+  /** `true` si la línea vino del documento: esas no se borran, se excluyen (RF-30). */
+  leida: boolean
   producto_id: number | null
+  /** Producto ya asociado (RF-28) y producto por crear al confirmar (RF-29). */
+  producto: ProductoCandidato | null
+  producto_nuevo: ProductoPropuesto | null
+  /** Código interno que recibiría el producto nuevo si se confirmara ahora. */
+  codigo_previsto: string | null
   coincidencia: CoincidenciaProducto
+  factor_conversion: TextoDecimal | null
+  /** Clasificación confirmada por la persona, no por la IA (RN-16). */
+  tipo_costo: TipoCosto | null
+  /**
+   * Con qué se registraría la línea si se confirmara ahora, aunque nadie lo haya
+   * escrito: el factor implícito cuando la factura ya viene en la unidad base del
+   * producto (RN-05) y `NORMAL` cuando la línea no tiene descuento (RN-16). `null`
+   * significa que falta decidirlo, y hay un requisito que lo dice. Lo calcula el
+   * backend: la regla no se reimplementa aquí (AGENTS §5).
+   */
+  factor_efectivo: TextoDecimal | null
+  tipo_costo_efectivo: TipoCosto | null
+  /** Lo que entraría al confirmar: cantidad × factor (RN-05). */
+  cantidad_base: TextoDecimal | null
+  /** Costo neto por unidad base (RN-12) y su variación frente al habitual (RF-40). */
+  costo_neto: TextoDecimal | null
+  variacion: VariacionCosto | null
+  existencias_anterior: TextoDecimal | null
+  existencias_resultantes: TextoDecimal | null
 }
 
 export interface AvisoEntrada {
@@ -103,7 +174,6 @@ export interface FacturaExtraida {
   numero_original: string | null
   numero_normalizado: string | null
   fecha: string | null
-  moneda: string | null
   subtotal: TextoDecimal | null
   descuento: TextoDecimal | null
   impuesto: TextoDecimal | null
@@ -131,7 +201,17 @@ export interface EntradaDetalle {
   origen: OrigenEntrada
   estado: EstadoEntrada
   fecha: string
+  fecha_confirmacion: string | null
   motivo: string | null
+  totales_manual: {
+    subtotal: TextoDecimal | null
+    impuesto: TextoDecimal | null
+    total: TextoDecimal | null
+    tasa_impuesto: TextoDecimal
+  } | null
+  /** Proveedor confirmado por la persona (RF-28) y proveedor por crear (RF-29). */
+  proveedor: ProveedorBreve | null
+  proveedor_nuevo: ProveedorPropuesto | null
   factura: FacturaExtraida | null
   archivo: ArchivoFactura | null
   proveedor_sugerido: CoincidenciaProveedor
@@ -142,9 +222,81 @@ export interface EntradaDetalle {
   extraccion_fecha: string | null
   extraccion_error: string | null
   extraccion_intentos: number
+  /**
+   * Lo que falta para confirmar y si ya se puede (RF-33). Es la misma validación que
+   * aplica el backend: la pantalla la muestra, no la reimplementa.
+   */
+  requisitos: RequisitoEntrada[]
+  puede_confirmarse: boolean
 }
 
 export interface ConteoEstadoEntrada {
   estado: EstadoEntrada
   total: number
+}
+
+// --- Escritura (RF-28 a RF-34) -------------------------------------------------------
+//
+// Todos los cambios son parciales: se envía solo el campo que se está guardando. Un
+// `null` explícito vacía el dato (una factura puede no dejar leer un importe); omitirlo
+// lo deja como estaba.
+
+export interface CambiosEntrada {
+  proveedor_id?: number | null
+  proveedor_nuevo?: ProveedorPropuesto | null
+  motivo?: string | null
+  numero?: string | null
+  fecha?: string | null
+  descuento?: TextoDecimal | null
+}
+
+export interface CambiosLinea {
+  producto_id?: number | null
+  producto_nuevo?: ProductoPropuesto | null
+  codigo?: string | null
+  descripcion?: string | null
+  cantidad?: TextoDecimal | null
+  unidad?: string | null
+  factor_conversion?: TextoDecimal | null
+  costo_unitario?: TextoDecimal | null
+  descuento?: TextoDecimal | null
+  importe?: TextoDecimal | null
+  tipo_costo?: TipoCosto | null
+  incluido?: boolean
+}
+
+/** Línea escrita a mano (RF-31): la cantidad es obligatoria, el resto se completa luego. */
+export interface LineaNueva extends CambiosLinea {
+  cantidad: TextoDecimal
+}
+
+export interface EntradaManualNueva {
+  motivo?: string | null
+  proveedor_id?: number | null
+  proveedor_nuevo?: ProveedorPropuesto | null
+  numero?: string | null
+  fecha?: string | null
+  lineas?: LineaNueva[]
+}
+
+/** Qué le hizo la confirmación a una línea: cuánto entró y a qué costo (RF-33). */
+export interface LineaAplicada {
+  linea_id: number
+  producto_id: number
+  producto_creado: boolean
+  cantidad_base: TextoDecimal
+  existencias_anterior: TextoDecimal
+  existencias_posterior: TextoDecimal
+  costo_neto: TextoDecimal
+  tipo_costo: TipoCosto
+  variacion: VariacionCosto
+}
+
+export interface ResultadoConfirmacion {
+  entrada: EntradaDetalle
+  lineas: LineaAplicada[]
+  proveedor_creado_id: number | null
+  productos_creados: number
+  /** `true` si la petición no cambió nada: ya estaba confirmada (RN-07, CP-06). */
+  ya_estaba_confirmada: boolean
 }

@@ -1,0 +1,137 @@
+/* Una factura registrada: el documento a la izquierda, sus datos a la derecha y las
+   líneas debajo, como se archiva un albarán con su factura. */
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin-bottom: var(--e-3);
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+  text-decoration: none;
+}
+
+.volver:hover {
+  text-decoration: underline;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--e-5);
+  align-items: start;
+}
+
+.documento,
+.datos {
+  display: grid;
+  gap: var(--e-3);
+  min-width: 0;
+}
+
+.reticula,
+.totales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--e-4);
+  margin: 0;
+}
+
+.totales {
+  margin-top: var(--e-4);
+  padding-top: var(--e-4);
+  border-top: 1px solid var(--linea-suave);
+}
+
+.cuadra {
+  color: var(--verde-conforme);
+}
+
+.descuadra {
+  color: var(--rojo-sello);
+  font-weight: 600;
+}
+
+.motivo {
+  display: grid;
+  gap: 2px;
+  margin: var(--e-4) 0 0;
+  font-size: var(--texto-s);
+  color: var(--grafito);
+}
+
+.rotuloMotivo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grafito-suave);
+}
+
+.procedencia {
+  margin: var(--e-3) 0 0;
+  max-width: 62ch;
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.sinDocumento {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  max-width: 60ch;
+  margin: 0;
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.lineas {
+  margin-top: var(--e-5);
+}
+
+.concepto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.enlaceProducto {
+  font-weight: 600;
+  color: var(--azul-calco-hundido);
+}
+
+.sinProducto {
+  color: var(--grafito-suave);
+  font-style: italic;
+}
+
+.descripcion {
+  font-size: var(--texto-xs);
+  color: var(--grafito-suave);
+}
+
+.cifraFuerte {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sinDato {
+  color: var(--grafito-suave);
+  font-style: italic;
+}
+
+@media (max-width: 68rem) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

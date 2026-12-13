@@ -98,7 +98,7 @@ export interface CodigoProveedorEntrada {
 
 /** Cuerpo de POST /productos. */
 export interface ProductoEntrada {
-  codigo_interno: string
+  codigo_interno: string | null
   nombre: string
   descripcion: string | null
   categoria_id: number | null

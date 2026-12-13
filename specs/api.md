@@ -203,7 +203,9 @@ Filtros de `GET /productos`:
 }
 ```
 
-- **`codigo_interno`:**
+- **`codigo_interno`** (opcional en el alta y en `producto_nuevo`):
+  - sin él, el sistema asigna `PREFIJO-NNN`: las tres primeras letras de la categoría, sin acentos (`GEN` sin categoría), y el siguiente consecutivo de ese prefijo (`FON-006`); cambiar después la categoría no lo cambia;
+  - no puede ser igual al código de un proveedor del producto (`422`);
   - se normaliza a mayúsculas y sin espacios en los extremos (`"p-001"` → `"P-001"`);
   - es único: si se repite → `409` "Ya existe un producto con el código interno «P-001».".
 - **`codigos_proveedor`:** el código también se guarda en mayúsculas.
@@ -284,6 +286,8 @@ Todas las rutas son privadas (cookie de sesión) y las que modifican datos exige
 
 Campo `archivo`. Guarda el documento y abre el borrador; **no llama a la IA** (RNF-13: se procesa solo por acción explícita).
 
+- **Archivo repetido (RF-25):** si el mismo contenido ya está en otra entrada no cancelada, `409` con `errores[0].campo = "archivo"` y no se crea nada. Con `?permitir_repetido=true` se carga de todos modos. Vale igual para `POST /entradas/{id}/archivo`.
+
 - **`201`** `EntradaDetalleSalida` con el borrador en `BORRADOR`.
 - **Validación del archivo (RNF-04, CP-18):** tipo declarado, extensión, tamaño (`ARCHIVO_MAXIMO_MB`, 20 por defecto) y **contenido real** (firma del archivo: `%PDF-`, `\xff\xd8\xff`, `\x89PNG`). Un `.pdf` que no es un PDF se rechaza.
 - **Errores:** `422` tipo, tamaño o contenido no admitidos; `401` sin sesión.
@@ -297,8 +301,9 @@ La vista de revisión se **calcula en cada consulta** contra el catálogo del mo
 
 - `proveedor_sugerido`: `tipo` (`EXACTA` | `AMBIGUA` | `NUEVO`), `motivo`, `proveedor` (solo con `EXACTA`), `candidatos`, y `nombre_leido` / `ruc_leido` tal como vienen en la factura.
 - `lineas[]`: los valores leídos más `coincidencia` (misma forma, con `producto`, `candidatos` y `factor_conversion_conocido`) y `observaciones` (lo que no se pudo leer de esa línea, RF-24).
-- `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN`, `LECTURA` (lo que la IA anotó) y `MONEDA`. Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
-- `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Se concilia con el **subtotal**, no con el total (el total lleva impuestos).
+- `avisos[]`: `DUPLICADO_REGISTRADO`, `DUPLICADO_BORRADOR`, `ARCHIVO_REPETIDO`, `DATOS_INCOMPLETOS`, `TOTALES_NO_CUADRAN` y `LECTURA` (lo que la IA anotó). Los de duplicado traen `entrada_id` y `factura_id` para enlazar.
+- `suma_lineas`: suma de los importes de las líneas incluidas, o `null` si alguno no se pudo leer. Es la base del subtotal calculado.
+- `factura.subtotal`, `impuesto` y `total`: **calculados** de las líneas incluidas (subtotal = suma de importes; impuesto = 7 % de subtotal menos `descuento`, que es el global; total = base + impuesto). Sin cambios frente al documento se conserva su impuesto impreso; si cobraba menos del 7 %, se mantiene la proporción. `TOTALES_NO_CUADRAN` compara todas las líneas con lo que imprime la factura.
 
 ### `POST /entradas/{id}/archivo` — sustituir el documento (`multipart/form-data`)
 
@@ -330,4 +335,70 @@ Devuelve el documento original con `Cache-Control: private, no-store` y `X-Conte
 
 Un fallo **no destruye** lo leído antes: queda anotado en `extraccion_error` y la entrada vuelve a su estado anterior.
 
-**Pendiente (issue 06):** corregir líneas, asignar productos y proveedor, excluir líneas, cancelar el borrador y **confirmar** la entrada.
+## Revisión, confirmación y facturas — issue 06 (RF-27 a RF-39)
+
+Todas privadas; las que escriben exigen `X-CSRF-Token`. **`POST /entradas/{id}/confirmar` es la única ruta de toda la API que mueve existencias**, y lo hace en una sola transacción.
+
+### Corrección del borrador (RF-28 a RF-31)
+
+Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven el `EntradaDetalleSalida` completo y recalculado, de modo que la pantalla nunca deduce por su cuenta en qué quedó la corrección.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /entradas/manual` | Abre una entrada escrita a mano, sin documento ni IA (RF-31). Admite `proveedor_id`, `motivo`, `numero` y `fecha`. Con número, la entrada lleva factura: exige proveedor (RN-06) y la fecha es opcional. Sin número no se crea ningún documento fiscal y se exige el motivo (RN-10); enviar `fecha` sin número responde `422` y borrar el número quita la factura del borrador. |
+| `PATCH /entradas/{id}` | Corrige los datos generales: `numero`, `fecha`, `descuento`, `motivo`, `proveedor_id`, `proveedor_nuevo`. |
+| `POST /entradas/{id}/lineas` | Añade una línea a mano (RF-31). |
+| `PATCH /entradas/{id}/lineas/{linea_id}` | Corrige una línea: `producto_id`, `producto_nuevo`, `codigo`, `descripcion`, `cantidad`, `unidad`, `factor_conversion`, `costo_unitario`, `descuento`, `tipo_costo`, `incluido`. |
+| `GET /entradas/{id}/lineas/{linea_id}/codigo-previsto` | Código interno que recibiría el producto que se está proponiendo (`categoria_id`, `codigo_proveedor` opcionales). Solo consulta, no reserva nada. |
+| `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
+
+**Campos parciales, no un formulario completo.** Un campo ausente no se toca; un campo con `null` se borra. Así un dato ilegible sigue siendo ilegible y no pasa a ser cero (PRD §8.1).
+
+`producto_id` y `producto_nuevo` son excluyentes, igual que `proveedor_id` y `proveedor_nuevo`: fijar uno pone el otro a `null`, y la base de datos lo exige con un `CHECK` (ver `data-model.md`). Un producto o un proveedor propuestos **no existen todavía**: se crean dentro de la transacción de confirmación, nunca antes (RF-29).
+
+### Qué añade `GET /entradas/{id}` en esta issue
+
+- `lineas[].codigo_previsto`: código interno que recibiría el producto nuevo de la línea si se confirmara ahora, contando las altas de las líneas anteriores; `null` sin propuesta, en líneas excluidas o en entradas que ya no se editan. No queda reservado.
+- `lineas[].leida`: `true` si vino del documento. La interfaz las excluye en vez de borrarlas.
+- `lineas[].producto`, `producto_nuevo`, `cantidad_base`, `costo_neto`, `variacion`, `existencias_anterior`, `existencias_resultantes`: **la previsualización de lo que entraría si se confirmara ahora** (RF-32). La calcula el mismo servicio de costos que usará la confirmación, así que lo que se ve es lo que se registrará (RN-12).
+- `variacion`: `costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje` y `sentido` (`SUBE` | `BAJA` | `IGUAL` | `SIN_REFERENCIA`). Con costo anterior nulo o cero, `porcentaje` es **`null`** y la interfaz escribe `N/D`: nunca un 0 % inventado (RN-13).
+- `lineas[].factor_efectivo` y `lineas[].tipo_costo_efectivo`: **con qué se registraría la línea aunque nadie lo haya escrito.** `factor_conversion` y `tipo_costo` siguen siendo lo que la persona eligió —`null` si no eligió nada—; los campos `_efectivo` son el valor por omisión que aplicaría la confirmación:
+  - **factor:** el escrito, o `1` cuando la factura vende por unidad (`und`, `unidad`, `pza`…, haya o no producto; decisión de la dirección, 2026-12-12) o cuando su unidad es la unidad base del producto. RN-05 solo exige confirmar el factor «si la factura usa otra presentación»; con la misma unidad no hay presentación que convertir. Para otras unidades, sin producto asociado no hay unidad base con la que comparar y vale `null`.
+  - **clasificación:** la elegida, o `NORMAL` cuando la línea **no tiene descuento**. Con descuento vale `null` y queda un requisito, porque ahí la diferencia entre rebaja y promoción decide si se mueve el costo habitual (RN-14, RN-16).
+  - Un `null` en estos campos siempre viene acompañado de su requisito. Al confirmar, el valor efectivo **se escribe en la línea**: en la factura registrada y en el historial no queda una regla por volver a aplicar, queda el dato.
+- `requisitos[]`: `{ mensaje, linea_id }`, todo lo que falta para poder confirmar, y `puede_confirmarse`. La pantalla bloquea el botón con ese valor y **el servidor lo vuelve a comprobar** al recibir la petición: la validación de la interfaz y la del backend son literalmente la misma función (AGENTS §6).
+
+### `POST /entradas/{id}/confirmar` — registrar la entrada (RF-33)
+
+Una transacción, en este orden: bloquea la fila (`SELECT … FOR UPDATE`), comprueba el estado, crea el proveedor y los productos propuestos, registra la factura, y por cada línea incluida escribe el movimiento de inventario, actualiza `producto.existencias`, registra el costo y anota la auditoría.
+
+- **`200`** `ConfirmacionSalida`: `entrada` (ya confirmada), `lineas[]` con lo aplicado (`cantidad_base`, `existencias_anterior`, `existencias_resultantes`, `costo_neto`, `variacion`), `productos_creados`, `proveedor_creado_id`, `factura_id` y `ya_estaba_confirmada`.
+- **Idempotente (RN-07, CP-06):** repetir la petición sobre una entrada ya confirmada responde `200` con `ya_estaba_confirmada: true` y `lineas: []`. No vuelve a sumar nada.
+- **Errores:** `404` no existe; `409` duplicado de factura (RN-06), estado no confirmable, producto desactivado, código interno o de proveedor en uso; `422` requisitos pendientes (faltan datos). La distinción importa: `409` es un choque con lo ya registrado, `422` es un dato que falta.
+- **Todo o nada:** si cualquier paso falla, la transacción se deshace entera y no queda ni media entrada (CP-07).
+
+### `POST /entradas/{id}/cancelar` — descartar sin registrar (RF-34)
+
+Admite `motivo`. Deja la entrada y su factura en `CANCELADA`, **sin tocar existencias ni costos**, y libera el número de factura para que pueda registrarse de verdad más tarde (el índice de unicidad solo cuenta las registradas). `409` si ya estaba confirmada.
+
+### `POST /entradas/{id}/anotaciones/descartar` — quitar una anotación de la lectura
+
+Recibe `mensaje` (el texto del aviso `LECTURA`) y devuelve la entrada sin él. La anotación sigue en el rastro de la extracción; no cambia datos ni inventario, así que vale en cualquier estado y repetirlo no falla. `404` si la entrada no existe.
+
+## Facturas — issue 06 (RF-36 a RF-39)
+
+Privadas. Solo lectura: una factura nace al confirmar una entrada, no por esta API.
+
+### `GET /facturas?busqueda=&proveedor_id=&producto_id=&desde=&hasta=&estado=&orden=&pagina=&por_pagina=`
+
+Sin `estado` no se listan las `CANCELADA`, para que una carga hecha por error no llene el historial; con `estado=CANCELADA` se consultan.
+
+`Pagina[FacturaResumen]` con los filtros de RF-39 combinables. `busqueda` mira el número y el nombre del proveedor; `producto_id` encuentra las facturas que contienen ese producto, y cada factura aparece una sola vez aunque coincidan varias de sus líneas. `orden`: `fecha`, `numero` o `total`, con «-» delante para descendente.
+
+### `GET /facturas/{id}`
+
+`FacturaDetalleSalida`: la factura, su proveedor, el archivo si lo hay, la entrada de la que salió y las líneas con lo que decía el documento **y** lo que entró de verdad al inventario (cantidad en unidades base, costo neto y clasificación).
+
+### `GET /facturas/{id}/archivo?descargar=`
+
+El documento original, con las mismas cabeceras y la misma privacidad que el de la entrada (RNF-04, CP-18). `404` si la factura se registró a mano, sin documento.

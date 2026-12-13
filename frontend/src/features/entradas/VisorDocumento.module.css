@@ -20,6 +20,13 @@
   border-bottom: 1px solid var(--linea);
 }
 
+/* La hoja se ajusta al ancho y se recorre hacia abajo: cuanto más alto el recuadro, más
+   factura se ve de una vez, y sin margen que le reste ancho. */
+.laminaPdf {
+  height: min(80vh, 52rem);
+  padding: 0;
+}
+
 .imagen {
   max-width: 100%;
   max-height: 100%;

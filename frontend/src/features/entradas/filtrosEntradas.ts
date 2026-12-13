@@ -4,18 +4,21 @@ import { leerOrden, leerPagina, leerPorPagina, textoOrden } from '../../lib/orde
 import type { EstadoEntrada } from '../../types/entradas'
 
 /** Búsqueda, vista por estado, orden y página del listado de entradas, en la URL. */
-export type VistaEntradas = 'pendientes' | 'sin_procesar' | 'todas'
+export type VistaEntradas = 'pendientes' | 'sin_procesar' | 'historial'
 
 export const CAMPOS_ORDEN_ENTRADAS = ['fecha'] as const
 
 /** Sin `orden` en la URL, la API devuelve la entrada más reciente primero. */
 export const ORDEN_ENTRADAS_POR_DEFECTO: OrdenTabla = { campo: 'fecha', descendente: true }
 
-/** Qué estado consulta cada vista. `todas` no filtra. */
-const ESTADO_DE_VISTA: Record<VistaEntradas, EstadoEntrada | undefined> = {
+/**
+ * Qué estado consulta cada vista. El historial son solo las confirmadas: una carga hecha
+ * por error no debe quedarse en él, y las canceladas no se listan.
+ */
+const ESTADO_DE_VISTA: Record<VistaEntradas, EstadoEntrada> = {
   pendientes: 'PENDIENTE_REVISION',
   sin_procesar: 'BORRADOR',
-  todas: undefined,
+  historial: 'CONFIRMADA',
 }
 
 export interface FiltrosUrlEntradas {
@@ -38,7 +41,7 @@ export function leerFiltrosEntradas(parametros: URLSearchParams): FiltrosUrlEntr
   const estado = parametros.get('estado')
   return {
     busqueda: (parametros.get('busqueda') ?? '').trim(),
-    vista: estado === 'sin_procesar' || estado === 'todas' ? estado : 'pendientes',
+    vista: estado === 'sin_procesar' || estado === 'historial' ? estado : 'pendientes',
     orden: leerOrden(parametros.get('orden'), CAMPOS_ORDEN_ENTRADAS),
     pagina: leerPagina(parametros.get('pagina')),
     porPagina: leerPorPagina(parametros.get('por_pagina')),

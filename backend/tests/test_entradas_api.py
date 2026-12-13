@@ -118,15 +118,23 @@ def archivo(nombre: str = "factura-ficticia.pdf") -> tuple[str, bytes, str]:
     return nombre, ruta.read_bytes(), tipos[ruta.suffix]
 
 
-def cargar(api: TestClient, nombre: str = "factura-ficticia.pdf", contenido: bytes | None = None):
+def cargar(
+    api: TestClient,
+    nombre: str = "factura-ficticia.pdf",
+    contenido: bytes | None = None,
+    **parametros: Any,
+):
     nombre_archivo, datos, tipo = archivo(nombre)
     return api.post(
-        URL, files={"archivo": (nombre_archivo, contenido if contenido is not None else datos, tipo)}
+        URL,
+        files={"archivo": (nombre_archivo, contenido if contenido is not None else datos, tipo)},
+        params=parametros,
     )
 
 
 def cargar_ok(api: TestClient, nombre: str = "factura-ficticia.pdf") -> dict[str, Any]:
-    respuesta = cargar(api, nombre)
+    # Varias pruebas cargan dos veces la misma factura ficticia: se pide expresamente.
+    respuesta = cargar(api, nombre, permitir_repetido=True)
     assert respuesta.status_code == 201, respuesta.text
     return respuesta.json()
 
@@ -273,7 +281,6 @@ def test_procesar_una_factura_legible_deja_un_borrador_con_sus_datos(
     assert factura["numero_original"] == "A-00123"
     assert factura["numero_normalizado"] == "A00123"
     assert factura["fecha"] == "2026-11-28"
-    assert factura["moneda"] == "USD"
     assert factura["total"] == "513.60"
     assert factura["estado"] == "BORRADOR"
     # El proveedor no se asigna solo: lo confirma la persona (RN-01).
@@ -416,6 +423,46 @@ def test_un_producto_con_el_codigo_del_proveedor_se_sugiere(
     assert coincidencia["factor_conversion_conocido"] == "42.500000"
 
 
+def test_elegir_el_proveedor_a_mano_vuelve_a_emparejar_las_lineas(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Cuando la IA lee mal el RUC, el proveedor se elige a mano y los códigos del
+    documento tienen que emparejar con los de ese proveedor (RF-28).
+
+    Caso real: una factura de Lanco cuyo RUC se leyó con un dígito de menos. El
+    proveedor salía «nuevo» y las doce líneas quedaban ambiguas; elegirlo a mano no
+    cambiaba nada porque el emparejamiento miraba el proveedor de la factura, que
+    mientras la entrada es un borrador todavía está vacío.
+    """
+    proveedor_id = crear_proveedor(api, "Pinturas Lanco", ruc="226121-1-399165")
+    unidad = crear_unidad(api, "Galón", "gal")
+    producto = crear_producto(
+        api,
+        unidad,
+        "LAN-1",
+        nombre="Total Látex Blanco",
+        codigos_proveedor=[{"proveedor_id": proveedor_id, "codigo": "CEM-42"}],
+    )
+    # La lectura no identifica al proveedor: el nombre y el RUC del documento no son los
+    # suyos, así que la línea no puede emparejar por el código de ese proveedor.
+    otro_nombre = {
+        **LECTURA_COMPLETA,
+        "proveedor": {"nombre": "Pinturas Lanko", "ruc": "225121-1-399165"},
+    }
+    extractor.programar(lectura(otro_nombre))
+    entrada = cargar_ok(api)
+    resultado = procesar_ok(api, entrada["id"])
+    assert resultado["lineas"][0]["coincidencia"]["tipo"] != "EXACTA"
+
+    respuesta = api.patch(f"{URL}/{entrada['id']}", json={"proveedor_id": proveedor_id})
+    assert respuesta.status_code == 200
+
+    coincidencia = respuesta.json()["lineas"][0]["coincidencia"]
+    assert coincidencia["tipo"] == "EXACTA"
+    assert coincidencia["motivo"] == "código del proveedor"
+    assert coincidencia["producto"]["id"] == producto["id"]
+
+
 def test_un_producto_con_el_mismo_codigo_interno_se_sugiere(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:
@@ -489,6 +536,42 @@ def test_el_mismo_archivo_cargado_dos_veces_se_advierte(
     assert avisos[0]["entrada_id"] == primera["id"]
 
 
+def test_cargar_un_archivo_repetido_pide_confirmacion_y_no_guarda_nada(
+    api: TestClient, motor: Engine
+) -> None:
+    primera = cargar_ok(api)
+
+    respuesta = cargar(api)
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert respuesta.json()["errores"][0]["campo"] == "archivo"
+    assert f"entrada n.º {primera['id']}" in respuesta.json()["detail"]
+    assert escalar(motor, "SELECT count(*) FROM entrada") == 1
+    assert escalar(motor, "SELECT count(*) FROM archivo_factura") == 1
+
+
+def test_un_archivo_cuya_entrada_se_cancelo_se_carga_sin_preguntar(api: TestClient) -> None:
+    primera = cargar_ok(api)
+    api.post(f"{URL}/{primera['id']}/cancelar")
+
+    assert cargar(api).status_code == 201
+
+
+def test_sustituir_por_un_archivo_de_otra_entrada_pide_confirmacion(api: TestClient) -> None:
+    cargar_ok(api, "factura-ficticia.png")
+    entrada = cargar_ok(api, "factura-ficticia.pdf")
+    nombre, datos, tipo = archivo("factura-ficticia.png")
+    url = f"{URL}/{entrada['id']}/archivo"
+
+    rechazado = api.post(url, files={"archivo": (nombre, datos, tipo)})
+    confirmado = api.post(
+        url, files={"archivo": (nombre, datos, tipo)}, params={"permitir_repetido": True}
+    )
+
+    assert rechazado.status_code == 409, rechazado.text
+    assert confirmado.status_code == 200, confirmado.text
+
+
 def test_dos_borradores_con_el_mismo_numero_se_advierten(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:
@@ -545,6 +628,31 @@ def test_se_avisa_de_los_datos_generales_que_no_se_pudieron_leer(
     )
 
 
+def test_una_anotacion_de_la_lectura_se_puede_quitar_y_no_vuelve(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    borrosa, sello = "El documento está borroso.", "El sello tapa la fecha."
+    extractor.programar(lectura({**LECTURA_COMPLETA, "advertencias": [borrosa, sello]}))
+    entrada = cargar_ok(api)
+    procesar_ok(api, entrada["id"])
+    url = f"{URL}/{entrada['id']}/anotaciones/descartar"
+
+    respuesta = api.post(url, json={"mensaje": borrosa})
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert [a["mensaje"] for a in avisos_de(respuesta.json(), "LECTURA")] == [sello]
+    # Repetir no falla, y al volver a consultar sigue quitada.
+    assert api.post(url, json={"mensaje": borrosa}).status_code == 200
+    consultada = api.get(f"{URL}/{entrada['id']}").json()
+    assert [a["mensaje"] for a in avisos_de(consultada, "LECTURA")] == [sello]
+
+
+def test_quitar_una_anotacion_de_una_entrada_que_no_existe(api: TestClient) -> None:
+    respuesta = api.post(f"{URL}/999999/anotaciones/descartar", json={"mensaje": "Algo"})
+
+    assert respuesta.status_code == 404
+
+
 def test_el_aviso_nombra_el_unico_dato_que_falta(api: TestClient, extractor: ExtractorDoble) -> None:
     """Con un solo dato ilegible el mensaje lo nombra, no queda un hueco."""
     crear_proveedor(api, "Materiales del Istmo", ruc="8NT22024")
@@ -580,17 +688,95 @@ def test_se_avisa_cuando_las_lineas_no_cuadran_con_el_subtotal(
     assert avisos_de(resultado, "TOTALES_NO_CUADRAN")
 
 
-def test_una_moneda_distinta_a_la_operativa_se_senala(
+def _importes(entrada: dict[str, Any]) -> tuple[str, str, str]:
+    factura = entrada["factura"]
+    return factura["subtotal"], factura["impuesto"], factura["total"]
+
+
+def test_excluir_una_linea_o_cambiar_la_cantidad_recalcula_los_totales(
     api: TestClient, extractor: ExtractorDoble
 ) -> None:
-    """RN-20: no se convierte nada automáticamente."""
-    en_euros = {**LECTURA_COMPLETA, "factura": {**LECTURA_COMPLETA["factura"], "moneda": "EUR"}}
-    extractor.programar(lectura(en_euros))
+    entrada = cargar_ok(api)
+    leida = procesar_ok(api, entrada["id"])
+    primera, segunda = (linea["id"] for linea in leida["lineas"])
+    assert _importes(leida) == ("480.00", "33.60", "513.60")
+
+    def corregir(linea_id: int, **cambios: Any) -> dict[str, Any]:
+        respuesta = api.patch(f"{URL}/{entrada['id']}/lineas/{linea_id}", json=cambios)
+        assert respuesta.status_code == 200, respuesta.text
+        return respuesta.json()
+
+    sin_arena = corregir(segunda, incluido=False)
+    assert _importes(sin_arena) == ("360.00", "25.20", "385.20")
+    # Excluir es una decisión, no un descuadre de la lectura.
+    assert avisos_de(sin_arena, "TOTALES_NO_CUADRAN") == []
+
+    menos = corregir(primera, cantidad="10")
+    assert menos["lineas"][0]["importe"] == "90.00"
+    assert _importes(menos) == ("90.00", "6.30", "96.30")
+    # Aquí sí: las líneas ya no suman lo que imprime la factura.
+    assert avisos_de(menos, "TOTALES_NO_CUADRAN")
+
+    assert _importes(corregir(segunda, incluido=True)) == ("210.00", "14.70", "224.70")
+
+
+@pytest.mark.parametrize("campo", ["subtotal", "impuesto", "total"])
+def test_los_totales_no_se_escriben_a_mano(
+    api: TestClient, extractor: ExtractorDoble, campo: str
+) -> None:
+    entrada = cargar_ok(api)
+    procesar_ok(api, entrada["id"])
+
+    respuesta = api.patch(f"{URL}/{entrada['id']}", json={campo: "1.00"})
+
+    assert respuesta.status_code == 422, respuesta.text
+
+
+def test_un_descuento_al_final_de_la_factura_se_resta_antes_del_impuesto(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    con_descuento = {
+        **LECTURA_COMPLETA,
+        "factura": {
+            **LECTURA_COMPLETA["factura"],
+            "descuento": "80.00",
+            "impuesto": "28.00",
+            "total": "428.00",
+        },
+    }
+    extractor.programar(lectura(con_descuento))
     entrada = cargar_ok(api)
 
     resultado = procesar_ok(api, entrada["id"])
 
-    assert "EUR" in avisos_de(resultado, "MONEDA")[0]["mensaje"]
+    assert resultado["factura"]["descuento"] == "80.00"
+    assert _importes(resultado) == ("480.00", "28.00", "428.00")
+    assert avisos_de(resultado, "TOTALES_NO_CUADRAN") == []
+
+
+def test_un_descuento_aplicado_por_linea_no_descuadra_la_factura(
+    api: TestClient, extractor: ExtractorDoble
+) -> None:
+    """Hay facturas que listan el subtotal antes de descontar y ya traen el descuento
+    aplicado en cada línea: la suma cuadra con subtotal menos descuento y no debe
+    avisar. Caso real: una factura de Lanco de 2025-08-30 avisaba por el importe
+    exacto del descuento."""
+    con_descuento = {
+        **LECTURA_COMPLETA,
+        "factura": {
+            **LECTURA_COMPLETA["factura"],
+            "subtotal": "528.00",
+            "descuento": "48.00",
+        },
+    }
+    extractor.programar(lectura(con_descuento))
+    entrada = cargar_ok(api)
+
+    resultado = procesar_ok(api, entrada["id"])
+
+    # 360 + 120 = 480 = 528 - 48: la factura cuadra, solo descuenta antes del subtotal.
+    assert resultado["suma_lineas"] == "480.00"
+    assert avisos_de(resultado, "TOTALES_NO_CUADRAN") == []
 
 
 # --- Errores del servicio de IA (RF-26; CP-03) ---------------------------------------

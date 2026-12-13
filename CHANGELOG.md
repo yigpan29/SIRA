@@ -4,6 +4,116 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Entrada manual y código previsto (2026-12-12)
+
+- El diálogo «Registrar uno nuevo» y la tabla muestran el código interno que se asignará al confirmar. Es una previsión: no se reserva.
+- A pedido de la dirección, la entrada manual admite número y fecha de factura, ambos opcionales. Con número se registra la factura (exige proveedor); sin número queda como entrada sin factura, con su motivo.
+- Al consultar una entrada manual confirmada ya no salen los importes como «Sin dato»: se ven el motivo y los totales calculados.
+
+### Cambiado — Totales calculados (2026-12-12)
+
+- A pedido de la dirección, subtotal, impuesto y total salen de las líneas incluidas y ya no se escriben (`PATCH /entradas/{id}` los rechaza). Se recalculan al excluir una línea o cambiar cantidad, costo o descuento, que además actualiza el importe de la línea.
+- Impuesto del 7 %; sin cambios en la factura se respeta el impreso, y las exentas conservan su proporción.
+- «Los totales no cuadran» compara ahora las líneas con lo que imprime el documento; excluir una línea no lo dispara.
+
+### Cambiado — Anotaciones de la lectura (2026-12-12)
+
+- Cada «Anotación de la lectura» se puede quitar con una «x» y no vuelve al recargar. El texto se conserva en el rastro de la extracción; volver a leer trae anotaciones nuevas.
+
+### Cambiado — Tabla de líneas en revisión (2026-12-12)
+
+- Celdas centradas y sin rótulos cortados; nueva columna «Importe».
+- Se quitan «Entra» y «Costo neto»: esos valores salen bajo la cantidad o el costo solo cuando difieren. El descuento tiene columna solo si alguna línea lo trae.
+- A pedido de la dirección, una línea vendida por unidad tiene factor 1 por omisión.
+- El importe de una línea escrita a mano se actualiza al cambiar cantidad, costo o descuento.
+
+### Cambiado — Archivo repetido e historial (2026-12-12)
+
+- Cargar (o sustituir por) un archivo que ya está en otra entrada pregunta antes; si se cancela, no se guarda nada.
+- Una factura sin leer ya se puede cancelar, desde su pantalla o desde el listado.
+- La pestaña «Todas» pasa a «Historial» y solo muestra las confirmadas. El módulo Facturas oculta las canceladas salvo que se filtre por ese estado. Nada se borra.
+
+### Cambiado — Código interno de producto (2026-12-12)
+
+- El sistema asigna el código interno al crear un producto (`CEM-005`, `GEN-001`); los formularios de alta ya no lo piden.
+- El código interno no puede ser el del proveedor. Con aprobación de la dirección se renombraron 9 productos existentes (`LUB-001` a `LUB-005`, `GEN-001` a `GEN-004`) y el catálogo inicial usa los nuevos códigos.
+
+### Cambiado — Líneas leídas de la factura (2026-12-12)
+
+- El código va en una etiqueta bajo el concepto; cantidad e importe se destacan.
+- «En el catálogo» no repite el nombre cuando coincide con el de la factura y solo muestra el factor si es distinto de 1.
+- La columna «Descuento» aparece solo si alguna línea lo tiene; las líneas excluidas se ven atenuadas y lo dicen.
+
+### Corregido — Confirmación de entradas (2026-12-12)
+
+- Confirmar una entrada con un producto nuevo y factor implícito (factura en la unidad base) daba un error interno: el factor se deducía después de borrar la propuesta. Ahora se calcula antes de crear el producto y queda también en el código del proveedor.
+
+### Cambiado — Revisión de entradas (2026-12-12)
+
+- El PDF incrustado muestra la hoja al ancho y en un recuadro más alto, con la barra de opciones del visor y sin miniaturas.
+- El proveedor deja de elegirse en una lista desplegable: es una ficha con botones que abren un diálogo como el de producto. Los proveedores inactivos no se pueden elegir (RN-08).
+- «Datos de la factura»: importes en una fila, cotejo en una franja aparte y valores sin la sangría que dejaba el navegador.
+
+### Cambiado — Solo dólares (2026-12-12)
+
+- A pedido de la dirección, se quita la moneda de la aplicación: sin campo «Moneda», sin aviso de factura en otra moneda y sin `moneda` en las respuestas ni en `PATCH /entradas/{id}`.
+- Los importes se muestran como `$12.50` en lugar de `12.50 USD`.
+- Toda compra normal actualiza el costo habitual; el historial registra siempre `USD`.
+- Sin migración: las columnas `moneda` se conservan. El contrato de lectura de la IA (PRD §8.1) no cambia; el dato leído no se usa.
+- `PRD_SIRA.md`: RF-21 y RN-20 dicen solo dólares.
+
+### Añadido — Issue 06: Entradas de inventario y gestión de facturas
+
+- **Revisión y corrección (RF-27 a RF-31):**
+  - `PATCH /api/v1/entradas/{id}` corrige los datos de la factura y el proveedor de la entrada;
+  - `POST`, `PATCH` y `DELETE` sobre `/entradas/{id}/lineas` añaden, corrigen y borran líneas;
+  - una línea leída del documento se **excluye** (`incluido: false`), no se borra: sigue estando en la factura;
+  - `POST /api/v1/entradas/manual` abre una entrada sin factura, con motivo y sin inventar un documento fiscal (RN-10);
+  - productos y proveedores **propuestos** (`producto_nuevo`, `proveedor_nuevo`) que solo se crean al confirmar (RF-29).
+- **Previsualización de lo que entrará (RF-32):** cantidad en unidades base, costo neto por unidad base, variación contra el costo habitual y existencias antes → después, calculadas por el mismo servicio que usará la confirmación.
+- **Confirmación y cancelación (RF-33, RF-34):**
+  - `POST /api/v1/entradas/{id}/confirmar` registra la factura, los movimientos, las existencias y los costos **en una sola transacción**, con bloqueo de fila y auditoría;
+  - es **idempotente**: repetirla no vuelve a sumar nada (RN-07);
+  - `POST /api/v1/entradas/{id}/cancelar` descarta la entrada sin tocar el inventario y libera el número de factura.
+- **Control de costos (RN-11 a RN-19, base de la issue 07):** `services/costos.py`, único servicio que calcula costos; `historial_costo` y `producto.costo_habitual` se escriben al confirmar. Una promoción nunca sustituye al costo habitual (RN-14) y con costo anterior nulo o cero la variación es `N/D` (RN-13).
+- **Facturas (RF-36 a RF-39):** `GET /api/v1/facturas`, `GET /api/v1/facturas/{id}` y `GET /api/v1/facturas/{id}/archivo`, con filtros combinables por búsqueda, proveedor, producto, fechas y estado, y el documento original servido solo con sesión.
+- **Interfaz:** la pantalla de revisión pasa a ser corregible en el sitio (campos que guardan al salir, fichas de línea con la previsualización, diálogo de producto, panel de requisitos y confirmación) y se añade el módulo de **Facturas** con su listado filtrable y el detalle junto al documento.
+- **Base de datos:** migración `5771027b1f60` con `entrada.proveedor_nuevo` y `entrada_detalle.producto_nuevo` (JSONB), sus `CHECK` de exclusión mutua y el índice parcial `uq_factura_proveedor_numero_registrada` que impide registrar dos veces la misma factura del mismo proveedor (RN-06).
+
+**Fuera de alcance:** RF-35 (reversión de una entrada confirmada), complementario en el PRD §4.
+
+### Añadido — Catálogo inicial
+
+- `python -m app.sembrar_catalogo` siembra unidades, categorías, proveedores y productos desde `backend/app/datos/catalogo_inicial.json`, con el código de cada producto en su proveedor para que la lectura con IA lo reconozca (RF-23). Es idempotente y no crea existencias ni costos.
+
+### Cambiado
+
+- **La revisión de entradas pasa de fichas a tabla editable.** Cada línea era una ficha de 265 px: una factura de doce renglones ocupaba casi cinco pantallas. Ahora es un renglón de 51 px —la misma factura cabe de un vistazo— con tres registros visuales (leído, editable y calculado), un filete de estado en el margen izquierdo, contadores de líneas listas, pendientes y excluidas que **filtran** la tabla, cabecera de columnas fija, detalles secundarios desplegables por renglón y un pie que coteja la suma de las líneas con el subtotal de la factura. No cambia ninguna regla de negocio: el estado de cada línea sale de los requisitos que ya calcula el backend. Se retira `LineaRevision`; `CampoRevision` gana una variante compacta para celdas.
+
+- **Elegir el producto de una línea ya no obliga a escribir.** El buscador del diálogo arrancaba con el código de la factura y, si ese código no estaba en el catálogo, la lista salía vacía: al resto del catálogo solo se llegaba escribiendo, que es justo lo que no se sabe cuando la factura nombra el producto de otra manera. Ahora el diálogo trae un selector de categoría, un «Ver todo el catálogo» que quita el filtro de un clic, el recuento de cuántos se ven de cuántos hay y «Ver más productos» para seguir bajando. Se puede elegir sin teclear nada.
+
+### Cambiado — Menos pasos para registrar una entrada (decisión de la dirección, 2026-12-10)
+
+Registrar una factura pedía tres datos por línea antes de dejar confirmar: el producto, el factor de conversión y la clasificación normal/promocional. Dos de los tres no había que decidirlos casi nunca, y la pantalla los presentaba como si fueran dudas. En la factura de Luquisa, de seis líneas, eran **19 requisitos**; ahora son **7**.
+
+- **El factor es 1 cuando la factura ya viene en la unidad base del producto.** RN-05 exige confirmarlo *«si la factura usa otra presentación»*: con la misma unidad no hay presentación que convertir. Caja, paquete o cualquier unidad distinta se siguen preguntando, y una caja nunca se presupone igual a una unidad. La comparación ignora mayúsculas, puntuación y el plural («UND», «und.» y «unds» son la misma unidad).
+- **Una línea sin descuento se clasifica como costo normal.** RN-16 dice que la persona confirma la clasificación y que *«un descuento no se considera automáticamente una promoción»*: una línea **con** descuento sigue pidiendo que se elija, porque ahí la diferencia entre rebaja y promoción decide si se mueve el costo habitual (RN-14). El selector abre en «Costo normal (por omisión)» y cambiarlo a promoción sigue mandando sobre todo lo demás.
+- **Consecuencia buscada:** con el factor implícito, lo que entra al inventario, el costo neto y **la variación frente al costo registrado** (RF-40, RN-13) se ven en el renglón sin que nadie escriba nada.
+- **Menos ruido:** una línea sin producto ya no acumula además el aviso del factor; sin unidad base con la que comparar, el único requisito es el que de verdad desbloquea la línea.
+- Las dos reglas viven en un sitio cada una (`costos.clasificacion_efectiva` y `entradas.factor_efectivo`) y las consumen requisitos, previsualización y confirmación (AGENTS §5). Al confirmar, el valor efectivo **se escribe en la línea**: en la factura registrada y en el historial queda el dato, no una regla por volver a aplicar. La API lo expone como `factor_efectivo` y `tipo_costo_efectivo`, separados de lo que la persona eligió.
+
+### Corregido
+
+- **Lectura con IA de facturas de más de ~3 MB:** el transporte HTTP del servidor MCP usaba el tope de cuerpo por omisión del SDK (4 MiB) y respondía `413` antes de llegar a la herramienta; como el archivo viaja en base64 (~4/3 de su tamaño), cualquier factura de más de ~3 MB fallaba con «No se pudo contactar con el servicio de lectura de facturas». Ahora `crear_app()` declara `max_request_body_size` a partir del tope propio del MCP (`CUERPO_MAXIMO_BYTES`), con margen suficiente para los 20 MB que admite el backend.
+- **El visor nunca mostraba el PDF de la factura.** `VisorDocumento` lo incrusta en un `<object>` y el visor del navegador lo dibuja en un marco interno, pero las cabeceras de nginx lo bloqueaban dos veces: `object-src 'none'` y, sobre la respuesta del propio documento, `frame-ancestors 'none'` con `X-Frame-Options: DENY`. El texto de respaldo «Abrirlo en otra pestaña» tapaba el fallo. Ahora la CSP del sitio usa `object-src 'self'` y, **solo** en `/api/v1/{entradas|facturas}/{id}/archivo`, el marco del mismo origen (`frame-ancestors 'self'`, `SAMEORIGIN`). El resto del sitio sigue sin poder incrustarse en ninguna parte y el archivo se sigue sirviendo solo con sesión válida.
+- **Carga de facturas de más de 1 MB por el frontend servido con nginx:** el proxy usaba su límite por omisión (`client_max_body_size 1m`) y devolvía un `413` crudo, pese a que la aplicación admite hasta `ARCHIVO_MAXIMO_MB` (20 por defecto). Ahora el límite del proxy es de 25 MB y quien decide es el backend, con su mensaje en español.
+- **Una factura con descuento se pintaba en rojo en la pantalla, aunque el backend ya no avisara:** la conciliación estaba escrita cuatro veces —una en el backend y tres en el navegador— y las del navegador seguían comparando solo contra el subtotal. Ahora hay un único `lib/conciliacion.ts` que aplica la misma regla que el servicio (AGENTS §5): cuadra con el subtotal o con el subtotal menos el descuento, con la misma tolerancia de cinco centavos.
+- **Una entrada confirmada o cancelada ofrecía «Volver a leer con IA» y «Sustituir documento»:** el backend responde `409` a las dos (RN-09), así que la pantalla ofrecía un error. Los dos botones solo aparecen mientras la entrada se puede editar.
+- **Elegir el proveedor a mano no volvía a emparejar las líneas:** el emparejamiento de códigos de producto leía `factura.proveedor_id`, que está vacío mientras la entrada es un borrador —el proveedor se asigna a la factura al confirmar—, así que solo contaba el proveedor que sugirió la IA. Cuando la IA leía mal el RUC, corregir el proveedor en la pantalla no tenía ningún efecto y las líneas seguían ambiguas. Ahora manda `entrada.proveedor_id`, que es la decisión de la persona (RF-28). Detectado al leer una factura real de Lanco cuyo RUC salió con un dígito cambiado.
+- **Aviso de descuadre falso en facturas con descuento:** el aviso `TOTALES_NO_CUADRAN` comparaba la suma de las líneas solo contra el subtotal leído. En las facturas que presentan el subtotal antes de descontar y ya traen el descuento aplicado en cada línea, la diferencia era exactamente el descuento y la entrada se marcaba como descuadrada sin estarlo. Ahora también se acepta que la suma cuadre con subtotal menos descuento. Detectado al leer una factura real de Lanco del 30/08/2025.
+- **Lecturas con IA cortadas por el proxy:** nginx cerraba la conexión a los 60 s (su valor por omisión) mientras el backend admite hasta `MCP_TIMEOUT_SEGUNDOS` (180). Ahora espera 200 s, de modo que una lectura lenta termina o falla con el error explicado del backend (RF-26), no con un `504` del proxy.
+
+
 ### Añadido — Issue 05: Procesamiento inteligente de facturas
 
 - **Carga de facturas (RF-19):**

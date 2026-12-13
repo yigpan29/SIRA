@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.dependencias import requerir_sesion
-from app.api.v1 import catalogos, entradas, productos, proveedores, salud, sesion
+from app.api.v1 import catalogos, entradas, facturas, productos, proveedores, salud, sesion
 
 router = APIRouter(prefix="/api/v1")
 
@@ -16,4 +16,5 @@ privado.include_router(productos.router)
 privado.include_router(catalogos.router)
 privado.include_router(proveedores.router)
 privado.include_router(entradas.router)
+privado.include_router(facturas.router)
 router.include_router(privado)

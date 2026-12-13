@@ -12,6 +12,7 @@ from app.models.entrada import Entrada
 from app.models.entrada_detalle import EntradaDetalle
 from app.models.enums import EstadoEntrada, EstadoFactura, OrigenEntrada
 from app.models.factura import Factura
+from app.models.producto import Producto
 from app.repositories.busqueda import ESCAPE, patron_contiene
 
 # Estados en los que una factura ya cuenta como registrada (RN-06).
@@ -86,7 +87,12 @@ def por_id(bd: Session, entrada_id: int) -> Entrada | None:
         .options(
             selectinload(Entrada.proveedor),
             selectinload(Entrada.factura).selectinload(Factura.proveedor),
-            selectinload(Entrada.detalles).selectinload(EntradaDetalle.producto),
+            selectinload(Entrada.detalles)
+            .selectinload(EntradaDetalle.producto)
+            .selectinload(Producto.unidad_base),
+            selectinload(Entrada.detalles)
+            .selectinload(EntradaDetalle.producto)
+            .selectinload(Producto.categoria),
         )
     )
 
@@ -95,8 +101,17 @@ def bloquear(bd: Session, entrada_id: int) -> Entrada | None:
     """Bloquea la fila hasta el final de la transacción (`SELECT … FOR UPDATE`).
 
     Dos peticiones simultáneas de procesamiento se ordenan: la segunda ve el estado que
-    dejó la primera y no vuelve a llamar al servicio de IA (RN-07, RNF-13)."""
-    return bd.scalar(select(Entrada).where(Entrada.id == entrada_id).with_for_update())
+    dejó la primera y no vuelve a llamar al servicio de IA (RN-07, RNF-13).
+
+    `populate_existing` es imprescindible: la sesión se abre con `expire_on_commit=False`,
+    así que una entrada ya cargada conservaría en memoria el estado anterior y la
+    comprobación se haría sobre un valor viejo en lugar de sobre la fila bloqueada."""
+    return bd.scalar(
+        select(Entrada)
+        .where(Entrada.id == entrada_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
 
 
 def contar_por_estado(bd: Session) -> dict[EstadoEntrada, int]:
@@ -119,7 +134,7 @@ def archivo_de_entrada(bd: Session, entrada_id: int) -> ArchivoFactura | None:
 
 
 def entradas_con_el_mismo_archivo(
-    bd: Session, hash_sha256: str, *, excepto_entrada_id: int
+    bd: Session, hash_sha256: str, *, excepto_entrada_id: int | None = None
 ) -> list[Entrada]:
     """Otras entradas cuyo documento tiene exactamente el mismo contenido (RF-25).
 
@@ -132,7 +147,7 @@ def entradas_con_el_mismo_archivo(
             .join(ArchivoFactura, ArchivoFactura.entrada_id == Entrada.id)
             .where(
                 ArchivoFactura.hash_sha256 == hash_sha256,
-                Entrada.id != excepto_entrada_id,
+                Entrada.id != (excepto_entrada_id or 0),
                 Entrada.estado != EstadoEntrada.CANCELADA,
             )
             .options(selectinload(Entrada.factura))
