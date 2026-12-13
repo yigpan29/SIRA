@@ -340,7 +340,7 @@ function FormularioProductoPropuesto({
   const enviar = () => {
     const problemas: Record<string, string> = {}
     if (!nombre.trim()) problemas.nombre = 'Este dato es obligatorio.'
-    if (!unidad) problemas.unidad_base_id = 'Elige la unidad base del producto.'
+    if (!unidad) problemas.unidad_base_id = 'Elige la medida base del producto.'
     const errorReorden = puntoReorden.trim() ? errorCantidad(puntoReorden) : null
     if (errorReorden) problemas.punto_reorden = errorReorden
     setErrores(problemas)
@@ -354,7 +354,7 @@ function FormularioProductoPropuesto({
     })
   }
 
-  if (!catalogos) return <IndicadorCarga texto="Cargando unidades y categorías…" />
+  if (!catalogos) return <IndicadorCarga texto="Cargando medidas y categorías…" />
 
   return (
     <div className={estilos.formulario}>
@@ -378,12 +378,12 @@ function FormularioProductoPropuesto({
           <EntradaTexto value={nombre} onChange={(e) => setNombre(e.target.value)} />
         </Campo>
         <Campo
-          etiqueta="Unidad base"
+          etiqueta="Medida base"
           error={errores.unidad_base_id}
           ayuda={unidadElegida === null && unidadSugerida ? 'Sugerida según la factura; puedes cambiarla.' : undefined}
         >
           <Selector value={unidad} onChange={(e) => setUnidadElegida(e.target.value)}>
-            <option value="">Elige una unidad</option>
+            <option value="">Elige una medida</option>
             {catalogos.unidades.map((u) => (
               <option key={u.id} value={u.id}>
                 {etiquetaOpcion(`${u.nombre} (${u.abreviatura})`, u.activo)}
@@ -405,7 +405,7 @@ function FormularioProductoPropuesto({
           etiqueta="Punto de reorden"
           opcional
           error={errores.punto_reorden}
-          ayuda="En unidades base. Por debajo de este nivel el producto avisa (RF-07)."
+          ayuda="En la medida base. Por debajo de este nivel el producto avisa (RF-07)."
         >
           <EntradaTexto
             value={puntoReorden}
@@ -416,7 +416,7 @@ function FormularioProductoPropuesto({
         <Campo
           etiqueta="Código del proveedor"
           opcional
-          ayuda="Se guarda con el factor de la línea: la próxima factura ya lo reconoce."
+          ayuda="Se guarda con las unidades por medida de la línea: la próxima factura ya lo reconoce."
         >
           <EntradaTexto value={codigoProveedor} onChange={(e) => setCodigoProveedor(e.target.value)} />
         </Campo>

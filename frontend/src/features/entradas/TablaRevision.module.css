@@ -131,6 +131,17 @@
   text-align: center;
 }
 
+/* Cantidad y factor llevan contador: la cifra no cede su sitio a los dos pasos. */
+.columnaContador {
+  width: 7.25rem;
+}
+
+.tabla thead th.columnaUnidadesPorMedida {
+  white-space: normal;
+  min-width: 7.25rem;
+  line-height: 1.3;
+}
+
 .columnaClasificacion {
   width: 9.5rem;
   text-align: center;
@@ -297,6 +308,49 @@
   color: var(--grafito-suave);
 }
 
+/* ---- Marca de variación del costo ----
+
+   Va bajo el costo de la línea y solo cuando el costo se movió: en una factura larga,
+   las marcas que se ven son las filas que hay que mirar. Es un botón porque abre el
+   detalle de esa misma fila. La flecha y el signo dicen lo mismo que el color. */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 1px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.marca:hover {
+  text-decoration: underline;
+}
+
+.marca:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.marcaSube {
+  color: var(--rojo-sello);
+}
+
+.marcaBaja {
+  color: var(--verde-conforme);
+}
+
+.marcaPrimera {
+  color: var(--grafito-suave);
+}
+
 /* El factor por omisión es un valor que se aplicará, no una sugerencia: se lee como tal. */
 .tabla .porOmision input::placeholder {
   color: var(--grafito);
@@ -306,6 +360,7 @@
 
 .datoDescuento dd {
   max-width: 7rem;
+  margin-inline: auto;
 }
 
 /* Lo que falta se dice, no se deja en blanco; en ámbar y sin icono, porque el filete del
@@ -360,43 +415,121 @@
 /* ---- Detalles desplegados ---- */
 
 .filaDetalle > td {
-  padding: 0 var(--e-2) var(--e-3) calc(2rem + var(--e-2));
+  padding: 0 var(--e-2) var(--e-3);
   background: var(--papel-tenue);
 }
 
+/* El cajón reparte el renglón en dos mitades en lugar de apilarlas: a la izquierda lo
+   que hay que leer, a la derecha las cifras. Así ocupa el ancho que la fila ya tiene y
+   no estira la tabla hacia abajo. Sin notas, la tira de cifras se queda centrada. */
 .detalles {
-  display: grid;
-  gap: var(--e-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2) var(--e-5);
+  padding-inline: var(--e-3);
   font-family: var(--fuente-texto);
   font-stretch: 100%;
 }
 
+/* Lo que hay que leer antes de mirar las cifras: por qué la línea no entra y qué no pudo
+   afirmar la lectura. Son renglones de texto, así que van alineados a la izquierda y a
+   ancho de lectura, centrados como bloque bajo su fila. Cada uno lleva su tinta: gris lo
+   que informa, ámbar lo que pide una comprobación. */
+.notas {
+  display: grid;
+  gap: var(--e-1);
+  flex: 1 1 26ch;
+  max-width: 62ch;
+}
+
 .observaciones {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.notaExcluida,
 .observaciones li {
   display: flex;
   align-items: start;
-  gap: var(--e-1);
+  gap: var(--e-2);
+  margin: 0;
   font-size: var(--texto-xs);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.observaciones li {
   color: var(--ambar);
 }
 
-.observaciones svg {
+.notas svg {
   flex: none;
   margin-top: 2px;
 }
 
+/* Mientras falte el producto no hay costo habitual ni existencias que enseñar: la casilla
+   lo dice una vez, en el sitio donde irán las cifras, y en lugar de una cifra lleva lo
+   que hay que hacer para que las haya. */
+.casillaAviso dd {
+  max-width: 30ch;
+  color: var(--grafito-suave);
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-xs);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.casillaAviso dd svg {
+  flex: none;
+  color: var(--azul-calco);
+}
+
+/* Las cifras van en una tira propia, no en una lista pegada al margen: cada dato en su
+   casilla, separadas por un filete fino como las columnas del albarán, y el conjunto en
+   papel blanco sobre el fondo tenue de la fila, para que se vea que es un cajón abierto
+   y no otra fila de la tabla. Se queda a la derecha de las notas, o centrada si no las
+   hay. */
 .datos {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--e-2) var(--e-6);
+  flex: 0 1 auto;
+  justify-content: center;
+  align-items: center;
+  row-gap: var(--e-2);
   margin: 0;
+  padding: var(--e-2) var(--e-1);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--papel);
+  text-align: center;
+}
+
+.datos > div {
+  padding: 0 var(--e-2);
+}
+
+/* Las tres cifras del costo son el motivo del cajón: van un punto más grandes que el
+   resto. El anterior, en gris: es de dónde se viene, no a dónde se va. */
+.casillaCosto dd {
+  font-size: var(--texto-l);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.costoAnterior {
+  color: var(--grafito-suave);
+  font-weight: 400;
+}
+
+/* El filete separa casillas contiguas; al final de una línea no sobra ninguno porque
+   solo lo lleva el lado izquierdo. */
+.datos > div + div {
+  border-left: 1px solid var(--linea);
 }
 
 .datos dt {
@@ -408,9 +541,20 @@
   color: var(--grafito-suave);
 }
 
+/* Las cifras, en la tipografía de las cifras de SIRA y un punto mayores: son el motivo
+   por el que se abre el cajón. */
 .datos dd {
-  margin: 2px 0 0;
-  font-size: var(--texto-s);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--e-1);
+  margin: 3px 0 0;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+}
+
+.datos dd strong {
+  font-weight: 700;
 }
 
 .variacion {
@@ -419,6 +563,36 @@
   align-items: center;
   gap: var(--e-1);
   font-variant-numeric: tabular-nums;
+}
+
+/* La diferencia lleva la misma tinta que la marca de la fila, para que se reconozca de
+   un vistazo que hablan de lo mismo. */
+.datos dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.difSube {
+  color: var(--rojo-sello);
+  font-weight: 600;
+}
+
+.difBaja {
+  color: var(--verde-conforme);
+  font-weight: 600;
+}
+
+.enlaceHistorial {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  color: var(--azul-calco);
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-s);
+}
+
+/* La casilla del descuento lleva un campo editable: no se estira con las demás. */
+.datoDescuento dd input {
+  text-align: center;
 }
 
 /* ---- Pie: la cuenta contra el documento ---- */
@@ -461,6 +635,10 @@
     width: auto;
   }
 
+  .columnaContador {
+    min-width: 5.75rem;
+  }
+
   .tabla {
     font-size: var(--texto-xs);
   }
@@ -468,7 +646,5 @@
 
 /* Qué significa excluir, en el despliegue de la línea excluida. */
 .notaExcluida {
-  margin: 0;
   color: var(--grafito-suave);
-  font-size: var(--texto-xs);
 }

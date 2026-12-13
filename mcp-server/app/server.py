@@ -35,7 +35,7 @@ servidor = MCPServer(
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True),
 )
 async def procesar_factura(
-    nombre_archivo: str, tipo_mime: str, contenido_base64: str
+    nombre_archivo: str, tipo_mime: str, contenido_base64: str, lineas_objetivo: list[int] | None = None
 ) -> ResultadoProcesamiento:
     """Extrae los datos de una factura.
 
@@ -47,7 +47,7 @@ async def procesar_factura(
     # La llamada HTTP a OpenAI es síncrona y puede tardar minutos: va a un hilo aparte
     # para no bloquear el bucle de eventos del servidor.
     return await anyio.to_thread.run_sync(
-        leer_factura, nombre_archivo, tipo_mime, contenido_base64
+        leer_factura, nombre_archivo, tipo_mime, contenido_base64, lineas_objetivo
     )
 
 

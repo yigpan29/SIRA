@@ -60,7 +60,7 @@ export function FormularioProducto({
       descripcion={
         producto
           ? 'Las existencias no se editan aquí: registra una salida o un ajuste por conteo físico.'
-          : 'El sistema asigna el código interno al guardar. Las cantidades se expresan en la unidad base.'
+          : 'El sistema asigna el código interno al guardar. Las cantidades se expresan en la medida base.'
       }
     >
       {abierto &&
@@ -76,7 +76,7 @@ export function FormularioProducto({
         ) : errorCatalogos ? (
           <Alerta
             tono="error"
-            titulo="No se pudieron cargar las categorías, unidades y proveedores"
+            titulo="No se pudieron cargar las categorías, medidas y proveedores"
             accion={alReintentarCatalogos && <Boton onClick={alReintentarCatalogos}>Reintentar</Boton>}
           >
             {errorCatalogos}
@@ -176,8 +176,8 @@ function Contenido({
     <form className={formulario.formulario} onSubmit={enviarFormulario} noValidate aria-label="Datos del producto">
       {errorGeneral && <Alerta tono="error" titulo="No se guardó el producto">{errorGeneral}</Alerta>}
       {sinUnidades && (
-        <Alerta tono="advertencia" titulo="No hay unidades de medida activas">
-          Crea una en "Categorías y unidades" antes de registrar productos.
+        <Alerta tono="advertencia" titulo="No hay medidas activas">
+          Crea una en "Categorías y medidas" antes de registrar productos.
         </Alerta>
       )}
 
@@ -225,12 +225,12 @@ function Contenido({
         <legend className={formulario.leyenda}>Inventario</legend>
         <div className={`${formulario.campos} ${estilos.inventario}`}>
           <Campo
-            etiqueta="Unidad base"
+            etiqueta="Medida base"
             error={errores.campos.unidad_base_id}
-            ayuda={esAlta ? 'Existencias, salidas y reorden se cuentan en esta unidad.' : 'No se puede cambiar si el producto ya tiene movimientos.'}
+            ayuda={esAlta ? 'Existencias, salidas y reorden se cuentan en esta medida.' : 'No se puede cambiar si el producto ya tiene movimientos.'}
           >
             <Selector name="unidad_base_id" value={valores.unidad_base_id} onChange={(e) => cambiar('unidad_base_id', e.target.value)}>
-              <option value="">Elige una unidad</option>
+              <option value="">Elige una medida</option>
               {unidades.map((u) => (
                 <option key={u.id} value={String(u.id)}>
                   {etiquetaOpcion(`${u.nombre} (${u.abreviatura})`, u.activo)}
@@ -273,8 +273,8 @@ function Contenido({
         <legend className={formulario.leyenda}>Códigos de proveedor</legend>
         <div className={`${formulario.campos} ${estilos.codigos}`}>
           <p className={estilos.explicacion}>
-            El código con el que cada proveedor identifica este producto en sus facturas. El factor indica cuántas unidades
-            base trae una unidad del proveedor (por ejemplo, 12 si vende cajas de 12).
+            El código con el que cada proveedor identifica este producto en sus facturas. Las unidades por medida indican cuánto
+            contiene cada medida del proveedor en la medida base (por ejemplo, 100 tornillos por paquete).
           </p>
           {valores.codigos.length > 0 && (
             <ul className={estilos.listaCodigos}>
@@ -300,7 +300,7 @@ function Contenido({
                         className={estilos.mayusculas}
                       />
                     </Campo>
-                    <Campo etiqueta={`Factor ${indice + 1}`} opcional error={erroresFila.factor_conversion}>
+                    <Campo etiqueta={`Unidades por medida ${indice + 1}`} opcional error={erroresFila.factor_conversion}>
                       <EntradaTexto
                         inputMode="decimal"
                         value={fila.factor_conversion}

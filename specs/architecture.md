@@ -166,7 +166,7 @@ api/v1/{productos,proveedores,catalogos}.py   router privado; traducen excepcion
 - **Lo que no se adopta:**
   - Repositorio genérico o paginador abstracto: hay dos listados paginados y comparten `Pagina[T]`.
   - Capa de dominio separada: se mantiene la decisión de la issue 01.
-  - `GET /productos/{id}/costos` (RF-15, parte de costos) se deja a la issue 07, que crea el servicio de costos.
+  - `GET /productos/{id}/costos` (RF-15, parte de costos) se añadió en la issue 07, sobre el servicio de costos que creó la 06.
 
 ## Frontend
 
@@ -232,6 +232,25 @@ Reintentos y costo (RNF-13): solo se reintenta lo que puede ser pasajero (`408`,
 
 El documento es **dato no confiable**: las instrucciones del prompt le dicen al modelo que no obedezca lo que encuentre dentro, y que lo anote en `advertencias`. Los registros nunca incluyen el contenido del archivo ni la clave.
 
+#### Lo que las instrucciones corrigen de una tabla escaneada (2026-12-13)
+
+Con la factura escaneada de un proveedor cuyo bloque de cifras va impreso medio renglón más alto que las descripciones, la lectura falló de forma sistemática: el precio de una unidad acababa en `importe`, el costo era el de lista en vez del ya descontado y la moneda quedaba en `null` por estar impresa como símbolo. Las instrucciones y las descripciones del esquema ahora fijan, además de lo anterior:
+
+- **Qué es cada columna.** `costo_unitario` es el precio de una unidad **antes del descuento de la fila**; `importe` es el de la línea entera **ya descontado y sin impuestos**, es decir `cantidad × costo_unitario − descuento`, nunca la columna de total de la fila, que suele llevar el impuesto dentro.
+- **El descuento de la línea se recoge siempre, y siempre en dinero** (decisión de la dirección del proyecto, 2026-12-13). Si la factura lo imprime en dinero, se copia; si lo imprime en porcentaje, el modelo lo convierte sobre las cifras de esa misma fila (`cantidad × costo_unitario × % / 100`) y anota el porcentaje en `observaciones`; si solo imprime dos precios, es `cantidad × (lista − descontado)`. `descuento` es un importe, nunca un porcentaje, y `null` solo cuando la fila no tiene descuento. Es la única cuenta que se le pide al modelo además del importe de la línea: convertir un porcentaje impreso no es inventar un dato, y sin ella el descuento de la fila se perdía.
+- **El descuento no se cuenta dos veces.** Con un importe en `descuento`, el `costo_unitario` es el precio **sin** descontar. El cálculo del backend es `importe_neto = cantidad × costo_unitario − descuento` (`services/costos.py`), así que un precio ya descontado con descuento aparte lo restaría dos veces.
+- **Emparejar por posición, leyendo columna por columna** (2026-12-13). El escaneo de este proveedor está ligeramente girado, y por eso las columnas de la derecha aparecen impresas hasta un renglón entero más arriba que la descripción de su propia fila: guiarse por la altura es justo lo que cruza las cifras. Las instrucciones piden contar primero las descripciones (N), recorrer después cada columna entera de arriba abajo comprobando que da N valores —las filas con `0.00` también ocupan su sitio— y emparejar el valor número k con la descripción número k. Se completa con la comprobación de cada fila contra el total que ella misma imprime, con un ejemplo resuelto, y con la de la suma de los importes contra el neto impreso.
+- **La unidad se copia de su columna**, fila por fila y tal como está escrita (`und`, `Paquete`, `caja`): en una misma factura no todas las filas comparten presentación, y uniformarlas falsea con qué se compró.
+- **Un `0.00` impreso en el descuento es un dato.** `descuento` vale `"0"` cuando la factura muestra que la fila no lleva descuento, y `null` solo cuando la columna no se puede leer. Es la única excepción a «`null` nunca es cero» (decisión de la dirección del proyecto, 2026-12-13), y se sostiene porque el 0 está impreso.
+- **La moneda** se deduce del símbolo impreso (`B/.` es PAB, `$` es USD, `€` es EUR), que es un dato del documento, no una suposición.
+- **Códigos y lotes** se copian carácter por carácter y lo dudoso se anota en `observaciones`.
+
+`OPENAI_ESFUERZO_RAZONAMIENTO` (nuevo) envía `reasoning.effort` en la petición; vacío o con un valor desconocido, el parámetro no se envía, para modelos que no lo admiten. **Queda en `medium`**: con `high` y `gpt-5.4-mini` la misma factura de una página pasó de 150 s y la lectura se cortó por tiempo, y con un tope de salida de 8000 o 20000 tokens volvía «incompleta» porque el razonamiento consume ese mismo tope. De ahí que el tope por omisión suba a 48000 y el tiempo de espera del MCP a 150 s, por debajo de los 180 s del backend.
+
+**El descuento global del documento no se suma al de las líneas.** Hay facturas —la de este proveedor, sin ir más lejos— que imprimen un «Total Descuento» que es solo el resumen de los descuentos ya aplicados en cada fila. `_descuento_global` (`services/entradas.py`) lo detecta: si los importes de las líneas ya suman el neto del documento, el descuento global pasa a `0.00` y no se vuelve a restar.
+
+**Lo que no arregla el prompt.** En esa misma factura, con el documento borroso, el modelo sigue emparejando mal las cifras de varias filas intermedias y la lectura varía entre intentos. El prompt no puede compensar la resolución con la que el modelo ve un escaneo; el siguiente paso, si la dirección lo aprueba, es convertir las páginas del PDF a imagen a alta resolución antes de enviarlas, en lugar de mandar el PDF tal cual (revisaría la decisión AGENTS §13.1).
+
 ### Lectura de facturas en el backend (issue 05)
 
 Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:
@@ -242,7 +261,16 @@ Puertos y adaptadores, para que la suite no dependa nunca de OpenAI:
 
 `schemas/extraccion.py` es la **capa anticorrupción**: revalida todo lo que viene de la IA antes de que toque el dominio. Limita el número de líneas y de observaciones, recorta textos, rechaza cifras ambiguas (una coma decimal puede ser separador de miles) y convierte a `Decimal` con la escala de cada columna. `null` sigue significando «desconocido», nunca cero.
 
-`services/coincidencias.py` identifica proveedor y productos (RF-23) **sin escribir nada**: compara el RUC normalizado, el nombre, el código del proveedor y el código interno, y devuelve `EXACTA`, `AMBIGUA` o `NUEVO` con sus candidatos. No asigna `producto_id` ni `proveedor_id` ni siquiera cuando la coincidencia es exacta: asignar es decisión de la persona (RN-01).
+`services/coincidencias.py` identifica proveedor y productos (RF-23) **sin escribir nada**: compara el RUC normalizado, el nombre, el código del proveedor y el código interno, y devuelve `EXACTA`, `AMBIGUA` o `NUEVO` con sus candidatos. Es una vista del catálogo, no un cambio: no escribe en ninguna tabla.
+
+**Lo que el catálogo reconoce sin ambigüedad queda hecho** (decisión de la dirección del proyecto, 2026-12-12). Quien escribe es `services/entradas.py`, en dos momentos y solo en esos dos:
+
+| Momento | Qué deja hecho | Función |
+|---|---|---|
+| Al leer el documento (`procesar`) | El proveedor de la entrada, si la coincidencia es `EXACTA` | `_preseleccionar_proveedor` |
+| Al leer el documento y al elegir el proveedor a mano (`borradores.corregir`) | El `producto_id` de cada línea con coincidencia `EXACTA` y producto activo | `asociar_productos_reconocidos` |
+
+Nunca al **consultar** la revisión: si se escribiera ahí, quitar una asociación sería imposible —la siguiente consulta la repondría—. Y nunca sobre una decisión ya tomada: un proveedor o un producto elegido, o una propuesta de alta, mandan sobre la coincidencia. Esto no afloja RN-01: la coincidencia exacta la calcula una consulta SQL contra el catálogo (RUC, código del proveedor, código interno, nombre idéntico), no el modelo de lenguaje, y nada entra al inventario hasta que una persona confirma la entrada. Lo ambiguo y lo nuevo se quedan sin asignar, que es donde sí hay algo que decidir.
 
 `services/archivos.py` guarda el documento fuera de rutas públicas, comprueba la firma real del archivo y calcula su SHA-256 (para advertir cargas repetidas).
 
@@ -258,4 +286,14 @@ Tres servicios nuevos, cada regla en un solo sitio (AGENTS §5):
 
 La confirmación **llama** a `services/inventario.py` (el mismo servicio que usan los movimientos manuales de la issue 04) y a `services/costos.py`; no reimplementa ninguno de los dos. El servicio de facturas (`services/facturas.py`) es solo consulta: una factura nace dentro de la transacción de confirmación.
 
-Dependencias entre issues: el servicio de costos es la pieza que la issue 07 ampliará con sus pantallas e informes. Aquí ya queda escrito en `historial_costo` todo lo que esas pantallas necesitarán leer.
+Dependencias entre issues: el servicio de costos es la pieza que la issue 07 amplía con sus pantallas. Aquí ya queda escrito en `historial_costo` todo lo que esas pantallas necesitan leer.
+
+### Control e historial de costos (issue 07)
+
+La issue 07 **no añade capa ni módulo**: amplía el lado de consulta del servicio de costos que ya existía y lo presenta donde la mercancía se registra y se consulta.
+
+- **Sin migración.** `historial_costo` nació con el modelo inicial y la issue 06 ya la llenaba al confirmar. No había estructura que cambiar, y por eso esta issue no crea una revisión de Alembic.
+- **`services/costos.py`** gana el lado de lectura: `FiltrosHistorial` (tipo, proveedor, rango de instantes), `CAMBIO_DE_COSTO` —la condición que deja fuera las compras al mismo costo, porque el historial lista **variaciones**, no compras; la primera queda dentro, porque ahí `costo_anterior` es nulo (decisión de la dirección del proyecto, 2026-12-12)—, `historial(...)` —que trae cargados el proveedor y, por la línea de origen, la entrada y su factura, para que la pantalla enlace al documento sin una consulta por fila— y `proveedores_del_historial(...)`, las opciones de su filtro. La escritura (`registrar`) no cambia: sigue siendo la confirmación la que la invoca, dentro de su transacción.
+- **`api/presentacion.variacion_salida(...)`** es la única traducción de una `Variacion` al contrato de la API. La consumen la revisión de una entrada, el comparador de un producto y el historial: tres pantallas, una aritmética (AGENTS §5). Vive en la capa de API y no en el contrato porque `app.schemas` no puede importar servicios ni `app.services` importar contratos; la API es la única capa que ve a las dos, y `tests/test_arquitectura.py` lo comprueba.
+- **`schemas/costos.py`** existe porque sus contratos mezclan producto, proveedor y factura y no caben en ninguno de los tres. Importa de `facturas`, que importa de `entradas`, que importa de `productos`: queda como hoja del grafo y no introduce un ciclo.
+- **Frontend:** `features/productos/HistorialCostos.tsx`, la sección «Variaciones de costo» de la ficha del producto. Reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas: la misma variación se lee igual en las dos pantallas. No recalcula nada; la variación y el porcentaje llegan del backend.

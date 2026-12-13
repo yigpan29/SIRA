@@ -74,7 +74,8 @@ Otros accesos:
 | `ARCHIVO_MAXIMO_MB` | Tamaño máximo de una factura cargada (20 MB por defecto; el MCP no acepta más de 25) |
 | `MCP_URL`, `MCP_TIMEOUT_SEGUNDOS` | Dirección del servidor MCP y tiempo máximo de una lectura, desde el backend |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | **Solo** para el servicio `mcp`. Sin cualquiera de las dos no se intenta ninguna llamada: el backend responde `503` con un mensaje claro y no se genera costo |
-| `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_SEGUNDOS`, `OPENAI_MAXIMO_TOKENS_SALIDA`, `OPENAI_REINTENTOS` | Ajustes de la llamada a OpenAI. Cada intento se paga: el reintento automático es 1 y solo ante fallos pasajeros |
+| `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_SEGUNDOS`, `OPENAI_MAXIMO_TOKENS_SALIDA`, `OPENAI_REINTENTOS` | Ajustes de la llamada a OpenAI. Cada intento se paga: el reintento automático es 1 y solo ante fallos pasajeros. El tope de tokens incluye los del razonamiento, no solo el JSON |
+| `OPENAI_ESFUERZO_RAZONAMIENTO` | Cuánto se detiene el modelo a comprobar la tabla: `minimal`, `low`, `medium` (por omisión) o `high`. Vacío o con otro valor, el parámetro no se envía, para modelos que no lo admiten |
 
 > **Cuidado con las variables del sistema.** Docker Compose da prioridad a las variables del entorno sobre las de `.env`. Si tienes un `OPENAI_API_KEY` definido en Windows, ese es el que usará el contenedor, aunque `.env` tenga otro. Para comprobar cuál llegó:
 >

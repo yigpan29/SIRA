@@ -36,7 +36,7 @@ export function DatosEntradaEditables({
   const manual = entrada.origen === 'MANUAL' && !entrada.archivo
   // Sin documento cargado nadie intentó leer: el hueco es un dato por escribir, no una
   // lectura fallida (PRD §8.1).
-  const ausente = entrada.archivo ? 'No legible' : 'Sin dato'
+  const ausente = entrada.extraccion_fecha ? 'No legible' : 'Sin dato'
   return (
     <div className={manual ? estilos.manual : undefined}>
       <SelectorProveedor

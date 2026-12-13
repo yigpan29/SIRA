@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from app.models.enums import TipoCosto
 from app.services import costos
@@ -66,15 +66,19 @@ def test_sin_descuento_la_clasificacion_es_normal() -> None:
     assert costos.clasificacion_efectiva(None, D("0")) is TipoCosto.NORMAL
 
 
-def test_con_descuento_la_clasificacion_queda_sin_decidir() -> None:
-    """RN-16: un descuento no se considera automáticamente una promoción, y tampoco se da
-    por normal; la decide la persona."""
-    assert costos.clasificacion_efectiva(None, D("2.50")) is None
+def test_con_descuento_la_clasificacion_es_promocional_por_omision() -> None:
+    assert costos.clasificacion_efectiva(None, D("2.50")) is TipoCosto.PROMOCIONAL
 
 
 def test_lo_que_la_persona_eligio_manda_siempre() -> None:
     assert costos.clasificacion_efectiva(TipoCosto.PROMOCIONAL, None) is TipoCosto.PROMOCIONAL
     assert costos.clasificacion_efectiva(TipoCosto.NORMAL, D("2.50")) is TipoCosto.NORMAL
+
+
+@pytest.mark.parametrize("descuento", [None, D("0"), D("2.50")])
+def test_promocion_detectada_se_selecciona_por_omision(descuento: Decimal | None) -> None:
+    assert costos.clasificacion_efectiva(None, descuento, True) is TipoCosto.PROMOCIONAL
+    assert costos.clasificacion_efectiva(TipoCosto.NORMAL, descuento, True) is TipoCosto.NORMAL
 
 
 # --- Efecto en la revisión y en la confirmación --------------------------------------
@@ -111,6 +115,26 @@ def test_una_linea_en_la_unidad_base_no_pide_factor_ni_clasificacion(api: TestCl
     assert D(linea["factor_efectivo"]) == D(1)
     assert linea["tipo_costo"] is None
     assert linea["tipo_costo_efectivo"] == "NORMAL"
+
+
+def test_promocion_detectada_se_previsualiza_y_confirma_sin_fijar_costo_habitual(
+    api: TestClient, motor: Engine
+) -> None:
+    entrada, producto_id = _entrada_con_linea(api, unidad_factura="und")
+    linea_id = entrada["lineas"][0]["id"]
+    with motor.begin() as conexion:
+        conexion.execute(text(
+            "UPDATE entrada_detalle SET datos_originales = CAST(:datos AS jsonb) WHERE id = :id"
+        ), {"datos": '{"promocion_sugerida": true, "monetario": {"texto_original": "OFERTA"}}', "id": linea_id})
+    revisada = api.get(f"{URL}/{entrada['id']}").json()
+    assert revisada["lineas"][0]["promocion_sugerida"] is True
+    assert revisada["lineas"][0]["tipo_costo"] is None
+    assert revisada["lineas"][0]["tipo_costo_efectivo"] == "PROMOCIONAL"
+    assert revisada["puede_confirmarse"] is True
+    confirmado = confirmar_ok(api, entrada["id"])
+    assert confirmado["lineas"][0]["tipo_costo"] == "PROMOCIONAL"
+    assert escalar(motor, "SELECT costo_habitual FROM producto WHERE id = :id", id=producto_id) is None
+    assert escalar(motor, "SELECT tipo FROM historial_costo WHERE producto_id = :id", id=producto_id) == "PROMOCIONAL"
 
 
 def test_la_previsualizacion_compara_con_el_costo_registrado_sin_escribir_nada(
@@ -171,17 +195,17 @@ def test_otra_presentacion_si_pide_el_factor(api: TestClient) -> None:
     """RN-05: una caja no se presupone igual a una unidad."""
     entrada, _ = _entrada_con_linea(api, unidad_factura="caja")
 
-    assert any("unidades base trae cada caja" in m for m in requisitos(entrada))
+    assert any("unidades por medida: cuánto contiene cada caja" in m for m in requisitos(entrada))
     assert entrada["puede_confirmarse"] is False
     assert entrada["lineas"][0]["factor_efectivo"] is None
 
 
-def test_una_linea_con_descuento_si_pide_la_clasificacion(api: TestClient) -> None:
+def test_una_linea_con_descuento_propone_promocion(api: TestClient) -> None:
     entrada, _ = _entrada_con_linea(api, unidad_factura="und", descuento="3.00")
 
-    assert any("normal o promocional" in m for m in requisitos(entrada))
-    assert entrada["puede_confirmarse"] is False
-    assert entrada["lineas"][0]["tipo_costo_efectivo"] is None
+    assert requisitos(entrada) == []
+    assert entrada["puede_confirmarse"] is True
+    assert entrada["lineas"][0]["tipo_costo_efectivo"] == "PROMOCIONAL"
 
 
 def test_una_linea_sin_producto_no_acumula_el_aviso_del_factor(api: TestClient) -> None:
@@ -199,7 +223,7 @@ def test_una_linea_sin_producto_no_acumula_el_aviso_del_factor(api: TestClient) 
     mensajes = requisitos(entrada)
 
     assert any("asóciala a un producto" in m for m in mensajes)
-    assert not any("unidades base trae cada" in m for m in mensajes)
+    assert not any("unidades por medida" in m for m in mensajes)
 
 
 def test_al_confirmar_el_factor_y_la_clasificacion_quedan_escritos(api: TestClient, motor: Engine) -> None:

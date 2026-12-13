@@ -33,3 +33,32 @@ export function formatearFechaSola(fecha: string): string {
   if (!anio || !mes || !dia) return fecha
   return FECHA.format(new Date(anio, mes - 1, dia))
 }
+
+/**
+ * Día elegido en un `<input type="date">` → instante en que ese día **empieza** en la zona
+ * local, en UTC ("2026-12-05" → "2026-12-05T05:00:00.000Z" en Panamá).
+ *
+ * Los filtros de rango se envían así, y no como fecha: las marcas de tiempo se guardan en
+ * UTC (AGENTS §9), y un día local no empieza a medianoche UTC. Enviar la fecha sola dejaría
+ * fuera las compras de la tarde del último día del rango.
+ */
+export function inicioDelDiaLocal(fecha: string): string | undefined {
+  const partes = fecha.split('-').map(Number)
+  const [anio, mes, dia] = partes
+  if (partes.length !== 3 || !anio || !mes || !dia) return undefined
+  return new Date(anio, mes - 1, dia, 0, 0, 0, 0).toISOString()
+}
+
+/**
+ * Instante en que **termina** el día elegido, que es la medianoche del día siguiente.
+ *
+ * Los rangos que lo usan son semiabiertos (`desde <= fecha < hasta`), así que el día
+ * elegido entra entero. No se escribe `23:59:59.999`: las marcas de tiempo tienen
+ * microsegundos y ese instante dejaría fuera el último milisegundo del día.
+ */
+export function finDelDiaLocal(fecha: string): string | undefined {
+  const partes = fecha.split('-').map(Number)
+  const [anio, mes, dia] = partes
+  if (partes.length !== 3 || !anio || !mes || !dia) return undefined
+  return new Date(anio, mes - 1, dia + 1, 0, 0, 0, 0).toISOString()
+}

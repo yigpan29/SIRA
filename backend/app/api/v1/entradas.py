@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.api import presentacion
 from app.api.dependencias import requerir_sesion
 from app.api.documentos import directorio_archivos, respuesta_de_documento
 from app.api.errores import error_en_campo
@@ -132,22 +133,8 @@ def _observaciones(detalle: Any) -> list[str]:
     return [v for v in valores if isinstance(v, str)] if isinstance(valores, list) else []
 
 
-def _promocion_sugerida(detalle: Any) -> bool | None:
-    originales = detalle.datos_originales or {}
-    valor = originales.get("promocion_sugerida") if isinstance(originales, dict) else None
-    return valor if isinstance(valor, bool) else None
-
-
 def _variacion(variacion: costos.Variacion | None) -> VariacionSalida | None:
-    if variacion is None:
-        return None
-    return VariacionSalida(
-        costo_anterior=variacion.costo_anterior,
-        costo_nuevo=variacion.costo_nuevo,
-        diferencia=variacion.diferencia,
-        porcentaje=variacion.porcentaje,
-        sentido=variacion.sentido,
-    )
+    return presentacion.variacion_salida(variacion) if variacion is not None else None
 
 
 def _producto_propuesto(detalle: Any) -> ProductoPropuestoSalida | None:
@@ -173,13 +160,15 @@ def _linea(linea: LineaRevisada) -> LineaSalida:
         costo_unitario=detalle.costo_unitario,
         descuento=detalle.descuento,
         importe=detalle.importe,
-        promocion_sugerida=_promocion_sugerida(detalle),
+        promocion_sugerida=entradas.promocion_sugerida(detalle),
         tipo_costo=detalle.tipo_costo.value if detalle.tipo_costo is not None else None,
         factor_efectivo=linea.factor_efectivo,
         tipo_costo_efectivo=(
             linea.tipo_costo_efectivo.value if linea.tipo_costo_efectivo is not None else None
         ),
+        inconsistencias_monetarias=entradas.validacion_monetaria.problemas_linea(detalle),
         observaciones=_observaciones(detalle),
+        evidencia_monetaria=entradas.evidencia_monetaria(detalle),
         incluido=detalle.incluido,
         leida=detalle.datos_originales is not None,
         producto_id=detalle.producto_id,
@@ -219,6 +208,7 @@ def _detalle(bd: Session, revision: Revision) -> EntradaDetalleSalida:
     entrada = revision.entrada
     pendientes = confirmacion.requisitos(bd, entrada)
     return EntradaDetalleSalida(
+        inconsistencias_monetarias=entradas.validacion_monetaria.problemas_factura(entrada),
         id=entrada.id,
         origen=entrada.origen.value,
         estado=entrada.estado.value,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatearFecha, formatearFechaHora, formatearFechaSola } from './fechas'
+import { finDelDiaLocal, formatearFecha, formatearFechaHora, formatearFechaSola, inicioDelDiaLocal } from './fechas'
 
 describe('fechas', () => {
   // Mediodía UTC: el mismo día en cualquier zona horaria de América.
@@ -25,5 +25,23 @@ describe('formatearFechaSola: la fecha impresa en una factura', () => {
 
   it('devuelve el texto tal cual si no es una fecha completa', () => {
     expect(formatearFechaSola('2026-12')).toBe('2026-12')
+  })
+})
+
+describe('Rango de un día local en instantes (filtros del historial de costos)', () => {
+  it('abre el día en su medianoche local y lo cierra en la del día siguiente', () => {
+    // Semiabierto: `desde <= fecha < hasta`, así que el día elegido entra entero sin
+    // escribir un 23:59:59.999 que dejaría fuera los últimos microsegundos.
+    expect(inicioDelDiaLocal('2026-12-05')).toBe(new Date(2026, 11, 5, 0, 0, 0, 0).toISOString())
+    expect(finDelDiaLocal('2026-12-05')).toBe(new Date(2026, 11, 6, 0, 0, 0, 0).toISOString())
+  })
+
+  it('el último día del mes cierra en el primero del siguiente', () => {
+    expect(finDelDiaLocal('2026-12-31')).toBe(new Date(2027, 0, 1, 0, 0, 0, 0).toISOString())
+  })
+
+  it('un día incompleto no produce instante', () => {
+    expect(inicioDelDiaLocal('2026-12')).toBeUndefined()
+    expect(finDelDiaLocal('')).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import { ProveedorAvisos } from '../../components/ui/ProveedorAvisos'
 import { RutasApp } from '../../routes/RutasApp'
 import type { ProductoDetalle } from '../../types/inventario'
 import {
+  historialCostos,
   movimiento,
   pagina,
   productoDetalle,
@@ -26,6 +27,7 @@ function rutasProducto(producto: () => ProductoDetalle, extra: TablaApi = {}): T
   return {
     'GET /api/v1/productos/5': () => respuestaJson(producto()),
     'GET /api/v1/productos/5/movimientos': () => respuestaJson(MOVIMIENTOS),
+    'GET /api/v1/productos/5/costos': () => respuestaJson(historialCostos([])),
     'GET /api/v1/proveedores': () => respuestaJson(pagina([proveedor()])),
     ...extra,
   }
@@ -81,7 +83,7 @@ describe('Detalle de producto: ficha', () => {
     const codigos = screen.getByRole('region', { name: 'Códigos de proveedor' })
     expect(within(codigos).getByText('Ferretería El Clavo')).toBeInTheDocument()
     expect(within(codigos).getByText('FC-CEM42')).toBeInTheDocument()
-    expect(within(codigos).getByText('1 unidad del proveedor = 1 sco')).toBeInTheDocument()
+    expect(within(codigos).getByText('1 medida del proveedor = 1 sco')).toBeInTheDocument()
 
     const tabla = await screen.findByRole('table', { name: 'Movimientos de inventario' })
     expect(within(tabla).getByRole('columnheader', { name: 'Cantidad (sco)' })).toBeInTheDocument()

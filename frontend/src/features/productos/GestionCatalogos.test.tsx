@@ -88,18 +88,18 @@ describe('Gestión de categorías y unidades', () => {
   it('crea una unidad con nombre y abreviatura', async () => {
     const espia = simularCatalogos()
     const usuario = renderizar()
-    await usuario.click(await screen.findByRole('button', { name: 'Unidades de medida' }))
-    expect(screen.getByRole('button', { name: 'Unidades de medida' })).toHaveAttribute('aria-pressed', 'true')
-    const panel = screen.getByRole('region', { name: 'Unidades de medida' })
+    await usuario.click(await screen.findByRole('button', { name: 'Medidas' }))
+    expect(screen.getByRole('button', { name: 'Medidas' })).toHaveAttribute('aria-pressed', 'true')
+    const panel = screen.getByRole('region', { name: 'Medidas' })
     expect(await within(panel).findByText('Unidad (und)')).toBeInTheDocument()
 
-    await usuario.type(within(panel).getByLabelText('Nueva unidad'), 'Galón')
-    await usuario.click(within(panel).getByRole('button', { name: 'Crear unidad' }))
+    await usuario.type(within(panel).getByLabelText('Nueva medida'), 'Galón')
+    await usuario.click(within(panel).getByRole('button', { name: 'Crear medida' }))
     expect(within(panel).getByText('Escribe la abreviatura.')).toBeInTheDocument()
     expect(llamadasA(espia, 'POST /api/v1/unidades')).toHaveLength(0)
 
     await usuario.type(within(panel).getByLabelText('Abreviatura'), 'gal')
-    await usuario.click(within(panel).getByRole('button', { name: 'Crear unidad' }))
+    await usuario.click(within(panel).getByRole('button', { name: 'Crear medida' }))
     expect(await within(panel).findByText('Galón (gal)')).toBeInTheDocument()
     expect(llamadasA(espia, 'POST /api/v1/unidades').map((l) => l.cuerpo)).toEqual([{ nombre: 'Galón', abreviatura: 'gal' }])
   })
@@ -107,16 +107,16 @@ describe('Gestión de categorías y unidades', () => {
   it('un 409 de unidad duplicada se muestra en una alerta', async () => {
     simularCatalogos({
       'POST /api/v1/unidades': () =>
-        respuestaJson({ detail: 'Ya existe una unidad con ese nombre o esa abreviatura.' }, 409),
+        respuestaJson({ detail: 'Ya existe una medida con ese nombre o esa abreviatura.' }, 409),
     })
     const usuario = renderizar()
-    await usuario.click(await screen.findByRole('button', { name: 'Unidades de medida' }))
-    const panel = screen.getByRole('region', { name: 'Unidades de medida' })
-    await usuario.type(within(panel).getByLabelText('Nueva unidad'), 'Unidad')
+    await usuario.click(await screen.findByRole('button', { name: 'Medidas' }))
+    const panel = screen.getByRole('region', { name: 'Medidas' })
+    await usuario.type(within(panel).getByLabelText('Nueva medida'), 'Unidad')
     await usuario.type(within(panel).getByLabelText('Abreviatura'), 'UND')
-    await usuario.click(within(panel).getByRole('button', { name: 'Crear unidad' }))
-    expect(await within(panel).findByText('Ya existe una unidad con ese nombre o esa abreviatura.')).toBeInTheDocument()
-    expect(within(panel).getByText('No se creó la unidad')).toBeInTheDocument()
+    await usuario.click(within(panel).getByRole('button', { name: 'Crear medida' }))
+    expect(await within(panel).findByText('Ya existe una medida con ese nombre o esa abreviatura.')).toBeInTheDocument()
+    expect(within(panel).getByText('No se creó la medida')).toBeInTheDocument()
   })
 
   it('desactivar una categoría pide confirmación y envía PATCH {activo:false}', async () => {

@@ -38,12 +38,20 @@
   min-width: 0;
 }
 
+/* La barra se queda a la vista al desplazar, como el menú: la sesión, la campana y el
+   botón de contraer son los mandos del marco y deben estar siempre a mano. Lleva su
+   propio fondo —si no, la hoja se vería por debajo— y un filete que la separa de ella. */
 .barra {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: var(--e-2);
   height: var(--alto-barra);
   padding: 0 var(--e-3) 0 var(--e-2);
+  border-bottom: 1px solid var(--cemento-oscuro);
+  background: var(--cemento);
 }
 
 .marca {

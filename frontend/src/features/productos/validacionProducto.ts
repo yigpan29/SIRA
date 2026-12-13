@@ -67,7 +67,7 @@ export function validarProducto(valores: ValoresProducto, esAlta: boolean): Erro
   if (!nombre) campos.nombre = 'Escribe el nombre del producto.'
   else if (nombre.length > 200) campos.nombre = 'Admite como máximo 200 caracteres.'
   if (valores.descripcion.trim().length > 2000) campos.descripcion = 'Admite como máximo 2000 caracteres.'
-  if (!valores.unidad_base_id) campos.unidad_base_id = 'Elige la unidad en la que se cuentan las existencias.'
+  if (!valores.unidad_base_id) campos.unidad_base_id = 'Elige la medida en la que se cuentan las existencias.'
   const reorden = errorCantidad(valores.punto_reorden)
   if (reorden) campos.punto_reorden = reorden
   if (esAlta) {

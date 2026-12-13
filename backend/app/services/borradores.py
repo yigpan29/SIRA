@@ -39,6 +39,7 @@ from app.services.entradas import (
     MENSAJE_NO_EDITABLE,
     EstadoNoPermitido,
     NoEncontrada,
+    asociar_productos_reconocidos,
     normalizar_numero,
     obtener,
     recalcular_totales,
@@ -52,7 +53,7 @@ MENSAJE_PROVEEDOR_NO_VALIDO = (
 MENSAJE_PRODUCTO_NO_VALIDO = (
     "Ese producto no existe o está desactivado. Reactívalo antes de usarlo en una entrada."
 )
-MENSAJE_UNIDAD_NO_VALIDA = "Esa unidad de medida no existe o está desactivada."
+MENSAJE_UNIDAD_NO_VALIDA = "Esa medida no existe o está desactivada."
 MENSAJE_CATEGORIA_NO_VALIDA = "Esa categoría no existe o está desactivada."
 MENSAJE_LINEA_NO_EXISTE = "Esa línea no pertenece a esta entrada."
 MENSAJE_LINEA_LEIDA = (
@@ -254,13 +255,23 @@ def _asegurar_factura(bd: Session, entrada: Entrada) -> Factura:
 
 def _aplicar_proveedor(bd: Session, entrada: Entrada, cambios: Mapping[str, Any]) -> None:
     """Asocia un proveedor del catálogo o propone uno nuevo. Son excluyentes: elegir uno
-    borra la otra opción, para que no quede un borrador con las dos cosas."""
+    borra la otra opción, para que no quede un borrador con las dos cosas.
+
+    Elegir el proveedor cambia lo que el catálogo reconoce: los códigos de la factura son
+    los suyos. Las líneas que con ese proveedor coinciden sin ambigüedad quedan asociadas
+    en el mismo momento, igual que al leer el documento (`entradas`, RF-23). Era el caso
+    de la factura cuyo RUC se leyó mal: se elegía el proveedor a mano y las líneas
+    seguían pidiendo que se eligiera producto por producto lo que ya estaba identificado.
+    """
     if "proveedor_id" in cambios:
         proveedor_id = cambios["proveedor_id"]
         if proveedor_id is not None:
             _validar_proveedor(bd, proveedor_id)
             entrada.proveedor_nuevo = None
+        cambia = proveedor_id != entrada.proveedor_id
         entrada.proveedor_id = proveedor_id
+        if proveedor_id is not None and cambia:
+            asociar_productos_reconocidos(bd, entrada, list(entrada.detalles))
     if "proveedor_nuevo" in cambios:
         propuesto = cambios["proveedor_nuevo"]
         if propuesto is None:
@@ -339,8 +350,13 @@ def corregir(
 
     bd.flush()
     posteriores = _retrato_general(entrada)
-    if posteriores == anteriores:
+    if posteriores == anteriores and not cambios.get("revision_monetaria"):
         return entrada
+    if cambios.get("revision_monetaria"):
+        from app.services.validacion_monetaria import huella_factura
+        entrada.extraccion = {**(entrada.extraccion or {}), "revision_monetaria_factura": {
+            "motivo": cambios["revision_monetaria"], "actor_id": actor_id, "huella": huella_factura(entrada),
+        }}
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -348,7 +364,7 @@ def corregir(
         entidad=auditoria.ENTIDAD_ENTRADA,
         entidad_id=entrada.id,
         anteriores=anteriores,
-        posteriores=posteriores,
+        posteriores={**posteriores, "revision_monetaria": cambios.get("revision_monetaria")},
     )
     bd.commit()
     bd.expire_all()
@@ -511,9 +527,16 @@ def corregir_linea(
     anteriores = _retrato_linea(detalle)
 
     _aplicar_linea(bd, detalle, cambios)
+    razon_revision = cambios.get("revision_monetaria")
+    if razon_revision:
+        from app.services.validacion_monetaria import huella
+        rastro = dict(entrada.extraccion or {})
+        revisiones = dict(rastro.get("revisiones_monetarias", {}))
+        revisiones[str(detalle.id)] = {"motivo": razon_revision, "huella": huella(detalle), "actor_id": actor_id}
+        entrada.extraccion = {**rastro, "revisiones_monetarias": revisiones}
     bd.flush()
     posteriores = _retrato_linea(detalle)
-    if posteriores == anteriores:
+    if posteriores == anteriores and not cambios.get("revision_monetaria"):
         return entrada
     recalcular_totales(bd, entrada)
     auditoria.registrar(
@@ -523,7 +546,7 @@ def corregir_linea(
         entidad=auditoria.ENTIDAD_ENTRADA,
         entidad_id=entrada.id,
         anteriores={"linea_id": linea_id, **anteriores},
-        posteriores={"linea_id": linea_id, **posteriores},
+        posteriores={"linea_id": linea_id, "revision_monetaria": cambios.get("revision_monetaria"), **posteriores},
     )
     bd.commit()
     bd.expire_all()

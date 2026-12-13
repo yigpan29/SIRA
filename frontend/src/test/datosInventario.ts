@@ -3,6 +3,8 @@
 // con escala fija, igual que los envía la API ("21.0000"). Son ficticios.
 import type {
   Categoria,
+  CostoHistorico,
+  HistorialCostos,
   Movimiento,
   Pagina,
   ProductoDetalle,
@@ -93,4 +95,34 @@ export function resultadoMovimiento(cambios: Partial<ResultadoMovimiento> = {}):
 /** Una sola página con estos elementos, como `Pagina[T]` del backend. */
 export function pagina<T>(elementos: T[]): Pagina<T> {
   return { elementos, total: elementos.length, pagina: 1, por_pagina: 20, total_paginas: 1 }
+}
+
+/**
+ * Fila del historial de costos (issue 07). La variación es la que calcula el backend; si una
+ * prueba cambia los costos, cambia también la variación: aquí no se recalcula nada.
+ */
+export function costoHistorico(cambios: Partial<CostoHistorico> = {}): CostoHistorico {
+  return {
+    id: 1,
+    fecha: '2026-12-05T15:00:00Z',
+    tipo: 'NORMAL',
+    estado: 'VIGENTE',
+    moneda: 'USD',
+    proveedor: { id: 7, nombre_comercial: 'Ferretería El Clavo', activo: true },
+    factura: { id: 3, numero_original: 'A-00123', fecha: '2026-12-05' },
+    entrada_id: 11,
+    variacion: {
+      costo_anterior: '10.0000',
+      costo_nuevo: '12.0000',
+      diferencia: '2.0000',
+      porcentaje: '20.00',
+      sentido: 'AUMENTO',
+    },
+    ...cambios,
+  }
+}
+
+/** Página del historial de costos, con los proveedores que aparecen en él. */
+export function historialCostos(elementos: CostoHistorico[], proveedores = [{ id: 7, nombre_comercial: 'Ferretería El Clavo', activo: true }]): HistorialCostos {
+  return { ...pagina(elementos), proveedores: elementos.length === 0 ? [] : proveedores }
 }

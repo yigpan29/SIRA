@@ -59,6 +59,48 @@ async function cargada() {
 }
 
 describe('Corrección de una entrada en revisión', () => {
+  it('selecciona la promoción detectada usando la clasificación efectiva del backend', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL',
+    })] })))
+    renderizar()
+    const clasificacion = await screen.findByLabelText('Clasificación de la línea 1')
+    expect(clasificacion).toHaveValue('PROMOCIONAL')
+    expect(clasificacion).toHaveAttribute('title', expect.stringContaining('Promoción detectada'))
+  })
+
+  it('permite corregir una promoción detectada a costo normal', async () => {
+    const entrada = entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL',
+    })] })
+    const corregida = entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: 'NORMAL', tipo_costo_efectivo: 'NORMAL',
+    })] })
+    const espia = simularApi(conEntrada(entrada, {
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(corregida),
+    }))
+    const usuario = renderizar()
+    await usuario.selectOptions(await screen.findByLabelText('Clasificación de la línea 1'), 'NORMAL')
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ tipo_costo: 'NORMAL' })
+    expect(screen.getByLabelText('Clasificación de la línea 1')).toHaveValue('NORMAL')
+  })
+
+  it('adjunta una factura a la entrada manual sin ofrecer lectura con IA', async () => {
+    const manual = entradaLista({ origen: 'MANUAL', archivo: null, factura: null })
+    const adjunta = { ...manual, archivo: entradaDetalle().archivo }
+    const espia = simularApi(conEntrada(manual, {
+      'POST /api/v1/entradas/1/archivo': () => respuestaJson(adjunta),
+      'GET /api/v1/entradas/1': () => respuestaJson(llamadasA(espia, 'POST /api/v1/entradas/1/archivo').length ? adjunta : manual),
+    }))
+    const usuario = renderizar()
+    await screen.findByRole('button', { name: 'Adjuntar factura' })
+    expect(screen.queryByRole('button', { name: /Leer con IA/i })).not.toBeInTheDocument()
+    await usuario.upload(screen.getByLabelText('Factura en PDF, JPEG o PNG'), new File(['%PDF-1.4'], 'respaldo.pdf', { type: 'application/pdf' }))
+    await screen.findByRole('button', { name: 'Sustituir documento' })
+    expect(screen.queryByRole('button', { name: /leer con IA/i })).not.toBeInTheDocument()
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/procesar')).toHaveLength(0)
+  })
+
   it('muestra y actualiza subtotal, impuesto del 7 % y total de la entrada manual', async () => {
     const manual = entradaLista({ origen: 'MANUAL', archivo: null, factura: null,
       totales_manual: { subtotal: '100.00', impuesto: '7.00', total: '107.00', tasa_impuesto: '7.00' },
@@ -95,13 +137,13 @@ describe('Corrección de una entrada en revisión', () => {
     }))
     const usuario = renderizar()
     await cargada()
-    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    const selector = screen.getByRole('combobox', { name: 'Medida de la línea 1' })
     expect(await within(selector).findByRole('option', { name: 'Caja (cja)' })).toBeInTheDocument()
     expect(within(selector).queryByRole('option', { name: /Medida antigua/ })).not.toBeInTheDocument()
     await usuario.selectOptions(selector, 'cja')
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ unidad: 'cja', factor_conversion: null })
     expect(selector).toHaveValue('cja')
-    expect(screen.getByLabelText('Factor de conversión de la línea 1')).toHaveAttribute('placeholder', 'Confirma')
+    expect(screen.getByLabelText('Unidades por medida de la línea 1')).toHaveAttribute('placeholder', 'Confirma')
   })
 
   it('mantiene la unidad original si el servidor rechaza el cambio', async () => {
@@ -110,14 +152,14 @@ describe('Corrección de una entrada en revisión', () => {
         { id: 2, nombre: 'Saco', abreviatura: 'sco', activo: true },
         { id: 3, nombre: 'Caja', abreviatura: 'cja', activo: true },
       ]),
-      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ detail: 'No se pudo cambiar la unidad.' }, 422),
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson({ detail: 'No se pudo cambiar la medida.' }, 422),
     }))
     const usuario = renderizar()
     await cargada()
-    const selector = screen.getByRole('combobox', { name: 'Unidad de la línea 1' })
+    const selector = screen.getByRole('combobox', { name: 'Medida de la línea 1' })
     await within(selector).findByRole('option', { name: 'Caja (cja)' })
     await usuario.selectOptions(selector, 'cja')
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la unidad.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cambiar la medida.')
     expect(selector).toHaveValue('sco')
   })
 
@@ -161,7 +203,7 @@ describe('Corrección de una entrada en revisión', () => {
       'GET /api/v1/entradas': () => respuestaJson(PAGINA_VACIA),
     }))
     const usuario = renderizar('/entradas')
-    await usuario.click(await screen.findByRole('button', { name: 'Entrada sin factura' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Entrada manual' }))
     await screen.findByRole('heading', { name: 'Nueva entrada manual' })
     await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Material recibido')
     await usuario.tab()
@@ -169,17 +211,23 @@ describe('Corrección de una entrada en revisión', () => {
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/NaN')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Confirmar la entrada' })).not.toBeInTheDocument()
     await usuario.click(within(principal()).getByRole('link', { name: 'Entradas de inventario' }))
-    await screen.findByRole('button', { name: 'Entrada sin factura' })
+    await screen.findByRole('button', { name: 'Entrada manual' })
     expect(llamadasA(espia, 'POST /api/v1/entradas/manual')).toHaveLength(0)
   })
 
-  it('guarda la entrada manual con su primer producto en una sola petición', async () => {
+  it.each([false, true])('guarda la entrada manual con su primer producto (respaldo: %s)', async (conRespaldo) => {
     const espia = simularApi(conEntrada(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), {
       'GET /api/v1/productos': () => respuestaJson({ ...PAGINA_VACIA, elementos: [productoResumen()], total: 1 }),
       'POST /api/v1/entradas/manual': () => respuestaJson(entradaDetalle({ origen: 'MANUAL', archivo: null, factura: null }), 201),
+      'POST /api/v1/entradas/1/archivo': () => respuestaJson(entradaDetalle({ origen: 'MANUAL' })),
     }))
     const usuario = renderizar('/entradas/nueva')
     await screen.findByRole('heading', { name: 'Nueva entrada manual' })
+    if (conRespaldo) {
+      await usuario.upload(screen.getByLabelText('Factura en PDF, JPEG o PNG'), new File(['%PDF-1.4'], 'respaldo.pdf', { type: 'application/pdf' }))
+      expect(screen.getByText(/respaldo.pdf. Se adjuntará/)).toBeInTheDocument()
+      expect(llamadasA(espia, 'POST /api/v1/entradas/1/archivo')).toHaveLength(0)
+    }
     await usuario.type(screen.getByLabelText('Motivo de la entrada'), 'Compra de material')
     await usuario.tab()
     await usuario.click(screen.getByRole('button', { name: 'Elegir del catálogo' }))
@@ -199,6 +247,7 @@ describe('Corrección de una entrada en revisión', () => {
       lineas: [{ producto_id: 5, cantidad: '3', costo_unitario: '5' }],
     })
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/archivo')).toHaveLength(conRespaldo ? 1 : 0)
   })
 
   it('permite elegir proveedor y añadir metros desde el catálogo en una entrada manual', async () => {
@@ -226,11 +275,17 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
     expect(within(dialogo).getByText('Escribe la cantidad que recibiste.')).toBeInTheDocument()
+    // La cantidad se cuenta en piezas, también en metros (decisión de la dirección).
     await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (m)'), '100.5')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
+    expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')).toHaveLength(0)
+    expect(within(dialogo).getByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    await usuario.clear(within(dialogo).getByLabelText('Cantidad recibida (m)'))
+    await usuario.type(within(dialogo).getByLabelText('Cantidad recibida (m)'), '100')
     await usuario.type(within(dialogo).getByLabelText('Costo por m ($)'), '2.25')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Añadir a la entrada' }))
     expect(llamadasA(espia, 'POST /api/v1/entradas/1/lineas')[0].cuerpo).toEqual({
-      producto_id: 5, descripcion: producto.nombre, codigo: 'CEM-001', cantidad: '100.5',
+      producto_id: 5, descripcion: producto.nombre, codigo: 'CEM-001', cantidad: '100',
       unidad: 'm', factor_conversion: '1', costo_unitario: '2.25', descuento: '0', tipo_costo: 'NORMAL',
     })
   })
@@ -346,6 +401,101 @@ describe('Corrección de una entrada en revisión', () => {
     expect(within(principal()).getByText('124')).toBeInTheDocument()
   })
 
+  it('el renglón marca que el costo subió, y la marca abre el detalle (RF-32, RF-40)', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: '10.0000',
+                costo_nuevo: '12.0000',
+                diferencia: '2.0000',
+                porcentaje: '20.00',
+                sentido: 'AUMENTO',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    // Se ve en el renglón, sin abrir nada: la factura larga se recorre con la vista.
+    const marca = screen.getByRole('button', {
+      name: 'Costo de la línea 1: sube +20 % sobre el costo habitual. Ver el detalle',
+    })
+    expect(marca).toBeInTheDocument()
+
+    await usuario.click(marca)
+
+    // Y el detalle da las cuatro cifras, con el camino al historial del producto (RF-43).
+    expect(within(principal()).getByText('Costo anterior')).toBeInTheDocument()
+    expect(within(principal()).getByText('$10.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('$12.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('+$2.00')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sube +20 %')).toBeInTheDocument()
+    expect(
+      within(principal()).getByRole('link', { name: 'Ver el historial de costos' }),
+    ).toHaveAttribute('href', '/productos/3#titulo-variaciones-costo')
+  })
+
+  it('el costo que no se movió no lleva marca: la fila callada ya lo dice', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: '8.5000',
+                costo_nuevo: '8.5000',
+                diferencia: '0.0000',
+                porcentaje: '0.00',
+                sentido: 'IGUAL',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    renderizar()
+    await cargada()
+
+    expect(
+      within(principal()).queryByRole('button', { name: /Ver el detalle/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('sin costo anterior el renglón dice «Nuevo» y el detalle, «Primer costo»', async () => {
+    simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [
+            lineaLista({
+              variacion: variacionCosto({
+                costo_anterior: null,
+                diferencia: null,
+                porcentaje: null,
+                sentido: 'SIN_REFERENCIA',
+              }),
+            }),
+          ],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    const marca = screen.getByRole('button', {
+      name: 'Costo de la línea 1: sin costo anterior registrado. Ver el detalle',
+    })
+    await usuario.click(marca)
+
+    expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sin registrar')).toBeInTheDocument()
+  })
+
   it('sin costo anterior el porcentaje es N/D, nunca un 0 % inventado (RN-13, CP-10)', async () => {
     simularApi(
       conEntrada(
@@ -368,7 +518,7 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
 
     expect(within(principal()).getByText('Primer costo')).toBeInTheDocument()
-    expect(within(principal()).getByText('Sin costo anterior ·')).toBeInTheDocument()
+    expect(within(principal()).getByText('Sin registrar')).toBeInTheDocument()
     expect(within(principal()).queryByText(/0 %/)).not.toBeInTheDocument()
   })
 
@@ -512,7 +662,7 @@ describe('Corrección de una entrada en revisión', () => {
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
     expect(within(dialogo).getByText(/El producto se crea/)).toBeInTheDocument()
     expect(await within(dialogo).findByText('GEN-007')).toBeInTheDocument()
-    await usuario.selectOptions(within(dialogo).getByLabelText('Unidad base'), 'Saco (sco)')
+    await usuario.selectOptions(within(dialogo).getByLabelText('Medida base'), 'Saco (sco)')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
@@ -550,7 +700,7 @@ describe('Corrección de una entrada en revisión', () => {
     const dialogo = await screen.findByRole('dialog')
     await usuario.click(within(dialogo).getByRole('tab', { name: 'Registrar uno nuevo' }))
 
-    expect(await within(dialogo).findByLabelText('Unidad base')).toHaveValue('1')
+    expect(await within(dialogo).findByLabelText('Medida base')).toHaveValue('1')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Usar este producto nuevo' }))
 
     expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toMatchObject({
@@ -804,7 +954,7 @@ describe('Revisión de una factura con muchas líneas', () => {
         lineaLista({ id: 3, orden: 3, descripcion: 'Bloque de 6', incluido: false }),
       ],
       requisitos: [
-        { mensaje: 'Línea 2: confirma cuántas unidades base trae cada sco de la factura.', linea_id: 2 },
+        { mensaje: 'Línea 2: confirma las unidades por medida: cuánto contiene cada sco de la factura en la medida base.', linea_id: 2 },
       ],
       puede_confirmarse: false,
     })
@@ -846,24 +996,24 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(screen.queryByRole('button', { name: '0 pendientes' })).not.toBeInTheDocument()
   })
 
-  it('el costo habitual y las existencias se despliegan por línea, no ocupan el renglón', async () => {
+  it('el costo anterior y las existencias se despliegan por línea, no ocupan el renglón', async () => {
     simularApi(conEntrada(entradaLista()))
     const usuario = renderizar()
     await cargada()
 
     // En reposo el renglón enseña las cifras de la factura, no el resto.
-    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
-    expect(within(principal()).getByText('Costo habitual')).toBeInTheDocument()
+    expect(within(principal()).getByText('Costo anterior')).toBeInTheDocument()
     expect(within(principal()).getByText('Existencias')).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Ocultar los detalles de la línea 1' }))
-    expect(within(principal()).queryByText('Costo habitual')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
   })
 
   it('sin factor escrito el renglón enseña el que se aplicaría, no un hueco', async () => {
-    // RN-05: la factura viene en la unidad base del producto, así que el factor es 1 y
+    // RN-05: la factura viene en la medida base del producto, así que el factor es 1 y
     // nadie tiene que escribirlo. El backend lo dice en `factor_efectivo`.
     simularApi(
       conEntrada(
@@ -875,20 +1025,99 @@ describe('Revisión de una factura con muchas líneas', () => {
     renderizar()
     await cargada()
 
-    const factor = screen.getByLabelText('Factor de conversión de la línea 1')
+    const factor = screen.getByLabelText('Unidades por medida de la línea 1')
     expect(factor).toHaveValue('')
     expect(factor).toHaveAttribute('placeholder', '1')
   })
 
-  it('sin descuentos no hay columna: se escribe en el despliegue de la línea', async () => {
-    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({ descuento: null })] })))
+  it('el contador sube la cantidad de uno en uno y la guarda sin salir del campo', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
     const usuario = renderizar()
     await cargada()
 
-    expect(screen.queryByRole('columnheader', { name: 'Descuento' })).not.toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Importe' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Sumar 1: Cantidad de la línea 1' }))
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ cantidad: '21' })
+  })
+
+  it('el contador del factor parte del que se aplicaría y no baja de 1', async () => {
+    // Con el campo vacío el renglón ya enseña el factor por omisión (1): «+» da 2, y «−»
+    // no tiene a dónde bajar, porque un factor de 0 no convierte nada (RN-05).
+    const espia = simularApi(
+      conEntrada(
+        entradaLista({
+          lineas: [lineaLista({ factor_conversion: null, factor_efectivo: '1.000000' })],
+        }),
+      ),
+    )
+    const usuario = renderizar()
+    await cargada()
+
+    expect(
+      screen.getByRole('button', { name: 'Restar 1: Unidades por medida de la línea 1' }),
+    ).toBeDisabled()
+    await usuario.click(
+      screen.getByRole('button', { name: 'Sumar 1: Unidades por medida de la línea 1' }),
+    )
+
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({
+      factor_conversion: '2',
+    })
+  })
+
+  it('la cantidad no admite decimales: se cuenta en piezas', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    const cantidad = screen.getByLabelText('Cantidad de la línea 1')
+    await usuario.clear(cantidad)
+    await usuario.type(cantidad, '20.5')
+    await usuario.tab()
+
+    expect(await screen.findByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')).toHaveLength(0)
+  })
+
+  it('el factor no admite decimales: se cuenta en piezas', async () => {
+    const espia = simularApi(conEntrada(entradaLista()))
+    const usuario = renderizar()
+    await cargada()
+
+    const factor = screen.getByLabelText('Unidades por medida de la línea 1')
+    await usuario.clear(factor)
+    await usuario.type(factor, '1.5')
+    await usuario.tab()
+
+    expect(await screen.findByText('Escribe un número entero, por ejemplo 12.')).toBeInTheDocument()
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')).toHaveLength(0)
+  })
+
+  it('sin producto el despliegue dice qué falta, no tres casillas vacías', async () => {
+    simularApi(conEntrada(entradaDetalle()))
+    const usuario = renderizar()
+    await cargada()
+
     await usuario.click(screen.getByRole('button', { name: 'Ver los detalles de la línea 1' }))
-    expect(screen.getByLabelText('Descuento de la línea 1')).toBeInTheDocument()
+
+    expect(within(principal()).getByText('Falta el producto')).toBeInTheDocument()
+    expect(
+      within(principal()).getByText(
+        'Elígelo para ver el costo habitual y las existencias de esta línea.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(principal()).queryByText('Existencias')).not.toBeInTheDocument()
+    expect(within(principal()).queryByText('Costo anterior')).not.toBeInTheDocument()
+  })
+
+  it('mantiene visible el descuento aunque no se haya indicado', async () => {
+    simularApi(conEntrada(entradaLista({ lineas: [lineaLista({ descuento: null })] })))
+    renderizar()
+    await cargada()
+
+    expect(screen.getByRole('columnheader', { name: 'Descuento ($)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Importe' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Descuento de la línea 1')).toHaveAttribute('placeholder', 'Sin dato')
   })
 
   it('una línea sin descuento se clasifica como normal por omisión', async () => {
@@ -910,12 +1139,12 @@ describe('Revisión de una factura con muchas líneas', () => {
     expect(within(selector).queryByRole('option', { name: 'Sin clasificar' })).not.toBeInTheDocument()
   })
 
-  it('una línea con descuento sí pide clasificarla', async () => {
+  it('muestra el descuento y propone promoción por defecto', async () => {
     simularApi(
       conEntrada(
         entradaLista({
           lineas: [
-            lineaLista({ descuento: '3.00', tipo_costo: null, tipo_costo_efectivo: null }),
+            lineaLista({ descuento: '3.00', tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL' }),
           ],
         }),
       ),
@@ -924,7 +1153,8 @@ describe('Revisión de una factura con muchas líneas', () => {
     await cargada()
 
     const selector = screen.getByLabelText('Clasificación de la línea 1')
-    expect(within(selector).getByRole('option', { name: 'Sin clasificar' })).toBeInTheDocument()
+    expect(selector).toHaveValue('PROMOCIONAL')
+    expect(screen.getByLabelText('Descuento de la línea 1')).toHaveValue('3')
   })
 
   it('el pie suma los importes de los renglones', async () => {

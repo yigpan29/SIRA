@@ -83,7 +83,7 @@ export function TablaLineasLeidas({ lineas }: { lineas: LineaEntrada[] }) {
       celda: (linea) => (
         <div className={estilos.cifra}>
           <ValorLeido>{linea.costo_unitario ? formatearImporte(linea.costo_unitario) : null}</ValorLeido>
-          {linea.promocion_sugerida && <InsigniaPromocion />}
+          {(linea.tipo_costo ?? linea.tipo_costo_efectivo) === 'PROMOCIONAL' && <InsigniaPromocion />}
         </div>
       ),
     },
@@ -159,7 +159,7 @@ function EnElCatalogo({ linea }: { linea: LineaEntrada }) {
       )}
       {/* Un factor de 1 significa que no hay nada que convertir. */}
       {factor && formatearCantidad(factor) !== '1' && (
-        <span className={estilos.pista}>Factor registrado para este proveedor: {formatearCantidad(factor)}</span>
+        <span className={estilos.pista}>Unidades por medida registradas para este proveedor: {formatearCantidad(factor)}</span>
       )}
     </div>
   )

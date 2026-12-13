@@ -49,14 +49,14 @@ def _parte_documento(nombre_archivo: str, tipo_mime: str, base64_datos: str) -> 
     para imágenes, ambos con los bytes incrustados en un URL de datos."""
     url_datos = f"data:{tipo_mime};base64,{base64_datos}"
     if tipo_mime == MIME_PDF:
-        return {"type": "input_file", "filename": nombre_archivo, "file_data": url_datos}
+        return {"type": "input_file", "filename": nombre_archivo, "file_data": url_datos, "detail": "high"}
     return {"type": "input_image", "image_url": url_datos, "detail": "high"}
 
 
 def _cuerpo(
-    configuracion: Configuracion, nombre_archivo: str, tipo_mime: str, base64_datos: str
+    configuracion: Configuracion, nombre_archivo: str, tipo_mime: str, base64_datos: str, lineas_objetivo: list[int] | None = None
 ) -> dict[str, Any]:
-    return {
+    cuerpo: dict[str, Any] = {
         "model": configuracion.modelo,
         "max_output_tokens": configuracion.maximo_tokens_salida,
         # Sin almacenamiento del lado de OpenAI: el documento no se conserva fuera del
@@ -67,13 +67,16 @@ def _cuerpo(
             {
                 "role": "user",
                 "content": [
-                    {"type": "input_text", "text": PETICION},
+                    {"type": "input_text", "text": PETICION + (" Segunda lectura: devuelve únicamente las filas de producto " + ", ".join(map(str, lineas_objetivo)) + ". Conserva orden_documento original; no completes datos generales." if lineas_objetivo else "")},
                     _parte_documento(nombre_archivo, tipo_mime, base64_datos),
                 ],
             },
         ],
         "text": FORMATO_RESPUESTA,
     }
+    if configuracion.esfuerzo_razonamiento:
+        cuerpo["reasoning"] = {"effort": configuracion.esfuerzo_razonamiento}
+    return cuerpo
 
 
 def _texto_de_salida(cuerpo: dict[str, Any]) -> str | None:
@@ -180,7 +183,7 @@ def _llamar(
 
 
 def leer_factura(
-    nombre_archivo: str, tipo_mime: str, base64_datos: str
+    nombre_archivo: str, tipo_mime: str, base64_datos: str, lineas_objetivo: list[int] | None = None
 ) -> ResultadoProcesamiento:
     """Extrae los datos de una factura. Nunca lanza excepciones por fallos externos."""
     configuracion = obtener_configuracion()
@@ -197,7 +200,7 @@ def leer_factura(
 
     inicio = time.monotonic()
     cuerpo, fallo = _llamar(
-        configuracion, _cuerpo(configuracion, nombre_archivo, tipo_mime, base64_datos)
+        configuracion, _cuerpo(configuracion, nombre_archivo, tipo_mime, base64_datos, lineas_objetivo)
     )
     duracion_ms = int((time.monotonic() - inicio) * 1000)
     if fallo is not None:
@@ -205,6 +208,15 @@ def leer_factura(
     assert cuerpo is not None
 
     if cuerpo.get("status") == "incomplete":
+        # Solo cifras: sirven para ajustar OPENAI_MAXIMO_TOKENS_SALIDA sin exponer nada
+        # del documento (RNF-05, RNF-12).
+        uso = cuerpo.get("usage") or {}
+        logger.warning(
+            "Lectura incompleta: tokens_salida=%s tope=%s motivo=%s",
+            uso.get("output_tokens"),
+            configuracion.maximo_tokens_salida,
+            (cuerpo.get("incomplete_details") or {}).get("reason"),
+        )
         return error(
             RESPUESTA_NO_VALIDA,
             "La lectura quedó incompleta. Vuelve a intentarlo o captura la factura a mano.",

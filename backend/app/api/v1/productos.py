@@ -7,16 +7,21 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
+from app.api import presentacion
 from app.api.dependencias import requerir_sesion
 from app.api.errores import error_en_campo
 from app.db.session import obtener_sesion
-from app.models.enums import EstadoExistencias, TipoMovimiento
+from app.models.enums import EstadoExistencias, TipoCosto, TipoMovimiento
+from app.models.historial_costo import HistorialCosto
 from app.models.producto import Producto
 from app.schemas.comunes import CantidadNoNegativa, Pagina
+from app.schemas.costos import CostoHistoricoSalida, HistorialCostosSalida
 from app.schemas.entradas import VariacionSalida
 from app.schemas.errores import ErrorRespuesta
+from app.schemas.facturas import FacturaBreve
 from app.schemas.productos import (
     CodigoProveedorEntrada,
     CodigoProveedorSalida,
@@ -89,7 +94,7 @@ def _error_http(error: Exception) -> HTTPException:
         return error_en_campo(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "unidad_base_id",
-            "La unidad de medida no existe o está desactivada.",
+            "La medida no existe o está desactivada.",
         )
     if isinstance(error, productos.ProveedorNoValido):
         return HTTPException(
@@ -100,7 +105,7 @@ def _error_http(error: Exception) -> HTTPException:
         return error_en_campo(
             status.HTTP_409_CONFLICT,
             "unidad_base_id",
-            "La unidad base no se puede cambiar porque el producto ya tiene movimientos en esa unidad.",
+            "La medida base no se puede cambiar porque el producto ya tiene movimientos en esa medida.",
         )
     if isinstance(error, inventario.ProductoInactivo):
         return HTTPException(
@@ -256,17 +261,104 @@ def comparar_costo(
     costo_nuevo: CantidadNoNegativa,
     bd: Session = Depends(obtener_sesion),
 ) -> VariacionSalida:
+    """Qué pasaría con el costo habitual si este producto entrara a `costo_nuevo` (RF-40).
+    No escribe nada: es el mismo cálculo que luego registra la confirmación."""
     try:
         producto = productos.obtener(bd, producto_id)
     except ERRORES_NEGOCIO as error:
         raise _error_http(error) from None
-    variacion = costos.comparar(producto.costo_habitual, costo_nuevo)
-    return VariacionSalida(
-        costo_anterior=variacion.costo_anterior,
-        costo_nuevo=variacion.costo_nuevo,
-        diferencia=variacion.diferencia,
-        porcentaje=variacion.porcentaje,
-        sentido=variacion.sentido,
+    return presentacion.variacion_salida(costos.comparar(producto.costo_habitual, costo_nuevo))
+
+
+def _costo_historico(fila: HistorialCosto) -> CostoHistoricoSalida:
+    """Fila del historial con su origen: proveedor, entrada y factura cuando la haya.
+
+    La variación sale de `costos.comparar`, no de una resta escrita aquí: el historial
+    guarda los dos costos y la aritmética vive en un solo sitio (AGENTS §5)."""
+    detalle = fila.entrada_detalle
+    entrada = detalle.entrada if detalle is not None else None
+    factura = entrada.factura if entrada is not None else None
+    return CostoHistoricoSalida(
+        id=fila.id,
+        fecha=fila.fecha,
+        tipo=fila.tipo,
+        estado=fila.estado,
+        moneda=fila.moneda,
+        proveedor=ProveedorBreve.model_validate(fila.proveedor) if fila.proveedor else None,
+        factura=FacturaBreve.model_validate(factura) if factura is not None else None,
+        entrada_id=entrada.id if entrada is not None else None,
+        variacion=presentacion.variacion_salida(
+            costos.comparar(fila.costo_anterior, fila.costo_nuevo, tipo=fila.tipo)
+        ),
+    )
+
+
+@router.get(
+    "/{producto_id}/costos",
+    response_model=HistorialCostosSalida,
+    responses=ERRORES,
+)
+def listar_historial_costos(
+    producto_id: int,
+    tipo: TipoCosto | None = None,
+    proveedor_id: int | None = None,
+    desde: Annotated[
+        AwareDatetime | None,
+        Query(description="Instante que abre el rango, incluido. Con zona horaria."),
+    ] = None,
+    hasta: Annotated[
+        AwareDatetime | None,
+        Query(description="Instante que cierra el rango, NO incluido. Con zona horaria."),
+    ] = None,
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(20, ge=1, le=100),
+    bd: Session = Depends(obtener_sesion),
+) -> HistorialCostosSalida:
+    """Variaciones de costo del producto, de la más reciente a la más antigua (RF-43, RF-44).
+
+    Lista **solo las compras que cambiaron el costo**. Comprar al mismo costo queda
+    registrado en el historial de entradas y en `historial_costo`, pero no es una
+    variación y no aparece aquí (decisión de la dirección del proyecto, 2026-12-12). La
+    primera compra sí aparece: establece el costo habitual, y su `variacion` llega con
+    `costo_anterior` nulo y sentido `SIN_REFERENCIA`, nunca con un 0 inventado (RN-13).
+
+    Solo hay aquí compras confirmadas: una entrada cancelada y una línea excluida no
+    escriben historial (RN-17). Los costos promocionales se listan igual que los normales,
+    distinguidos por `tipo`, porque el historial registra lo que se pagó de verdad (RN-14).
+
+    El rango es **semiabierto** (`desde <= fecha < hasta`) y sus dos extremos exigen zona
+    horaria. Un instante sin zona se rechaza en lugar de interpretarse con la del servidor:
+    la ventana saldría desplazada y nadie se enteraría. Un día completo se pide con el
+    instante en que empieza y el instante en que empieza el siguiente, sin
+    `23:59:59.999` que deje fuera los últimos microsegundos.
+    """
+    if desde is not None and hasta is not None and desde >= hasta:
+        raise error_en_campo(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "hasta",
+            "La fecha final debe ser posterior a la inicial.",
+        )
+    try:
+        productos.obtener(bd, producto_id)
+    except ERRORES_NEGOCIO as error:
+        raise _error_http(error) from None
+    filtros = costos.FiltrosHistorial(
+        tipo=tipo, proveedor_id=proveedor_id, desde=desde, hasta=hasta
+    )
+    filas, total = costos.historial(
+        bd, producto_id, filtros=filtros, pagina=pagina, por_pagina=por_pagina
+    )
+    base = Pagina.de([_costo_historico(fila) for fila in filas], total, pagina, por_pagina)
+    return HistorialCostosSalida(
+        elementos=base.elementos,
+        total=base.total,
+        pagina=base.pagina,
+        por_pagina=base.por_pagina,
+        total_paginas=base.total_paginas,
+        proveedores=[
+            ProveedorBreve.model_validate(proveedor)
+            for proveedor in costos.proveedores_del_historial(bd, producto_id)
+        ],
     )
 
 

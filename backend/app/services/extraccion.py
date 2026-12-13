@@ -33,6 +33,7 @@ class Documento:
     nombre: str
     tipo_mime: str
     contenido: bytes
+    lineas_objetivo: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

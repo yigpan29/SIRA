@@ -4,6 +4,8 @@
 // Las cantidades, costos y factores llegan como TEXTO decimal con escala fija ("21.0000"),
 // nunca como número JSON: así no pasan por coma flotante (RN-18). Ver `lib/cantidades.ts`.
 
+import type { TipoCosto, VariacionCosto } from './entradas'
+
 /** Texto decimal tal como lo envía el backend, p. ej. "21.0000". */
 export type TextoDecimal = string
 
@@ -139,4 +141,39 @@ export interface ResultadoMovimiento {
   existencias_anterior: TextoDecimal
   existencias_posterior: TextoDecimal
   estado_existencias: EstadoExistencias
+}
+
+// ---------- historial de costos (RF-40 a RF-44, issue 07) ----------
+
+/** `REVERTIDO` queda reservado a la reversión de una entrada confirmada (RN-19). */
+export type EstadoCosto = 'VIGENTE' | 'REVERTIDO'
+
+/** Lo justo para nombrar una factura y abrirla desde otra pantalla. */
+export interface FacturaBreve {
+  id: number
+  numero_original: string | null
+  fecha: string | null
+}
+
+/**
+ * Un costo real de compra ya confirmado (RF-43).
+ *
+ * `factura` es nula si la compra se registró como entrada manual sin documento; `entrada_id`
+ * siempre lleva al origen. La variación la calcula el backend (RN-13): aquí no se resta nada.
+ */
+export interface CostoHistorico {
+  id: number
+  fecha: string
+  tipo: TipoCosto
+  estado: EstadoCosto
+  moneda: string
+  proveedor: ProveedorBreve | null
+  factura: FacturaBreve | null
+  entrada_id: number | null
+  variacion: VariacionCosto
+}
+
+/** Página del historial más los proveedores que aparecen en él, para su filtro. */
+export interface HistorialCostos extends Pagina<CostoHistorico> {
+  proveedores: ProveedorBreve[]
 }

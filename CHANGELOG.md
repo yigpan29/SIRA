@@ -4,6 +4,51 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Instrucciones de lectura de facturas escaneadas (issue 05, 2026-12-13)
+
+- **Las instrucciones del modelo distinguen las columnas de precio.** El costo unitario es el precio de una unidad antes del descuento de la fila y el importe es el de la línea entera, ya descontado y sin impuestos, nunca el precio de una unidad ni la columna de total que incluye el impuesto.
+- **El descuento de la línea se recoge siempre, y siempre en dinero.** Si la factura lo imprime en dinero, se copia; si lo imprime en porcentaje, se convierte sobre las cifras de esa misma fila y el porcentaje queda anotado en la línea; si solo imprime el precio de lista y el ya descontado, es la diferencia por la cantidad. Sigue sin contarse dos veces: con un descuento en dinero, el costo unitario es el precio sin descontar.
+- **Emparejar por posición, leyendo columna por columna.** Un escaneo algo girado imprime las columnas de la derecha más arriba que la descripción de su propia fila. Las instrucciones piden contar las descripciones, recorrer cada columna entera comprobando que da ese mismo número de valores y emparejar por posición, además del ejemplo resuelto de la comprobación por fila y de cuadrar la suma de los importes con el neto impreso.
+- **La unidad se copia de su columna, fila por fila.** En una misma factura conviven `und`, `Paquete` y otras presentaciones; ya no se uniforman.
+- **Una fila sin descuento se lee como 0, no como dato faltante.** Si la factura imprime `0.00` en la columna de descuento, o los dos precios coinciden, el descuento es `0`; queda vacío solo cuando la columna no se puede leer.
+- **Una línea con descuento llega propuesta como promocional.** Un descuento es una oferta, a criterio de la dirección: son lo mismo, por eso se da. La propuesta se cambia en el selector de la línea antes de confirmar, y como una promoción no sustituye el costo habitual, un producto comprado siempre con descuento mantiene el costo habitual de su última compra sin descuento.
+- **La moneda sale del símbolo impreso** (`B/.`, `$`, `€`) en lugar de quedar vacía, y los códigos y lotes se copian carácter por carácter, con lo dudoso anotado en la línea.
+- **Nuevo `OPENAI_ESFUERZO_RAZONAMIENTO`** (por omisión `medium`), con el tope de tokens de salida en 48000 porque el razonamiento consume ese mismo tope, y el tiempo de espera de la llamada en 150 s.
+
+### Cambiado — La barra superior se queda fija (2026-12-13)
+
+- La barra con la marca, el botón de contraer el menú, la campana y la sesión deja de irse al desplazar la página: se queda arriba, como el menú lateral. Con el menú móvil abierto, el panel y su velo siguen cubriéndola.
+
+### Cambiado — Contador en cantidad y factor, y cifras enteras (issue 07, 2026-12-13)
+
+- **Contador.** La cantidad y el factor de cada línea se ajustan con «−» y «+» a los lados de la casilla, o con las flechas ↑ ↓ del teclado. Un paso guarda al instante; lo que se escribe a mano sigue guardándose al salir del campo. El «−» se apaga cuando la cifra ya está en su suelo.
+- **La cantidad y el factor son números enteros**, a pedido de la dirección: lo que entra al inventario y las unidades base que trae cada bulto se cuentan en piezas. Rige en la tabla de revisión y en el alta manual de una línea, con el mismo aviso. Las columnas no cambian (`NUMERIC(14,4)` y `NUMERIC(14,6)`) y el backend sigue admitiendo decimales: solo se rechaza lo que se escribe a mano, no lo que se leyó de la factura.
+- **El despliegue de una línea sin producto** deja de mostrar tres casillas con «faltan datos»: dice una sola vez qué falta hacer, en el sitio donde irán las cifras. Las notas de la línea —excluida, observaciones de la lectura— pasan a renglones alineados a la izquierda y a ancho de lectura, a la izquierda del cajón, con la tira de cifras a su derecha: el despliegue ocupa el ancho del renglón en lugar de estirar la tabla hacia abajo.
+
+### Cambiado — Lo que el catálogo reconoce ya no se vuelve a preguntar (2026-12-13)
+
+A pedido de la dirección, la revisión de una entrada deja hecho lo que la entrada ya sabe.
+
+- **Proveedor.** Al leer la factura, si el catálogo la identifica sin ambigüedad (mismo RUC o mismo nombre), ese proveedor queda elegido. Se cambia y se quita como siempre; quitarlo no lo repone. Con varias candidatas, o sin ninguna, sigue decidiendo la persona.
+- **Productos.** Cada línea cuyo producto el catálogo reconoce sin ambigüedad —el código de ese proveedor, el código interno o el mismo nombre— llega asociada, y se cambia desde el propio renglón. Elegir el proveedor a mano asocia las líneas que sus códigos identifican: era el caso de la factura cuyo RUC se leyó mal, en la que había que repetir producto por producto lo que ya estaba identificado.
+- Nada de esto registra nada: un producto desactivado no se asocia, lo ambiguo y lo nuevo se quedan sin asignar, y el inventario y los costos siguen moviéndose solo al confirmar la entrada.
+
+### Añadido — Indicador de variación de costo en la tabla de revisión (issue 07, 2026-12-13)
+
+- Bajo el costo unitario de cada línea, y **solo cuando el costo se movió**: `↗ +4,57 %` en rojo, `↘ −5,37 %` en verde, «Nuevo» cuando el producto no tenía costo anterior. Si el costo es el de siempre, la fila no dice nada. No es una columna nueva y no es solo color: la flecha y el signo dicen lo mismo.
+- El indicador abre el detalle de su propia fila: costo anterior, costo nuevo, diferencia, variación porcentual y un enlace al historial de costos del producto. Oculto por omisión, sin salir de la página.
+
+### Añadido — Variaciones de costo en la ficha del producto (issue 07, 2026-12-12)
+
+- La ficha de cada producto tiene una sección **Variaciones de costo**: fecha, proveedor, origen, costo anterior, costo pagado por unidad base y diferencia. El origen enlaza con la factura, o con la entrada manual cuando la compra no tuvo documento.
+- **Solo los cambios de precio.** Toda compra confirmada se sigue registrando —es parte del historial de entradas—, pero una compra al mismo costo no es una variación y no se lista. La primera sí: es la que establece el costo habitual, con la variación en **N/D** y la insignia «Primer costo», sin porcentajes inventados.
+- Se filtra por tipo (todos, costos normales, promociones), por proveedor y por rango de fechas. El selector de proveedor ofrece solo a quien movió el costo de ese producto.
+- Una promoción se distingue con su insignia y conserva su costo real: no sustituye el costo habitual.
+- Nueva ruta `GET /productos/{id}/costos` con esos filtros, paginada. `desde` y `hasta` son instantes, no fechas, porque la columna es `timestamptz`.
+- Un producto sin variaciones lo explica: el costo habitual se establece con la primera compra normal que se confirme.
+
+Sin migración y sin tabla nueva: `historial_costo` ya existía, la confirmación de entradas (issue 06) ya la llenaba y esta issue añade su consulta y su pantalla sobre esos mismos registros.
+
 ### Cambiado — Entrada manual y código previsto (2026-12-12)
 
 - El diálogo «Registrar uno nuevo» y la tabla muestran el código interno que se asignará al confirmar. Es una previsión: no se reserva.

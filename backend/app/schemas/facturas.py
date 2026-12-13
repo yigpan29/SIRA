@@ -12,6 +12,17 @@ from app.schemas.entradas import ArchivoSalida, ProductoCandidato
 from app.schemas.proveedores import ProveedorBreve
 
 
+class FacturaBreve(BaseModel):
+    """Referencia mínima a una factura: lo justo para nombrarla y enlazarla desde otra
+    pantalla, como el historial de costos de un producto (RF-43)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    numero_original: str | None
+    fecha: date | None
+
+
 class FacturaResumen(BaseModel):
     """Fila del listado (RF-37). `lineas_incluidas` son las que movieron inventario: el
     resto está en el documento pero quedó fuera de la entrada (RF-30)."""

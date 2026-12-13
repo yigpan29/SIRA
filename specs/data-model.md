@@ -147,6 +147,14 @@ Las pruebas de reconciliación comprueban que `existencias` = Σ `cantidad`, y q
 ### historial_costo
 `producto_id`, `proveedor_id` (nullable), `entrada_detalle_id` (nullable), `costo_anterior` (nullable: sin costo previo la variación es N/D, RN-13), `costo_nuevo` (`>= 0`; una bonificación puede costar 0, RN-14), `moneda` (siempre `USD`), `tipo` (`NORMAL` \| `PROMOCIONAL`), `fecha` y `estado` (`VIGENTE` \| `REVERTIDO`, def. `VIGENTE`, RN-19).
 
+La variación **no se guarda**: se calcula al leerla, a partir de `costo_anterior` y `costo_nuevo` (RN-13). Tampoco se guarda si la fila actualizó el costo habitual: lo dice `tipo`, porque solo una compra `NORMAL` lo mueve (RN-14). Guardar dos veces lo mismo es pedir que un día se contradigan.
+
+`entrada_detalle_id` es la vía por la que una fila llega a su entrada y a su factura: no hay columnas `entrada_id` ni `factura_id` que puedan quedar desalineadas con la línea.
+
+La issue 07 **no cambia esta tabla**: ya nació con el modelo inicial y la issue 06 la llenaba al confirmar. Esa issue solo añadió su consulta (`GET /productos/{id}/costos`) y su pantalla.
+
+Se guardan **todas** las compras confirmadas, cambie o no el costo: aquí consta lo que se pagó de verdad. Que el historial de variaciones muestre solo los cambios es una condición de la **consulta** (`costo_anterior IS NULL OR costo_anterior <> costo_nuevo`), no una regla de escritura: filtrar al escribir perdería el dato para siempre.
+
 ### auditoria
 `actor_id` (FK → cuenta_acceso, obligatorio), `accion`, `entidad`, `entidad_id`, `valores_anteriores` y `valores_posteriores` (JSONB) y `fecha`. Índices en `fecha`, `accion`, `actor_id` y (`entidad`, `entidad_id`) para los filtros de RF-51. Nunca contiene contraseñas, claves, cookies ni contenido de archivos.
 

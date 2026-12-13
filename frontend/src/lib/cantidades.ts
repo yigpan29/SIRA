@@ -23,29 +23,65 @@ export function normalizarDecimal(texto: string): string {
   return texto.trim()
 }
 
-/** Cantidad escrita por la persona → error en español, o null si es válida. */
-export function errorCantidad(texto: string, { positiva = false } = {}): string | null {
+/** Lo que se cuenta en piezas no se escribe con decimales. */
+const MENSAJE_ENTERO = 'Escribe un número entero, por ejemplo 12.'
+
+/**
+ * Cantidad escrita por la persona → error en español, o null si es válida.
+ *
+ * Con `entera`, solo números enteros: las cantidades de una entrada se cuentan en piezas
+ * (decisión de la dirección del proyecto, 2026-12-13). La columna sigue siendo
+ * NUMERIC(14,4) y el backend sigue admitiendo decimales —lo que la IA leyó de la factura
+ * se presenta tal cual—; lo que no los ofrece es la pantalla que los pide.
+ */
+export function errorCantidad(texto: string, { positiva = false, entera = false } = {}): string | null {
   const valor = texto.trim()
   if (valor === '') return 'Este dato es obligatorio.'
   if (valor.startsWith('-')) return 'No puede ser negativa.'
   if (valor.includes(',')) return MENSAJE_COMA
+  if (entera && /^\d+\.\d+$/.test(valor)) return MENSAJE_ENTERO
   if (!PATRON_CANTIDAD.test(valor)) {
-    return /^\d+(\.\d+)?$/.test(valor)
-      ? 'Admite hasta 10 cifras enteras y 4 decimales.'
-      : 'Escribe un número, por ejemplo 12 o 12.5.'
+    if (!/^\d+(\.\d+)?$/.test(valor)) {
+      return entera ? MENSAJE_ENTERO : 'Escribe un número, por ejemplo 12 o 12.5.'
+    }
+    return 'Admite hasta 10 cifras enteras y 4 decimales.'
   }
   if (positiva && aEscalado(valor) === 0n) return 'Debe ser mayor que 0.'
   return null
 }
 
-/** Factor de conversión (opcional en el formulario): null si es válido o está vacío. */
-export function errorFactor(texto: string): string | null {
+/**
+ * Factor de conversión (opcional en el formulario): null si es válido o está vacío.
+ *
+ * Con `entera`, solo números enteros. El factor responde a «cuántas unidades base trae
+ * una de las de la factura» —doce tubos por fardo, veinticinco sacos por paleta—, y en el
+ * catálogo de SIRA esa cuenta se hace en piezas. Decisión de la dirección del proyecto
+ * (2026-12-13). La columna sigue siendo NUMERIC(14,6) y el backend admite decimales: lo
+ * que no los ofrece es esta pantalla.
+ */
+export function errorFactor(texto: string, { entera = false } = {}): string | null {
   const valor = texto.trim()
   if (valor === '') return null
   if (valor.includes(',')) return MENSAJE_COMA
-  if (!PATRON_FACTOR.test(valor)) return 'Escribe un número con hasta 6 decimales, por ejemplo 12 o 0.5.'
+  if (entera && /^\d+\.\d+$/.test(valor)) return MENSAJE_ENTERO
+  if (!PATRON_FACTOR.test(valor)) {
+    return entera ? MENSAJE_ENTERO : 'Escribe un número con hasta 6 decimales, por ejemplo 12 o 0.5.'
+  }
   if (/^[0.]+$/.test(valor)) return 'Debe ser mayor que 0.'
   return null
+}
+
+/**
+ * Suma `paso` unidades enteras a una cantidad escrita, sin bajar de `minimo`: lo que hace
+ * el contador de la revisión. Conserva los decimales que ya tuviera ("100.5" + 1 =
+ * "101.5"), porque el contador está para ajustar de uno en uno, no para redondear lo que
+ * la persona escribió.
+ */
+export function sumarEntero(texto: string, paso: number, { minimo = '0' } = {}): string {
+  const partida = texto.trim() === '' ? '0' : texto.trim()
+  const suma = aEscalado(partida) + BigInt(paso) * FACTOR
+  const piso = aEscalado(minimo)
+  return desdeEscalado(suma < piso ? piso : suma)
 }
 
 /** "12.5" → 125000n (unidades de 0,0001). Acepta signo negativo (cantidades del libro mayor). */
@@ -100,13 +136,15 @@ export function conUnidad(texto: string, abreviatura: string, opciones?: { conSi
 }
 
 /**
- * Importe o costo en dólares, con al menos 2 decimales y hasta los 4 de la columna:
- * "$12.50", "$0.1234", "-$5.00".
+ * Importe o costo en dólares, redondeado a 2 decimales sin alterar el valor original.
  */
 export function formatearImporte(texto: string): string {
-  const valor = desdeEscalado(aEscalado(texto))
-  const signo = valor.startsWith('-') ? '-' : ''
-  const [entera, decimales = ''] = valor.replace('-', '').split('.')
+  const valor = aEscalado(texto)
+  const absoluto = valor < 0n ? -valor : valor
+  const centavos = (absoluto + 50n) / 100n
+  const signo = valor < 0n && centavos !== 0n ? '-' : ''
+  const entera = (centavos / 100n).toString()
+  const decimales = (centavos % 100n).toString().padStart(2, '0')
   const miles = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${signo}$${miles}.${decimales.padEnd(2, '0')}`
+  return `${signo}$${miles}.${decimales}`
 }

@@ -1,4 +1,4 @@
-"""Servicio único de costos (RN-11 a RN-19, RF-40 a RF-43, AGENTS §5).
+"""Servicio único de costos (RN-11 a RN-19, RF-40 a RF-44, AGENTS §5).
 
 Ninguna otra capa calcula un costo ni escribe en `historial_costo`. El servicio de
 entradas lo invoca al confirmar; la pantalla de revisión usa las mismas funciones para
@@ -24,16 +24,21 @@ Las cuatro reglas que concentran casi todo:
 que el movimiento de inventario, el costo y la auditoría queden juntos o no queden (RN-07).
 """
 
-from dataclasses import dataclass
 from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.models.entrada import Entrada
+from app.models.entrada_detalle import EntradaDetalle
 from app.models.enums import EstadoCosto, TipoCosto
 from app.models.historial_costo import HistorialCosto
 from app.models.producto import Producto
+from app.models.proveedor import Proveedor
 from app.services import auditoria
 
 CERO = Decimal(0)
@@ -62,21 +67,17 @@ class CostoNegativo(Exception):
 
 
 def clasificacion_efectiva(
-    tipo_costo: TipoCosto | None, descuento: Decimal | None
+    tipo_costo: TipoCosto | None, descuento: Decimal | None, promocion_sugerida: bool | None = None
 ) -> TipoCosto | None:
-    """Clasificación con la que se registraría la línea, o `None` si falta decidirla.
+    """Propone promoción si se detectó o hay descuento positivo; la elección humana manda.
 
-    RN-16 dice dos cosas: la persona confirma la clasificación y **un descuento no se
-    considera automáticamente una promoción**. De ahí la regla, decidida por la dirección
-    del proyecto el 2026-12-10: una línea sin descuento es un costo normal, y confirmar la
-    entrada es la confirmación de la persona. Una línea **con** descuento no se clasifica
-    sola: ahí la diferencia entre rebaja y promoción cambia el costo habitual (RN-14), así
-    que se sigue pidiendo que la persona elija.
-
-    Es la única definición de esta regla: requisitos, previsualización y confirmación la
-    consumen (AGENTS §5)."""
+    Confirmar la entrada confirma la clasificación propuesta. Una elección explícita
+    normal/promocional siempre prevalece sobre el valor por omisión.
+    """
     if tipo_costo is not None:
         return tipo_costo
+    if promocion_sugerida is True or (descuento is not None and descuento > CERO):
+        return TipoCosto.PROMOCIONAL
     if descuento is None or descuento == CERO:
         return TipoCosto.NORMAL
     return None
@@ -115,22 +116,13 @@ def impuesto_de(
     base_leida: Decimal | None = None,
     impuesto_leido: Decimal | None = None,
 ) -> Decimal:
-    """Impuesto de una base imponible: el 7 %, salvo lo que la factura leída justifique.
-
-    - Si la base es la misma que la del documento, se respeta el impuesto impreso: el
-      proveedor redondea a su manera y puede diferir en un centavo.
-    - Si la factura cobraba menos del 7 % (exenta del todo o en parte) y la base cambia,
-      el impuesto cambia en la misma proporción.
-    - Una cifra leída por encima del 7 % es una mala lectura y no se usa."""
+    """Respeta el impuesto explícito y su proporción; el 7 % es solo el valor manual por defecto."""
     estandar = (base * TASA_IMPUESTO / CIEN).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
     if impuesto_leido is None or base_leida is None or base_leida <= CERO:
         return estandar
-    maximo = base_leida * TASA_IMPUESTO / CIEN
-    if impuesto_leido > maximo + TOLERANCIA_IMPUESTO:
-        return estandar
     if base == base_leida:
         return impuesto_leido
-    if impuesto_leido > CERO and impuesto_leido >= maximo - TOLERANCIA_IMPUESTO:
+    if abs(impuesto_leido - base_leida * TASA_IMPUESTO / CIEN) <= TOLERANCIA_IMPUESTO:
         return estandar
     return (base * impuesto_leido / base_leida).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
 
@@ -204,10 +196,13 @@ class Variacion:
     diferencia: Decimal | None
     # `None` es `N/D` en la interfaz: sin costo anterior, o anterior cero (RN-13).
     porcentaje: Decimal | None
+    tipo: TipoCosto | None = TipoCosto.NORMAL
 
     @property
     def sentido(self) -> str:
-        """`AUMENTO`, `DISMINUCION`, `IGUAL` o `SIN_REFERENCIA` (RF-40)."""
+        """Una promoción se distingue de las variaciones habituales (RF-40)."""
+        if self.tipo is TipoCosto.PROMOCIONAL:
+            return "PROMOCIONAL"
         if self.diferencia is None:
             return "SIN_REFERENCIA"
         if self.diferencia > CERO:
@@ -217,9 +212,13 @@ class Variacion:
         return "IGUAL"
 
 
-def comparar(costo_anterior: Decimal | None, costo_nuevo: Decimal) -> Variacion:
+def comparar(
+    costo_anterior: Decimal | None, costo_nuevo: Decimal, *, tipo: TipoCosto | None = TipoCosto.NORMAL
+) -> Variacion:
     """Diferencia monetaria y porcentual (RN-13). Sin costo anterior, ambas son `None`:
     el primer costo de un producto no «aumenta» nada (CP-10)."""
+    if tipo is TipoCosto.PROMOCIONAL:
+        return Variacion(costo_anterior, costo_nuevo, None, None, tipo)
     if costo_anterior is None:
         return Variacion(None, costo_nuevo, None, None)
     diferencia = (costo_nuevo - costo_anterior).quantize(ESCALA_COSTO, rounding=ROUND_HALF_UP)
@@ -292,7 +291,7 @@ def registrar(
         producto.costo_habitual = costo_nuevo
     bd.flush()
 
-    variacion = comparar(anterior, costo_nuevo)
+    variacion = comparar(anterior, costo_nuevo, tipo=tipo)
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -314,28 +313,88 @@ def registrar(
     return registro
 
 
-# --- Consulta (RF-43; la issue 07 amplía la presentación) ----------------------------
+# --- Consulta (RF-43, RF-44) --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FiltrosHistorial:
+    """Filtros del historial de costos de un producto (RF-43, RF-44).
+
+    `desde` y `hasta` son **instantes**, no fechas: la columna `fecha` es `timestamptz` y
+    el día que ve la persona depende de su zona horaria, así que es la interfaz la que
+    convierte el día elegido en el instante que lo abre y el que lo cierra (AGENTS §9).
+
+    El rango es semiabierto, `desde <= fecha < hasta`: un día completo son dos medianoches
+    consecutivas. Con un extremo cerrado habría que escribir el último instante del día, y
+    ese instante no existe en una columna continua.
+    """
+
+    tipo: TipoCosto | None = None
+    proveedor_id: int | None = None
+    desde: datetime | None = None
+    hasta: datetime | None = None
+
+
+SIN_FILTROS = FiltrosHistorial()
+
+# Las variaciones normales y todas las compras promocionales, identificadas por su tipo.
+# Una compra normal al mismo costo sigue registrada, pero no añade una variación.
+COSTO_EN_HISTORIAL = or_(
+    HistorialCosto.tipo == TipoCosto.PROMOCIONAL,
+    HistorialCosto.costo_anterior.is_(None),
+    HistorialCosto.costo_anterior != HistorialCosto.costo_nuevo,
+)
+
+
+def _condiciones(producto_id: int, filtros: FiltrosHistorial) -> list[Any]:
+    condiciones: list[Any] = [HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL]
+    if filtros.tipo is not None:
+        condiciones.append(HistorialCosto.tipo == filtros.tipo)
+    if filtros.proveedor_id is not None:
+        condiciones.append(HistorialCosto.proveedor_id == filtros.proveedor_id)
+    if filtros.desde is not None:
+        condiciones.append(HistorialCosto.fecha >= filtros.desde)
+    if filtros.hasta is not None:
+        condiciones.append(HistorialCosto.fecha < filtros.hasta)
+    return condiciones
 
 
 def historial(
-    bd: Session, producto_id: int, *, pagina: int = 1, por_pagina: int = 20
+    bd: Session,
+    producto_id: int,
+    *,
+    filtros: FiltrosHistorial = SIN_FILTROS,
+    pagina: int = 1,
+    por_pagina: int = 20,
 ) -> tuple[list[HistorialCosto], int]:
-    """Costos reales registrados para un producto, del más reciente al más antiguo."""
+    """Variaciones de costo de un producto, de la más reciente a la más antigua.
+
+    Lista variaciones normales y compras promocionales. Las compras normales al mismo
+    costo siguen registradas en `historial_costo`, pero no añaden una variación.
+
+    Solo contiene compras **confirmadas**: una entrada cancelada nunca llegó a escribir
+    aquí, y una línea excluida tampoco (RN-17, CP-07). Trae ya cargados el proveedor y,
+    por la línea de origen, la entrada y su factura, para que la pantalla pueda enlazar
+    al documento sin una consulta por fila.
+
+    Hoy devuelve todas las filas porque todas son `VIGENTE`: nada escribe `REVERTIDO`
+    mientras la reversión de una entrada confirmada (RF-35) no esté implementada. Cuando
+    se implemente, **esta consulta tendrá que distinguir el estado** (RN-19), o un costo
+    revertido se leerá aquí como si siguiera vigente.
+    """
+    condiciones = _condiciones(producto_id, filtros)
     total = (
-        bd.scalar(
-            select(func.count())
-            .select_from(HistorialCosto)
-            .where(HistorialCosto.producto_id == producto_id)
-        )
-        or 0
+        bd.scalar(select(func.count()).select_from(HistorialCosto).where(*condiciones)) or 0
     )
     filas = list(
         bd.scalars(
             select(HistorialCosto)
-            .where(HistorialCosto.producto_id == producto_id)
+            .where(*condiciones)
             .options(
                 selectinload(HistorialCosto.proveedor),
-                selectinload(HistorialCosto.entrada_detalle),
+                selectinload(HistorialCosto.entrada_detalle)
+                .selectinload(EntradaDetalle.entrada)
+                .selectinload(Entrada.factura),
             )
             .order_by(HistorialCosto.fecha.desc(), HistorialCosto.id.desc())
             .offset((pagina - 1) * por_pagina)
@@ -343,3 +402,21 @@ def historial(
         )
     )
     return filas, total
+
+
+def proveedores_del_historial(bd: Session, producto_id: int) -> list[Proveedor]:
+    """Proveedores que aparecen en las variaciones de este producto, por nombre.
+
+    Son las únicas opciones que tiene sentido ofrecer en el filtro: la lista completa de
+    proveedores haría elegir entre decenas que nunca le vendieron este producto. Se
+    excluyen los que solo le vendieron al mismo costo normal, porque filtrar por ellos no
+    devolvería ninguna fila (`COSTO_EN_HISTORIAL`)."""
+    return list(
+        bd.scalars(
+            select(Proveedor)
+            .join(HistorialCosto, HistorialCosto.proveedor_id == Proveedor.id)
+            .where(HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL)
+            .distinct()
+            .order_by(Proveedor.nombre_comercial)
+        )
+    )

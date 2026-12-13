@@ -36,7 +36,7 @@ export function GestionCatalogos({ abierto, alCerrar }: { abierto: boolean; alCe
       abierto={abierto}
       alCerrar={alCerrar}
       ancho="amplio"
-      titulo="Categorías y unidades de medida"
+      titulo="Categorías y medidas"
       descripcion="Desactivar no borra: los productos que ya las usan las conservan, pero no se ofrecen para productos nuevos."
     >
       {abierto && (
@@ -57,10 +57,10 @@ export function GestionCatalogos({ abierto, alCerrar }: { abierto: boolean; alCe
               className={estilos.pestana}
               onClick={() => setPestana('unidades')}
             >
-              Unidades de medida
+              Medidas
             </button>
           </div>
-          <section className={estilos.panel} aria-label={pestana === 'categorias' ? 'Categorías' : 'Unidades de medida'}>
+          <section className={estilos.panel} aria-label={pestana === 'categorias' ? 'Categorías' : 'Medidas'}>
             {pestana === 'categorias' ? <Categorias /> : <Unidades />}
           </section>
         </div>
@@ -147,7 +147,7 @@ function Unidades() {
   const crear = async (evento: FormEvent) => {
     evento.preventDefault()
     const encontrados = {
-      nombre: nombre.trim() ? undefined : 'Escribe el nombre de la unidad.',
+      nombre: nombre.trim() ? undefined : 'Escribe el nombre de la medida.',
       abreviatura: abreviatura.trim() ? undefined : 'Escribe la abreviatura.',
     }
     setErrores(encontrados)
@@ -155,7 +155,7 @@ function Unidades() {
     setGuardando(true)
     try {
       const creada = await crearUnidad(nombre.trim(), abreviatura.trim())
-      avisar({ tono: 'exito', mensaje: 'Unidad creada', detalle: `${creada.nombre} (${creada.abreviatura})` })
+      avisar({ tono: 'exito', mensaje: 'Medida creada', detalle: `${creada.nombre} (${creada.abreviatura})` })
       setNombre('')
       setAbreviatura('')
       consulta.recargar()
@@ -168,21 +168,21 @@ function Unidades() {
 
   return (
     <>
-      <form className={estilos.alta} onSubmit={crear} noValidate aria-label="Nueva unidad de medida">
-        <Campo etiqueta="Nueva unidad" error={errores.nombre}>
+      <form className={estilos.alta} onSubmit={crear} noValidate aria-label="Registrar medida">
+        <Campo etiqueta="Nueva medida" error={errores.nombre}>
           <EntradaTexto value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={50} placeholder="Por ejemplo, Saco" />
         </Campo>
         <Campo etiqueta="Abreviatura" error={errores.abreviatura}>
           <EntradaTexto value={abreviatura} onChange={(e) => setAbreviatura(e.target.value)} maxLength={20} placeholder="sco" />
         </Campo>
         <Boton type="submit" variante="primario" cargando={guardando} className={estilos.botonAlta}>
-          Crear unidad
+          Crear medida
         </Boton>
       </form>
-      {errores.general && <Alerta tono="error" titulo="No se creó la unidad">{errores.general}</Alerta>}
+      {errores.general && <Alerta tono="error" titulo="No se creó la medida">{errores.general}</Alerta>}
       <ListaCatalogo
         consulta={consulta}
-        vacio="Todavía no hay unidades de medida. Crea al menos una para registrar productos."
+        vacio="Todavía no hay medidas. Crea al menos una para registrar productos."
         renderFila={(u: UnidadMedida) => (
           <FilaEditable
             key={u.id}
@@ -194,12 +194,12 @@ function Unidades() {
             ]}
             alGuardar={async (valores) => {
               await actualizarUnidad(u.id, { nombre: valores.nombre, abreviatura: valores.abreviatura })
-              avisar({ tono: 'exito', mensaje: 'Unidad actualizada', detalle: valores.nombre })
+              avisar({ tono: 'exito', mensaje: 'Medida actualizada', detalle: valores.nombre })
               consulta.recargar()
             }}
             alCambiarActivo={async () => {
               await actualizarUnidad(u.id, { activo: !u.activo })
-              avisar({ tono: 'exito', mensaje: u.activo ? 'Unidad desactivada' : 'Unidad reactivada', detalle: u.nombre })
+              avisar({ tono: 'exito', mensaje: u.activo ? 'Medida desactivada' : 'Medida reactivada', detalle: u.nombre })
               consulta.recargar()
             }}
           />

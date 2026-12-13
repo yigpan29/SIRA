@@ -133,3 +133,64 @@
   justify-content: center;
   text-align: center;
 }
+
+/* ---- Contador: «−  cifra  +» ----
+
+   Cantidades y factores se corrigen casi siempre de uno en uno —una caja de más, un
+   tubo de menos— y escribirlos entero para cambiar un dígito es trabajo de sobra. Los
+   dos pasos flanquean la cifra en lugar de apilarse a un lado: así la casilla sigue
+   siendo la casilla rellenada a mano del albarán, con dos marcas a los lados, y no un
+   control de formulario web.
+
+   En reposo las marcas van en el gris del filete: en cuarenta renglones son ochenta
+   botones, y ninguno debe competir con las cifras. Toman tinta al acercarse a su
+   casilla, que es cuando sirven. */
+
+.conContador .control {
+  justify-content: center;
+  gap: 0;
+}
+
+.paso {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  color: var(--linea-fuerte);
+  cursor: pointer;
+  transition: color var(--duracion-corta), background-color var(--duracion-corta);
+}
+
+.conContador:hover .paso:not(:disabled),
+.conContador:focus-within .paso:not(:disabled) {
+  color: var(--grafito-suave);
+}
+
+.paso:hover:not(:disabled) {
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco);
+}
+
+.paso:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.paso:disabled {
+  color: var(--linea);
+  cursor: default;
+}
+
+/* Los dos pasos van pegados a la cifra, no en los extremos de la columna: cuando la
+   tabla tiene sitio de sobra, el trío se queda junto y centrado bajo su encabezado. */
+.conContador .entrada {
+  flex: 0 1 4.25rem;
+  width: auto;
+  padding-inline: 2px;
+}

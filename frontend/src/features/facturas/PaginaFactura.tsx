@@ -255,7 +255,7 @@ function TablaLineasFactura({ lineas }: { lineas: LineaFactura[] }) {
     },
     {
       clave: 'neto',
-      encabezado: 'Costo neto por unidad base',
+      encabezado: 'Costo neto por medida base',
       alineacion: 'fin',
       celda: (linea) =>
         linea.costo_neto ? (

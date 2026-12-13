@@ -45,6 +45,7 @@ export function InsigniaPendienteLectura() {
 
 /** Insignia de la variación: siempre con texto e icono, nunca solo color (PRD §11). */
 export function InsigniaVariacion({ variacion }: { variacion: VariacionCosto }) {
+  if (variacion.sentido === 'PROMOCIONAL') return null
   if (variacion.sentido === 'SIN_REFERENCIA') {
     return (
       <Insignia tono="info" icono={<Minus />}>

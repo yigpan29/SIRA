@@ -970,3 +970,230 @@ Decisiones y por qué:
 - **Resultado:** el backend calcula el código previsto con la misma regla que la confirmación; con número la entrada manual lleva factura (fecha opcional) y sin número queda sin factura, con motivo (RN-10). Sin migración.
 - **Evidencia:** pytest backend 619 superadas; Vitest 490 superadas; `tsc -b` y `oxlint` sin errores; probado en el navegador sobre una copia aislada con datos ficticios (se previó CEM-005 y la confirmación asignó CEM-005).
 - **Revisión humana:** pendiente. Validar que la fecha sea opcional en una factura escrita a mano.
+
+## 2026-12-12 — Issue 07: Control e historial de costos
+
+**Rama:** `issue-07-costos` · **Dirección del proyecto:** responsable humana del repositorio. · **Requisitos:** RF-40 a RF-44, RN-11 a RN-19.
+
+**Punto de partida.** El servicio de costos y la escritura en `historial_costo` ya existían: la issue 06 no podía confirmar una entrada sin ellos. La issue 07 añade el **lado de consulta** —`GET /productos/{id}/costos` y la sección Variaciones de costo en la ficha del producto— y revisa que las reglas que la 06 dejó escritas se cumplan de verdad. Sin migración: la tabla no cambió.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Lectura del PRD §6 y §7.4, de la issue #7 en GitHub y de lo implementado en las issues 04 a 06. Inventario de qué faltaba realmente | Casi todas las reglas de negocio de la issue ya estaban aplicadas en `services/costos.py`; faltaban la consulta del historial, sus filtros y su pantalla | Pendiente: revisión del PR |
+| 2 | Claude Code, sesión principal, con la skill `architecture-patterns` | Arquitectura | Decidir dónde viven la consulta y sus contratos sin crear un módulo de costos | Lado de lectura en `services/costos.py` (donde ya estaba `historial`), contratos en `schemas/costos.py` como hoja del grafo de dependencias, y la traducción `Variacion → VariacionSalida` en `api/presentacion.py` | Pendiente |
+| 3 | Claude Code, sesión principal | Desarrollo | Backend: `FiltrosHistorial`, `historial(...)` con carga anticipada de proveedor, entrada y factura, `proveedores_del_historial(...)`, `FacturaBreve`, `CostoHistoricoSalida`, `HistorialCostosSalida` y el endpoint | Código y 24 pruebas nuevas en `test_historial_costos_api.py` | Pendiente |
+| 4 | Claude Code, sesión principal, con la skill `frontend-design` | Desarrollo | Frontend: sección Variaciones de costo en la ficha del producto, con pestañas por tipo, filtros de proveedor y fechas, y la variación presentada con palabra e icono | `HistorialCostos.tsx` y 11 pruebas; reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas, sin duplicar presentación | Pendiente |
+| 5 | Claude Code, sesión principal | Pruebas / QA | Suite completa de backend y frontend; verificación manual en el navegador y en PostgreSQL con los datos reales de la verificación de la issue 06, ampliados con dos compras escritas a mano | Ver «Evidencia». Se detectó y corrigió que la columna Origen (el enlace a la factura) se ocultaba al estrecharse la tabla | — |
+| 6 | Subagente de Claude Code (general-purpose, Claude Opus 5), en modo solo lectura | Revisión de código | Revisión independiente del diff frente al PRD, AGENTS, seguridad y alcance | 0 bloqueantes, 1 importante y 4 menores (detalle abajo) | — |
+| 7 | Claude Code, sesión principal | Desarrollo | Corrección de los cinco hallazgos y nuevas pruebas para cada uno | Ver la tabla de hallazgos | Pendiente |
+| 8 | Claude Code, sesión principal | Desarrollo | Resolución de la decisión escalada: el historial pasa a listar **solo los cambios de precio**, sin dejar de registrar ninguna compra | Condición `CAMBIO_DE_COSTO` en la consulta del servicio y en las opciones de su filtro; la sección se llama ahora «Variaciones de costo» y dice que las compras al mismo costo quedan en el historial de entradas. 2 pruebas de API nuevas, 1 reescrita | Pendiente |
+
+### Uso de las skills
+
+- **`architecture-patterns`.** Se aplicó al decidir dónde poner los contratos y la traducción del cálculo. El primer intento puso un constructor `VariacionSalida.de(...)` en `schemas/entradas.py`, que importaba `app.services.costos` bajo `TYPE_CHECKING`; `tests/test_arquitectura.py` lo rechazó, porque analiza el código con `ast` y no le importa que el import sea solo de tipos. **La regla de dependencias de la skill encontró el error antes que ninguna persona.** La traducción se movió a `api/presentacion.py`: la capa de API es la única que ve a los contratos y a los servicios a la vez. También se consideró mover las consultas del historial a `repositories/costos.py` y **se decidió no hacerlo**: `historial` ya vivía en el servicio desde la issue 06 y varios servicios del proyecto consultan directamente cuando la consulta es parte de la regla; moverlo habría sido churn sin requisito detrás.
+- **`frontend-design`.** SIRA ya tiene una identidad decidida y documentada en `specs/interfaz.md` («albarán de almacén», tinta azul calco, DIN para las cifras). La skill dice que las indicaciones del encargo mandan, así que no se inventó un lenguaje visual nuevo: se aplicó el que hay. La única decisión de énfasis fue dar al costo pagado la cifra en DIN —es el dato que se viene a buscar— y dejar todo lo demás sobrio, con la variación en una insignia con palabra e icono, nunca solo color (PRD §11).
+
+### Hallazgos de la revisión de código y su resolución
+
+| Hallazgo | Severidad | Resolución |
+|---|---|---|
+| `desde`/`hasta` aceptaban un instante **sin zona horaria**, que PostgreSQL interpretaba con la zona de la sesión: la ventana podía salir desplazada 5 horas sin error visible | Importante | Corregido: los dos parámetros son `AwareDatetime`; sin zona, `422`. Prueba `test_un_instante_sin_zona_horaria_se_rechaza` |
+| El rango era cerrado con `23:59:59.999` y la columna tiene microsegundos: una fila en los últimos 999 µs del día quedaba fuera | Menor | Corregido: rango **semiabierto** (`desde <= fecha < hasta`) y `finDelDiaLocal` devuelve la medianoche del día siguiente. Pruebas en `fechas.test.ts` y en las dos suites |
+| `textoDiferencia` volvía a decidir «no hubo cambio» comparando el importe con cero, en vez de usar el `sentido` que ya calcula el backend | Menor | Corregido: usa `sentido === 'IGUAL'`. Una sola definición de la regla (AGENTS §5) |
+| Cuando se implemente la reversión (RF-35), esta consulta devolverá los costos `REVERTIDO` como si siguieran vigentes, y el aviso solo estaba en el spec | Menor | Corregido: el aviso está ahora en el docstring de `historial()`, que es donde lo leerá quien toque el servicio |
+| El backend no rechazaba `desde > hasta`; la interfaz sí lo impedía | Menor | Corregido: `422` en el campo `hasta`. La misma regla en las dos capas, con el backend como autoridad (AGENTS §6) |
+
+### Evidencia (salidas reales)
+
+- Backend: `643 passed in 304.72s` (`pytest -q` contra PostgreSQL real; 24 de ellas nuevas, en `test_historial_costos_api.py`).
+- Frontend: `504 passed` en 44 archivos (Vitest), `tsc -b`, `oxlint` y `vite build` sin errores.
+- **PostgreSQL**, producto n.º 45 tras dos compras escritas a mano: la promocional (2 cajas de 10 a 30.00 → **3.0000** por unidad base) quedó en `historial_costo` como `PROMOCIONAL` y **`producto.costo_habitual` siguió en 4.1000**; la normal al mismo costo quedó con `sentido IGUAL`. Existencias finales 52.0000, reconciliadas con el libro mayor.
+- **API real**, `GET /productos/45/costos`: `tipo=NORMAL` → 3, `tipo=PROMOCIONAL` → 1, `proveedor_id=2` → 1, `proveedor_id=10` → 3, rangos y combinaciones correctos, `pagina=2&por_pagina=2` → las dos más antiguas. `404` para un producto inexistente, `422` para un tipo inválido, `401` sin sesión.
+- **Navegador** (`http://127.0.0.1:8080/productos/45`, pila completa en Docker): la tabla muestra las compras con su origen; el enlace «T-00981 · 12 de diciembre de 2026» abre `/facturas/11`; la pestaña «Promociones» deja una fila; un producto sin compras muestra su estado vacío sin filtros.
+
+#### Tras la decisión de la dirección (solo cambios de precio)
+
+- **PostgreSQL / API, producto n.º 45:** `historial_costo` conserva **4** filas (la n.º 25 es la compra a 4.1000 con el habitual ya en 4.1000) y `GET /productos/45/costos` devuelve **3**. La compra sigue entera: entrada n.º 17 `CONFIRMADA`, línea n.º 50, 5 und a 4.1000.
+- **Filtros, vueltos a comprobar:** `tipo=NORMAL` → 2, `tipo=PROMOCIONAL` → 1, `proveedor_id=10` → 2, `proveedor_id=2` → 1, `desde=2026-12-13T00:00:00Z` → 2, `pagina=2&por_pagina=2` → la más antigua.
+- **Navegador:** la sección dice «Variaciones de costo» y «3 variaciones», mientras el libro mayor que tiene debajo sigue mostrando las **4** entradas en la misma pantalla; con «Desde 14/12/2026», «0 variaciones» y «Ninguna variación coincide»; un producto sin compras muestra «Sin variaciones de costo».
+
+### Observaciones
+
+- **Decisión de la dirección (2026-12-12), resuelta.** Sobre «si el costo no cambia, evitar generar registros de variación innecesarios», la dirección resolvió: **se mantiene el registro de todas las compras**, porque forman parte del historial de entradas, **y el historial de variaciones muestra únicamente los cambios de precio**, con costo anterior, nuevo, diferencia, fecha y proveedor. Implementado como una condición de **consulta**, no de escritura (`costo_anterior IS NULL OR costo_anterior <> costo_nuevo`): filtrar al escribir perdería para siempre el dato de qué se pagó. No se añadió tabla ni campo; la lista se arma con los registros de compra que ya existían, como pidió la dirección. La primera compra se mantiene en la lista porque es la que explica de dónde salió el costo habitual (RN-15); la insignia «Sin cambio» sigue viva en la revisión de una entrada, donde sí hace falta avisar de que el costo no se movería.
+- La segunda frase de RN-19 (recuperar el último costo normal al revertir una entrada) no se implementó: depende de RF-35, que es complementario y no se pidió aquí.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+## 2026-12-13 — Issue 07: lo reconocido no se vuelve a preguntar, y la variación en la tabla de revisión
+
+**Rama:** `issue-07-costos` · **Pedido de la dirección del proyecto**, en dos mensajes: (1) «si en la entrada ya sabe cuál es el proveedor, que elija ese o lo pueda cambiar; no hace falta confirmar de nuevo»; (2) asociación automática del producto cuando la coincidencia es confiable, indicador compacto de variación de costo junto al costo, detalles desplegables por fila y tabla compacta, reutilizando componentes y sin salirse del alcance.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Arquitectura | Decidir **dónde** se escribe lo que el catálogo reconoce, sin romper RN-01 ni la regla de que las coincidencias se calculan al consultar | Se escribe al **leer el documento** y al **elegir el proveedor a mano**, nunca al consultar la revisión: si se escribiera en la consulta, quitar una asociación sería imposible porque la siguiente consulta la repondría | Pendiente: revisión del PR |
+| 2 | Claude Code, sesión principal | Desarrollo | Backend: `_preseleccionar_proveedor` y `asociar_productos_reconocidos` en `services/entradas.py`, y la llamada desde `_aplicar_proveedor` en `services/borradores.py` | Ambas quedan en la auditoría de la lectura (`proveedor_preseleccionado`, `productos_asociados`). 11 pruebas de API nuevas | Pendiente |
+| 3 | Claude Code, sesión principal, con la skill `frontend-design` | Desarrollo | Frontend: marca compacta de variación bajo el costo unitario y detalle desplegable con las cuatro cifras y el enlace al historial | `MarcaVariacion` y `DetalleCosto` en `TablaRevision.tsx`, sobre los componentes que ya existían (`Insignia`, `InsigniaVariacion`, `presentacionCosto`). Ninguna columna nueva. 3 pruebas nuevas, 2 actualizadas | Pendiente |
+| 4 | Claude Code, sesión principal | Pruebas / QA | Suites completas y verificación en el navegador sobre la entrada n.º 15 (factura real de TUBOTEC ya cargada, 5 líneas) | Ver «Evidencia» | — |
+
+### Uso de las skills
+
+- **`frontend-design`.** La identidad de SIRA ya está decidida (`specs/interfaz.md`); la skill dice que el encargo manda, así que no se inventó nada nuevo. Las dos decisiones de criterio: **no añadir columna** —el encargo lo pedía expresamente y una columna de variación habría estrechado las ocho que ya hay—, y **no dibujar nada cuando el costo no se movió**, que es lo que hace que las marcas visibles sean exactamente las filas que hay que mirar. El color solo acompaña: la flecha y el signo dicen lo mismo (PRD §11). La marca es además el botón que despliega la fila, para no añadir un segundo gesto donde ya había uno.
+
+### Decisiones de criterio
+
+- **«Nuevo» en la fila, «Primer costo» en el detalle.** La dirección pidió «Nuevo» para el producto sin costo anterior. En la columna del costo se escribe así, que es donde se lee; al desplegar, la insignia conserva el término que usa el resto de SIRA («Primer costo», el mismo del historial del producto), para que las dos pantallas se nombren igual.
+- **Un producto desactivado no se asocia solo:** no puede recibir existencias, y asociarlo dejaría la línea con un requisito imposible de cumplir sin reactivarlo.
+- **Lo ya decidido manda:** un proveedor o un producto elegido a mano, o una propuesta de alta, sobreviven a una nueva lectura del documento.
+
+### Evidencia (salidas reales)
+
+- Backend: `655 passed in 312.89s` (`pytest -q` contra PostgreSQL real; 11 nuevas en `test_entradas_api.py`, que pasa de 59 a 70).
+- Frontend: `507 passed` en 44 archivos (Vitest), `tsc -b` y `oxlint` sin errores.
+- **Navegador** (`http://127.0.0.1:8080/entradas/15`, pila completa en Docker, 1440×900), con la factura real de TUBOTEC de 5 líneas que la dirección mostró en su captura:
+  - Antes: «Elige el proveedor de la factura…» y las 4 primeras líneas pidiendo «Elegir», con «Sugerido: GEN-006 · …» y «Sugerido: ELE-005 · …» al lado.
+  - Al elegir TUBOTEC, S.A. del catálogo: las líneas 3, 4 y 5 quedan asociadas con su producto enlazado y el botón «Cambiar»; los contadores pasan de «4 pendientes · 1 lista» a **«2 pendientes · 3 listas»**, y los requisitos se reducen a «Completa los datos de 2 líneas: 1 y 2», que son las que no están en el catálogo.
+  - Marcas de variación en la columna del costo: `↗ +4,57 %` y `↗ +4,92 %` en rojo, `↘ −5,37 %` en verde; las líneas 1 y 2, sin producto, no llevan marca.
+  - Al pulsar la marca de la línea 5: `COSTO ANTERIOR $4.10 · COSTO NUEVO $3.88 · DIFERENCIA -$0.22 · VARIACIÓN «Baja −5.37 %» · HISTORIAL «Ver el historial de costos»`, junto a existencias `52 → 62 und`. El enlace abre `/productos/45#titulo-variaciones-costo` con la sección Variaciones de costo a la vista.
+- La verificación dejó la entrada n.º 15 con su proveedor elegido y tres líneas asociadas: es el resultado de usar la pantalla, no un dato inventado, y se deshace desde la misma pantalla.
+
+### Observaciones
+
+- Las entradas **ya leídas** antes de este cambio no se rellenan solas: la preselección ocurre al leer el documento. En una entrada ya leída basta con elegir el proveedor, que es lo que además asocia sus líneas.
+- Sin migración y sin campos nuevos: solo se escriben antes `entrada.proveedor_id` y `entrada_detalle.producto_id`, que ya existían.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+## 2026-12-13 — Issue 07: contador en cantidad y factor, factor entero y cajón de detalles
+
+| Agente / herramienta | Tarea | Resultado | Revisión humana |
+|---|---|---|---|
+| Claude Opus 5 (Claude Code) | Contador «− cifra +» en cantidad y factor, dentro de `CampoRevision` | Prop `contador` sobre el campo existente; sin componente nuevo ni lógica de guardado duplicada | Pendiente |
+| Claude Opus 5 (Claude Code) | Factor entero en la interfaz | `errorFactor(texto, { entera })` y `sumarEntero` en `lib/cantidades.ts`, con pruebas unitarias | Pendiente |
+| Claude Opus 5 (Claude Code), skill `frontend-design` | Cajón de detalles de la línea | Una sola tira de casillas; notas de la línea arriba, alineadas a la izquierda | Pendiente |
+
+**Skill utilizada:** `frontend-design`, dentro de la identidad ya fijada en `specs/interfaz.md` (albarán de almacén, tinta azul calco, DIN para las cifras). No se propuso paleta ni tipografía nuevas: el encargo era reparar una parte de un sistema vivo, no darle otra voz.
+
+### Decisiones de criterio
+
+- **El contador vive en `CampoRevision`, no en un componente nuevo.** El guardado al salir, la validación local, el error en español y la sincronización con el valor del servidor ya estaban resueltos ahí (AGENTS §12: no duplicar).
+- **Un paso guarda al instante.** Pulsar «+» ya es la decisión; pedir además que se salga del campo sería pedirla dos veces. Lo tecleado a mano sigue guardándose al salir.
+- **El factor entero es de pantalla, no de esquema.** La columna sigue siendo `NUMERIC(14,6)` y el backend sigue admitiendo decimales. No hubo migración ni cambio de regla de negocio.
+- **La cantidad no se volvió entera.** Hay productos que se reciben en metros y en kilos —la propia suite cubre una entrada manual de `100.5 m`—, así que el contador suma y resta de uno en uno conservando los decimales que ya tuviera. Queda dicho a la dirección por si quería lo contrario.
+- **Tres «faltan datos» no son información.** Con la línea sin producto, el cajón dice una sola vez qué falta hacer, en el sitio donde irán las cifras.
+
+### Evidencia (salidas reales)
+
+- Frontend: `511 passed` en 44 archivos (Vitest); `RevisionCorreccion.test.tsx` pasa de 45 a 49 y `lib/cantidades.test.ts` de 31 a 39. `tsc -b` y `oxlint` (`exit=0`) sin errores. `vite build`: `dist/assets/index-CVp4n9Kt.js 477.65 kB`.
+- Una ejecución anterior de `npm test` falló en una prueba del listado de productos («2 productos») y pasó al repetirla sin tocar nada: inestabilidad de esa prueba, ajena a este cambio.
+- **Navegador** (`http://127.0.0.1:8080/entradas/15`, pila completa en Docker, 1440×900), misma factura real de TUBOTEC:
+  - Cada renglón muestra `− 20 +` en cantidad y `− 1 +` en factor, en gris de filete.
+  - Pulsar «Sumar 1: Cantidad de la línea 3»: la cantidad pasa de 10 a 11, el importe de `$38.90` a `$42.79`, las existencias previstas de `10 → 20` a `10 → 21` y el total de la tabla de `$128.90` a `$132.79`. Pulsar «Restar 1» lo devuelve todo a su sitio, que es como quedó la entrada.
+  - Los diez botones «Restar 1: Factor de conversión…» de las cinco líneas están deshabilitados con el factor en 1; los de cantidad, no.
+  - Línea 1 (sin producto): el cajón es una sola tira con `FALTA EL PRODUCTO · «Elígelo para ver el costo habitual y las existencias de esta línea»` y `DESCUENTO · No legible`, con la nota de línea excluida y la observación de la IA encima, alineadas a la izquierda.
+  - Línea 3 (con producto): `COSTO ANTERIOR $3.72 · COSTO NUEVO $3.89 · DIFERENCIA +$0.17 · VARIACIÓN «Sube +4.57 %» · HISTORIAL · EXISTENCIAS 10 → 20 und · DESCUENTO No legible · FACTOR DE ESTE PROVEEDOR 1`.
+
+### Observaciones
+
+- Sin migración, sin dependencias nuevas y sin tocar el backend.
+- Los commits y el PR los realiza la responsable del proyecto. La IA no hizo commits.
+
+### Añadido el mismo día: la cantidad también es entera
+
+La dirección respondió que sí a la pregunta abierta arriba: la cantidad se cuenta en piezas igual que el factor.
+
+- `errorCantidad(texto, { positiva, entera })`, aplicado en la tabla de revisión y en el alta manual de una línea, con el mismo aviso que el factor. Sin migración: la columna sigue siendo `NUMERIC(14,4)` y el backend sigue admitiendo decimales, así que lo leído de la factura se presenta tal cual y solo se rechaza lo que se escribe a mano.
+- **Consecuencia conocida y aceptada:** un producto que se recibe en metros o en kilos ya no admite `100.5` en estas pantallas. La prueba que cubría ese caso (`permite elegir proveedor y añadir metros…`) ahora comprueba que `100.5` se rechaza y que `100` se acepta.
+- Al ensanchar la ventana, los dos pasos del contador se iban a los extremos de la columna: la casilla ya no se estira a todo el ancho (`flex: 0 1 4.25rem`), así que «− 200 +» se queda junto y centrado.
+
+**Evidencia:** `522 passed` en 44 archivos (Vitest), `tsc -b` y `oxlint` (`exit=0`) sin errores. En el navegador, escribir `10.5` en la cantidad de la línea 3 de la entrada n.º 15 deja el aviso «Escribe un número entero, por ejemplo 12» bajo la casilla, el importe sin recalcular (`$38.90`) y el subtotal intacto (`$128.90`): no se envió nada.
+
+### Añadido el mismo día: el cajón reparte el renglón en dos mitades
+
+La dirección observó que el despliegue de una línea quedaba «muy largo» y pidió distribuir mejor el espacio.
+
+- `.detalles` pasa de rejilla apilada a fila: las notas a la izquierda (`flex: 1 1 26ch`, hasta 62ch), la tira de cifras a su derecha. Sin notas la tira se queda centrada; cuando no caben en una fila se apilan, como en pantallas estrechas.
+- La tira respira un punto menos (`padding` de `--e-3` a `--e-2` arriba y abajo, y `--e-3` a `--e-2` en cada casilla), con lo que las ocho casillas de una línea con producto caben en un solo renglón.
+
+**Evidencia:** medido en el navegador con el DOM, a 1440 px de ancho y con la entrada n.º 15 abierta, el despliegue de la línea 1 baja de 140 px a 94 px de alto y el de la línea 3 (ocho casillas) de 158 px a 107 px. A 900 px la tabla sigue desplazándose en horizontal y las dos mitades se apilan sin solaparse. `oxlint` sin errores, `50 passed` en `RevisionCorreccion.test.tsx` y `vite build` correcto (`index-8oOnKSwu.js 477.75 kB`).
+
+## 2026-12-13 — Barra superior fija
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Fijar la barra superior al desplazar, a pedido de la dirección | `position: sticky; top: 0` en `.barra` de `LayoutPrincipal.module.css`, con fondo propio (`--cemento`), filete inferior y `z-index: 10` |
+
+**Decisión:** `z-index: 10` deja la barra por debajo del velo (20) y del panel del menú móvil (30), que deben cubrirla, y por encima de la hoja. El fondo explícito es necesario porque la hoja de papel pasa por debajo al desplazar.
+
+**Evidencia real:** en el navegador, con la entrada n.º 15 abierta a 1440×800, tras `window.scrollTo(0, 1200)` la barra devuelve `getBoundingClientRect().top = 0` con `scrollY = 908` (fin del documento), y se ve en la captura. A 420×760, con `scrollY = 900`, la barra sigue en `top = 0`; al abrir el menú, el panel y el velo la cubren. El panel de alertas de la campana sigue abriéndose por encima del contenido. `oxlint` sin errores, `23 passed` en `LayoutPrincipal.test.tsx`, `vite build` correcto (`index-BfU05fQ5.js 477.96 kB`).
+
+**Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: la factura escaneada de Mafesa se leía mal
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Diagnosticar la lectura de `Mafesa2.pdf` (entrada n.º 18) y mejorar el prompt | Instrucciones y descripciones del esquema reescritas en `mcp-server/app/contrato.py`; `OPENAI_ESFUERZO_RAZONAMIENTO` nuevo; 3 pruebas añadidas |
+
+**Diagnóstico, cotejando el PDF con lo extraído.** La factura es un escaneo en el que el bloque de cifras está impreso medio renglón más alto que las descripciones. Tres fallos sistemáticos: (1) el `importe` de las trece líneas era el precio de **una** unidad (columna «Pr c/Desc»), no el de la línea (línea 1: `1.95` en vez de `46.80`); (2) el `costo_unitario` era el precio de lista, con el descuento perdido; (3) las cifras se emparejaban con la descripción de otra fila a partir de la cuarta línea. Además, la moneda quedaba en `null` por estar impresa como `B/.`.
+
+**Qué se cambió.** Reglas nuevas sobre las columnas de precio, sobre no contar el descuento dos veces, sobre emparejar por orden y no por altura, una comprobación por fila con un ejemplo resuelto y otra del documento entero; la moneda a partir del símbolo; los códigos carácter por carácter. Parámetro `reasoning.effort` configurable.
+
+**Resultados reales, con cinco lecturas de la misma factura (entrada n.º 18, `gpt-5.4-mini`):**
+
+- Corregido y estable: moneda `PAB`; el costo unitario pasa a ser el ya descontado; el importe deja de ser el precio de una unidad (línea 1: `24 × 1.95 = 46.80`); el descuento ya no se duplica (va `null` con el porcentaje en `observaciones`).
+- **No corregido:** el emparejamiento de filas. En la última lectura, 4 de 13 líneas coinciden con el documento y la suma de los importes da `231.00` frente al neto impreso `245.06`. Entre lecturas, los resultados varían.
+- Con `effort=high` la llamada superó los 150 s y se cortó por tiempo; con topes de salida de 8000 y 20000 tokens la respuesta volvió «incompleta» (el razonamiento consume el mismo tope). Valores de trabajo: `medium`, 48000 tokens, 150 s.
+- `pytest` del servidor MCP: `24 passed`.
+
+**Conclusión para la dirección:** el prompt no compensa la resolución con la que el modelo ve un escaneo. El siguiente paso propuesto es convertir las páginas del PDF a imagen de alta resolución antes de enviarlas, lo que revisaría la decisión AGENTS §13.1. **Pendiente de aprobación.**
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con la última lectura, que todavía tiene líneas mal emparejadas; hay que corregirlas a mano antes de confirmarla.
+
+**Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: el descuento de la línea vuelve a recogerse
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | A pedido de la dirección: recoger el descuento de cada línea, venga en porcentaje o en dinero | Reglas 1, 6, 7, 8 y 9 y las descripciones del esquema reescritas en `mcp-server/app/contrato.py`; 1 prueba añadida (`25 passed`) |
+
+**Por qué.** La corrección anterior dejaba `descuento` en `null` siempre que el precio transcrito ya estuviera descontado, que es como viene impreso en esta factura. Era correcto para no restar dos veces, pero perdía el dato: el descuento de la fila no quedaba registrado en ninguna parte salvo como texto en `observaciones`.
+
+**Qué se cambió.** El `costo_unitario` pasa a ser el precio de una unidad **antes** del descuento de la fila; el `descuento` es siempre un importe en dinero de la línea entera, y el `importe` es `cantidad × costo_unitario − descuento`, que es exactamente lo que calcula `importe_neto` en `services/costos.py`. Cuando la factura imprime el descuento en porcentaje, el modelo lo convierte sobre las cifras de esa misma fila y anota el porcentaje en `observaciones`; cuando imprime dos precios, es `cantidad × (lista − descontado)`. La regla 1 deja constancia de que esas son las dos únicas cuentas que se le piden al modelo.
+
+**Resultado real (entrada n.º 18, `Mafesa2.pdf`, una lectura con `gpt-5.4-mini`, cotejada con el PDF renderizado a 200 dpi):**
+
+- **El descuento funciona.** De las cinco filas que la factura descuenta, las tres que el modelo emparejó bien salieron correctas y coherentes: línea 1 (24 × 2.15 − 4.80 = 46.80, con `promocion_sugerida: true` porque la fila dice «OFERTA»), PIQUETA (2 × 13.55 − 2.71 = 24.39, observación «Descuento impreso: 10.00%») y PISTOLA (6 × 0.69 − 0.42 = 3.72, «9.90%»). Las otras dos filas con descuento (GUANTE 10.02 %, PINZA 10.00 %) se perdieron porque esas líneas siguen mal emparejadas.
+- **El emparejamiento sigue sin arreglarse**, como ya se reportó: 5 de 13 líneas coinciden con el documento (1, 2, 3, 12 y 13; el bloque 4–11 va corrido una fila) y la suma de los importes da `223.99` frente al neto impreso `245.06`.
+- **El «Total Descuento: 10.16» del documento** es el resumen de los descuentos ya aplicados en las filas, no un descuento adicional. `_descuento_global` lo neutraliza cuando las líneas cuadran: comprobado en el contenedor del backend con las cifras reales del papel (suma `245.08`, descuento global aplicado `0.00`). En la lectura actual, al no cuadrar las líneas, sí se resta y el total calculado queda en `228.80`; desaparecerá al corregir a mano las filas cruzadas.
+- `pytest` del servidor MCP: `25 passed`.
+
+**Decidido por la dirección (2026-12-13): un descuento es una oferta; son lo mismo, por eso se da el descuento.** `clasificacion_efectiva` (`services/costos.py`, RN-16) se queda como está: toda línea con descuento positivo llega propuesta como **promocional**, y la persona puede cambiarla línea por línea antes de confirmar. No se tocó código; se corrigieron `specs/api.md` y `specs/interfaz.md`, que seguían describiendo el comportamiento anterior (clasificación `null` y requisito bloqueante en las líneas con descuento).
+
+**Consecuencia que queda registrada.** Una promoción no sustituye el costo habitual (RN-14): un producto comprado siempre con descuento conserva el costo habitual de su última compra sin descuento, y si nunca tuvo una, se queda sin costo habitual y su variación sigue mostrando «Primer costo» (RN-13, RN-15). El historial de costos sí registra cada compra con su costo real.
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta última lectura. Sigue necesitando corrección manual de las filas cruzadas antes de confirmarla.
+
+**Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: leer la tabla por columnas, la unidad de cada fila y el descuento 0
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Mirar el PDF original y afinar el prompt: descuentos que se escapan, unidades uniformadas y «sin dato» donde debería ir 0 | Reglas 2, 3, 5 y 7 y las descripciones del esquema reescritas en `mcp-server/app/contrato.py`; 1 prueba añadida y 2 ampliadas (`26 passed`) |
+
+**Lo que se ve en el PDF.** Renderizado a 260 dpi con PyMuPDF (fuera del repositorio, en la carpeta temporal de la sesión), el escaneo está **ligeramente girado**: la columna de cantidad y la de unidad quedan a la altura de la descripción, pero Precio, Desc %, Pr c/Desc, ITBMS y Total van subiendo hasta aparecer un renglón entero por encima de la fila a la que pertenecen. La primera fila de cifras está impresa a la altura de la cabecera. Esa es la causa de las filas cruzadas, no la falta de reglas. También se ve que la columna Desc % imprime `0.00` —no se deja en blanco— cuando la fila no lleva descuento, y que la fila del GUANTE es la única con unidad `Paquete`.
+
+**Qué se cambió.** Leer **columna por columna y emparejar por posición**: contar las descripciones (N), recorrer cada columna entera comprobando que da N valores y asignar el valor k a la descripción k. La unidad se copia de su columna fila por fila. Una fila tiene descuento siempre que el precio de lista y el precio con descuento no coincidan, aunque el porcentaje no se lea; y si la factura muestra que no lo lleva, `descuento` es `"0"`, no `null` —única excepción a «`null` nunca es cero», anotada también en la regla 2 y en el docstring del módulo—.
+
+**Resultado real (entrada n.º 18, una lectura con `gpt-5.4-mini`, cotejada con el PDF):**
+
+- **Unidades: corregido.** La línea del GUANTE sale como `Paquete` y las otras doce como `und`, igual que el papel. En la lectura anterior las trece decían `und`.
+- **Descuento 0: corregido.** Siete líneas llegan con `0.00` y en la pantalla de revisión la casilla muestra `0` en lugar del marcador «Sin dato» (comprobado en el navegador leyendo el valor de los campos).
+- **Descuentos: se detectan, pero no siempre en su fila.** Salen seis líneas con descuento y su porcentaje anotado en `observaciones`, cuando el documento tiene cinco; las de la PEGAMENTO (9.30 %) y la PISTOLA (9.90 %) caen en la fila correcta, y las otras aterrizan en vecinas por el mismo cruce de filas.
+- **El cruce de filas sigue ahí.** Coinciden con el papel las líneas 1, 2, 3 y 13, y la 10 acierta la unidad pero no las cifras; el bloque 4–12 sigue corrido. La suma de los importes queda en `244.97` frente al neto impreso `245.06`: se acerca mucho, pero por esos 9 centavos supera la `TOLERANCIA_CONCILIACION` de 0.05 y el «Total Descuento: 10.16» del documento se vuelve a restar, con lo que el total calculado sale `251.25` en vez de `262.21`.
+- `pytest` del servidor MCP: `26 passed`.
+
+**Conclusión, por segunda vez y con el documento a la vista:** el prompt ya no es el límite. El modelo falla al asociar columnas desplazadas por el giro del escaneo, y eso es una cuestión de cómo ve la página. El paso que queda es convertir las páginas del PDF a imagen de alta resolución (y, en su caso, enderezarlas) antes de enviarlas, lo que revisaría la decisión AGENTS §13.1. **Sigue pendiente de aprobación de la dirección.**
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta lectura, que todavía necesita corrección manual de las filas cruzadas.
+
+**Revisión humana:** pendiente. Sin commits.

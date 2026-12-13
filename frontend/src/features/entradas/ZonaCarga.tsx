@@ -13,6 +13,7 @@ interface PropsZonaCarga {
   error?: string | null
   /** Texto del botón; cambia al sustituir el documento de un borrador. */
   textoBoton?: string
+  lecturaIA?: boolean
 }
 
 /**
@@ -26,7 +27,7 @@ interface PropsZonaCarga {
  * Acepta arrastrar y soltar y la selección normal de archivos. Lo segundo no es un
  * respaldo: en una tableta junto a la mercancía es la única forma cómoda.
  */
-export function ZonaCarga({ alElegir, cargando = false, error = null, textoBoton = 'Elegir archivo' }: PropsZonaCarga) {
+export function ZonaCarga({ alElegir, cargando = false, error = null, textoBoton = 'Elegir archivo', lecturaIA = true }: PropsZonaCarga) {
   const campo = useRef<HTMLInputElement>(null)
   const [encima, setEncima] = useState(false)
   const [errorLocal, setErrorLocal] = useState<string | null>(null)
@@ -71,8 +72,9 @@ export function ZonaCarga({ alElegir, cargando = false, error = null, textoBoton
             {encima ? 'Suelta la factura para cargarla' : 'Suelta aquí la factura del proveedor'}
           </p>
           <p className={estilos.detalle}>
-            PDF, JPEG o PNG, hasta {MAXIMO_MB} MB. Se guarda como está; leerla con la IA es el
-            siguiente paso y lo decides tú.
+            PDF, JPEG o PNG, hasta {MAXIMO_MB} MB. {lecturaIA
+              ? 'Se guarda como está; leerla con la IA es el siguiente paso y lo decides tú.'
+              : 'Se conserva como respaldo. Los datos se registran a mano, sin lectura con IA.'}
           </p>
         </div>
         <Boton

@@ -42,9 +42,10 @@ from app.models.enums import (
 from app.models.producto import Producto
 from app.models.producto_proveedor import ProductoProveedor
 from app.repositories import entradas as repositorio, productos as repo_productos
-from app.services import auditoria, costos, inventario, productos, proveedores
+from app.services import auditoria, costos, inventario, productos, proveedores, validacion_monetaria
 from app.services.borradores import ProductoPropuesto, ProveedorPropuesto
 from app.services.entradas import (
+    promocion_sugerida,
     EDITABLES,
     MENSAJE_NO_EDITABLE,
     EstadoNoPermitido,
@@ -162,14 +163,16 @@ def _requisitos_de_linea(bd: Session, detalle: EntradaDetalle) -> list[Requisito
         if detalle.producto_id is not None or detalle.producto_nuevo is not None:
             requisitos.append(
                 Requisito(
-                    f"Línea {numero}: confirma cuántas unidades base trae cada "
-                    f"{detalle.unidad or 'unidad'} de la factura.",
+                    f"Línea {numero}: confirma las unidades por medida: cuánto contiene cada "
+                    f"{detalle.unidad or 'medida'} de la factura en la medida base.",
                     detalle.id,
                 )
             )
     if detalle.costo_unitario is None:
         requisitos.append(Requisito(f"Línea {numero}: escribe el costo unitario.", detalle.id))
-    if costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento) is None:
+    if costos.clasificacion_efectiva(
+        detalle.tipo_costo, detalle.descuento, promocion_sugerida(detalle)
+    ) is None:
         requisitos.append(
             Requisito(
                 f"Línea {numero}: tiene descuento; indica si el costo es normal o "
@@ -233,6 +236,10 @@ def requisitos(bd: Session, entrada: Entrada) -> list[Requisito]:
         )
     for detalle in sorted(incluidas, key=lambda d: d.orden):
         lista.extend(_requisitos_de_linea(bd, detalle))
+        if validacion_monetaria.problemas_linea(detalle):
+            lista.append(Requisito("Revisa el importe o descuento marcado en esta línea.", detalle.id))
+    if validacion_monetaria.problemas_factura(entrada):
+        lista.append(Requisito("Revisa los totales marcados antes de confirmar."))
     lista.extend(_requisito_de_duplicado(bd, entrada))
     return lista
 
@@ -409,7 +416,9 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
         # Va antes de crear el producto: el factor de uno nuevo se deduce de la propuesta, y
         # al crearlo la propuesta se borra de la línea.
         detalle.factor_conversion = factor_efectivo(bd, detalle)
-        detalle.tipo_costo = costos.clasificacion_efectiva(detalle.tipo_costo, detalle.descuento)
+        detalle.tipo_costo = costos.clasificacion_efectiva(
+            detalle.tipo_costo, detalle.descuento, promocion_sugerida(detalle)
+        )
         if detalle.producto_nuevo is not None:
             producto = _crear_producto(bd, detalle, proveedor_id, actor_id)
             producto_creado = True
@@ -461,7 +470,7 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
                 existencias_posterior=movimiento.existencias_posterior,
                 costo_neto=costo_neto,
                 tipo_costo=detalle.tipo_costo,
-                variacion=costos.comparar(anterior, costo_neto),
+                variacion=costos.comparar(anterior, costo_neto, tipo=detalle.tipo_costo),
             )
         )
 

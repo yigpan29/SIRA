@@ -19,6 +19,7 @@ import { conUnidad, formatearCantidad, formatearImporte } from '../../lib/cantid
 import { formatearFecha, formatearFechaHora } from '../../lib/fechas'
 import type { Movimiento, ProductoDetalle, ResultadoMovimiento, TipoMovimiento } from '../../types/inventario'
 import { DialogoMovimiento, type TipoOperacion } from './DialogoMovimiento'
+import { HistorialCostos } from './HistorialCostos'
 import { FormularioProducto } from './FormularioProducto'
 import { InsigniaActivo, InsigniaExistencias } from './InsigniaEstado'
 import { PRESENTACION_ESTADO } from './presentacionEstado'
@@ -219,7 +220,7 @@ export function PaginaDetalleProducto() {
               <dd>{datos.categoria ? datos.categoria.nombre : 'Sin categoría'}</dd>
             </div>
             <div>
-              <dt>Unidad base</dt>
+              <dt>Medida base</dt>
               <dd>
                 {datos.unidad_base.nombre} ({unidad})
               </dd>
@@ -261,14 +262,20 @@ export function PaginaDetalleProducto() {
                   <span className={estilos.codigo}>{c.codigo}</span>
                   <span className={estilos.tenue}>
                     {c.factor_conversion
-                      ? `1 unidad del proveedor = ${conUnidad(c.factor_conversion, unidad)}`
-                      : 'Sin factor de conversión'}
+                      ? `1 medida del proveedor = ${conUnidad(c.factor_conversion, unidad)}`
+                      : 'Sin unidades por medida registradas'}
                   </span>
                 </li>
               ))}
             </ul>
           )}
         </Tarjeta>
+      </div>
+
+      <div className={estilos.seccion}>
+        {/* `key`: al pasar de un producto a otro los filtros del historial vuelven a cero;
+            el proveedor elegido para uno no tiene por qué existir en el siguiente. */}
+        <HistorialCostos key={datos.id} productoId={datos.id} unidadBase={unidad} />
       </div>
 
       <div className={estilos.seccion}>

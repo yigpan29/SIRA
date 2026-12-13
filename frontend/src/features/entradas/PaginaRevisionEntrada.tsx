@@ -1,3 +1,4 @@
+import { RevisionMonetaria } from './RevisionMonetaria'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ChevronLeft, CircleSlash, FileUp, PackagePlus, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
@@ -133,6 +134,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   const numero = Number(id)
   const navegar = useNavigate()
   const [borradorLocal, setBorradorLocal] = useState(borradorManualLocal)
+  const [archivoManualPendiente, setArchivoManualPendiente] = useState<File | null>(null)
   const { avisar } = useAvisos()
 
   const [procesando, setProcesando] = useState(false)
@@ -218,6 +220,14 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         fecha: borradorLocal.factura?.fecha,
         lineas: [datos],
       })
+      if (archivoManualPendiente) {
+        try {
+          await sustituirArchivo(creada.id, archivoManualPendiente)
+        } catch (motivo) {
+          avisar({ tono: 'error', mensaje: 'La entrada se guardó, pero falta adjuntar la factura', detalle: mensajeDeError(motivo) })
+        }
+        setArchivoManualPendiente(null)
+      }
       navegar(`/entradas/${creada.id}`, { replace: true })
       return
     }
@@ -341,9 +351,9 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
   const yaLeida = entrada.lineas.length > 0 || entrada.factura !== null
   // Una entrada confirmada o cancelada no se vuelve a leer ni cambia de documento: el
   // backend responde 409 (RN-09), así que ofrecerlo sería ofrecer un error.
-  const puedeLeer = editable && entrada.archivo !== null && entrada.estado !== 'PROCESANDO'
+  const puedeLeer = editable && entrada.origen === 'IA' && entrada.archivo !== null && entrada.estado !== 'PROCESANDO'
   // Un borrador con su factura sin leer todavía no se corrige: primero se lee, o se
-  // escribe a mano desde «Entrada sin factura». Así no se ofrece rellenar a ciegas lo
+  // escribe a mano desde «Entrada manual». Así no se ofrece rellenar a ciegas lo
   // que la IA va a rellenar en un clic (RNF-13).
   const corregible = editable && (yaLeida || entrada.origen === 'MANUAL')
   const manualSinDocumento = entrada.origen === 'MANUAL' && !entrada.archivo
@@ -353,7 +363,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
       <EnlaceVolver />
       <EncabezadoPagina
         titulo={nueva ? 'Nueva entrada manual' : `Entrada n.º ${entrada.id}`}
-        descripcion={manualSinDocumento ? 'Registra la mercancía que recibiste.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
+        descripcion={entrada.origen === 'MANUAL' ? 'Registra la mercancía que recibiste. La factura adjunta se conserva como respaldo, sin lectura con IA.' : PRESENTACION_ESTADO_ENTRADA[entrada.estado].explicacion}
         icono={manualSinDocumento ? <PackagePlus strokeWidth={1.75} /> : <ScanText strokeWidth={1.75} />}
         acciones={
           <div className={estilos.accionesEncabezado}>
@@ -413,7 +423,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         </div>
       )}
 
-      {entrada.avisos.map((aviso) => (
+      {editable && <RevisionMonetaria problemas={entrada.inconsistencias_monetarias ?? []} guardar={(motivo) => guardarEntrada({ revision_monetaria: motivo })} />}
+      {entrada.avisos.filter((aviso) => aviso.tipo !== 'DATOS_INCOMPLETOS').map((aviso) => (
         <div className={estilos.aviso} key={`${aviso.tipo}-${aviso.entrada_id ?? aviso.factura_id ?? aviso.mensaje}`}>
           <Alerta
             tono={TONO_AVISO[aviso.tipo]}
@@ -458,6 +469,20 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         </div>}
 
         <div className={estilos.datos}>
+          {manualSinDocumento && editable && (
+            <Tarjeta titulo="Factura de respaldo (opcional)">
+              {archivoManualPendiente && (
+                <p>{archivoManualPendiente.name}. Se adjuntará al guardar el primer producto.</p>
+              )}
+              <ZonaCarga
+                alElegir={nueva ? setArchivoManualPendiente : sustituir}
+                cargando={sustituyendo}
+                error={errorArchivo}
+                textoBoton={archivoManualPendiente ? 'Cambiar factura de respaldo' : 'Adjuntar factura'}
+                lecturaIA={false}
+              />
+            </Tarjeta>
+          )}
           <Tarjeta
             titulo={manualSinDocumento ? 'Datos de la entrada' : 'Datos de la factura'}
             descripcion={
@@ -475,7 +500,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
                 editable={editable}
                 guardar={guardarEntrada}
               />
-            ) : yaLeida || manualSinDocumento ? (
+            ) : yaLeida || entrada.origen === 'MANUAL' ? (
               <DatosFactura entrada={entrada} />
             ) : (
               <SinLeer />
@@ -526,7 +551,7 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
               </div> : <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
                 <>Esta entrada todavía no tiene líneas. Añade una por cada producto que llegó:
                 hay que indicar el producto, la cantidad, cuántas unidades base trae cada
-                unidad de la factura y el costo.</>
+                medida de la factura y el costo.</>
               </p>
             ) : lineasVisibles.length === 0 ? (
               <p className={`${estilos.sinLineas} ${estilos.conRelleno}`}>
@@ -609,10 +634,11 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
 
       <Modal abierto={sustitucionAbierta} titulo="Sustituir el documento" alCerrar={cerrarSustitucion}>
         <p className={estilos.explicacion}>
-          El archivo nuevo reemplaza al anterior y habrá que volver a leer la factura. Útil cuando la
-          foto salió borrosa o se cargó el documento equivocado.
+          {entrada.origen === 'MANUAL'
+            ? 'El archivo nuevo reemplaza al respaldo anterior. Los datos escritos a mano se conservan.'
+            : 'El archivo nuevo reemplaza al anterior y habrá que volver a leer la factura. Útil cuando la foto salió borrosa o se cargó el documento equivocado.'}
         </p>
-        <ZonaCarga alElegir={sustituir} cargando={sustituyendo} error={errorArchivo} textoBoton="Elegir el nuevo archivo" />
+        <ZonaCarga alElegir={sustituir} cargando={sustituyendo} error={errorArchivo} textoBoton="Elegir el nuevo archivo" lecturaIA={entrada.origen === 'IA'} />
       </Modal>
     </>
   )

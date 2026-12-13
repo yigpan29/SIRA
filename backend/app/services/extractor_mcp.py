@@ -49,11 +49,13 @@ class ExtractorMCP:
         self._timeout = configuracion.mcp_timeout_segundos
 
     def extraer(self, documento: Documento) -> ResultadoExtraccion:
-        argumentos = {
+        argumentos: dict[str, Any] = {
             "nombre_archivo": documento.nombre,
             "tipo_mime": documento.tipo_mime,
             "contenido_base64": base64.b64encode(documento.contenido).decode("ascii"),
         }
+        if documento.lineas_objetivo:
+            argumentos["lineas_objetivo"] = list(documento.lineas_objetivo)
         try:
             # El SDK de MCP es asíncrono y el endpoint es síncrono (corre en el grupo de
             # hilos de FastAPI): aquí se abre un bucle propio para esta llamada.
@@ -65,7 +67,7 @@ class ExtractorMCP:
             )
         return self._interpretar(bruto)
 
-    async def _llamar(self, argumentos: dict[str, str]) -> Any:
+    async def _llamar(self, argumentos: dict[str, Any]) -> Any:
         # Importación diferida: el SDK solo hace falta cuando se procesa una factura.
         from mcp.client import Client
 

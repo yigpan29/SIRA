@@ -223,7 +223,7 @@ Filtros de `GET /productos`:
 - `id`, `codigo_interno` y `nombre`;
 - `categoria` (`{id, nombre, activo}` o `null`) y `unidad_base` (`{id, nombre, abreviatura, activo}`);
 - `existencias` y `punto_reorden`;
-- `costo_habitual` (`null` hasta la issue 07, RN-15);
+- `costo_habitual` (`null` mientras no haya una compra **normal** confirmada, RN-15);
 - `activo` y `estado_existencias`, calculado por el backend.
 
 `ProductoDetalle` añade:
@@ -264,7 +264,27 @@ El proveedor y la factura de origen se añadirán con las entradas de la issue 0
 - El servicio de inventario bloquea la fila del producto (`SELECT … FOR UPDATE`) antes de calcular. Dos salidas simultáneas se aplican una tras otra, y la segunda ve el saldo actualizado.
 - `PATCH /productos/{id}` toma el mismo bloqueo. Un cambio de unidad base que coincide con un movimiento espera a que este termine, y entonces se rechaza con `409`.
 
-**Pendiente (issue 07):** `GET /productos/{id}/costos` (historial de costos, RF-15 y RF-43). La tabla `historial_costo` se llena al confirmar entradas (issues 06 y 07), así que en esta issue no habría datos que mostrar.
+### Costos de un producto — issue 07 (RF-40 a RF-44)
+
+El control de costos no tiene módulo propio: vive en Productos y en Entradas de inventario.
+
+**`GET /productos/{id}/variacion-costo?costo_nuevo=`** → `VariacionSalida`. Qué pasaría con el costo habitual si el producto entrara a ese costo. No escribe nada: es el mismo cálculo que luego registra la confirmación.
+
+**`GET /productos/{id}/costos?tipo=&proveedor_id=&desde=&hasta=&pagina=&por_pagina=`** → historial de **variaciones** de costo, de la más reciente a la más antigua (RF-43).
+
+- **Qué hay aquí:** solo compras **confirmadas** que **cambiaron el costo**. Una entrada cancelada y una línea excluida no escriben historial (RN-17), y una línea sin costo unitario no se puede confirmar, así que una entrada manual sin costo no mueve nada. Los costos promocionales se listan junto a los normales, distinguidos por `tipo`: el historial registra lo que se pagó de verdad (RN-14).
+- **Qué no hay:** las compras al **mismo costo**. Siguen registradas en la entrada y en `historial_costo` —ahí consta lo que se pagó de verdad—, pero no son una variación y no se listan aquí (decisión de la dirección del proyecto, 2026-12-12). La condición es `costo_anterior IS NULL OR costo_anterior <> costo_nuevo`, así que la **primera** compra sí aparece: es la fila que explica de dónde salió el costo con el que se comparan todas las demás (RN-15), con `costo_anterior` nulo y `sentido` `SIN_REFERENCIA`.
+- **Filtros:** `tipo` (`NORMAL` | `PROMOCIONAL`), `proveedor_id` y rango, combinables.
+- **`desde` y `hasta` son instantes ISO-8601 con zona horaria**, no fechas, porque `historial_costo.fecha` es `timestamptz` y el día que ve la persona depende de su zona (AGENTS §9). La interfaz convierte el día elegido en el instante que lo abre y el que lo cierra. En `GET /facturas` esos mismos nombres sí son fechas, porque ahí filtran la fecha **impresa** en el documento, que es un `date`.
+  - Un instante **sin zona** es un `422`: interpretarlo con la del servidor desplazaría la ventana sin que nadie se entere.
+  - El rango es **semiabierto**: `desde <= fecha < hasta`. Un día completo son dos medianoches consecutivas; así no hay que escribir un `23:59:59.999` que dejaría fuera los últimos microsegundos.
+  - `desde >= hasta` es un `422` en el campo `hasta`: "La fecha final debe ser posterior a la inicial.". La interfaz ya lo impide con `min`/`max`, y el backend lo vuelve a comprobar (AGENTS §6).
+- **Respuesta:** `Pagina[CostoHistoricoSalida]` más `proveedores[]` (`{id, nombre_comercial, activo}`), los que aparecen en **todas** las variaciones del producto —no en una página ni bajo el filtro aplicado— y, por lo mismo, sin los que solo le vendieron al mismo costo: filtrar por ellos no devolvería ninguna fila. Son las únicas opciones que tiene sentido ofrecer: si dependieran del filtro, elegir un proveedor vaciaría la lista desde la que se eligió.
+- **`CostoHistoricoSalida`:** `id`, `fecha`, `tipo`, `estado` (`VIGENTE` | `REVERTIDO`), `moneda`, `proveedor` (`null` en una entrada manual sin proveedor), `factura` (`{id, numero_original, fecha}`, `null` si la compra no tuvo documento), `entrada_id` y `variacion`.
+- **`variacion`** es el mismo contrato que en la revisión de una entrada (`costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje`, `sentido`) y la calcula `services/costos.comparar` a partir de los dos costos guardados. **No se guarda calculada**: una sola aritmética, en un solo sitio (AGENTS §5). Con costo anterior nulo o cero, `porcentaje` es `null` → `N/D` en la interfaz (RN-13).
+- **No hay un campo «actualizó el costo habitual»:** lo dice `tipo`. Un costo `NORMAL` lo actualizó; un `PROMOCIONAL` no lo sustituyó nunca (RN-14).
+- **Errores:** `404` si el producto no existe (distingue «sin costos» de «no existe»); `422` si `tipo` no es un valor del enumerado, si un instante no trae zona horaria o si el rango está al revés.
+- **Es solo consulta:** no escribe auditoría, ni costos, ni movimientos.
 
 ---
 
@@ -273,6 +293,8 @@ El proveedor y la factura de origen se añadirán con las entradas de la issue 0
 Todas las rutas son privadas (cookie de sesión) y las que modifican datos exigen `X-CSRF-Token`.
 
 **Nada de esta issue toca existencias ni costos.** La IA solo sugiere (RN-01): confirmar la entrada y registrar la mercancía son la issue 06.
+
+**Lo reconocido queda elegido.** Al leer el documento, `POST /entradas/{id}/procesar` deja elegido el proveedor cuando la coincidencia es `EXACTA`, y asocia cada línea cuyo producto el catálogo reconoce sin ambigüedad (código de ese proveedor, código interno o nombre idéntico, y el producto activo). `PATCH /entradas/{id}` con `proveedor_id` asocia las líneas que ese proveedor identifica, que es cuando aparecen sus códigos. Son puntos de partida: se cambian y se quitan con el mismo `PATCH`, y quitarlos no los repone. Lo ambiguo y lo nuevo se quedan sin asignar. Decisión de la dirección del proyecto (2026-12-12).
 
 ### `GET /entradas?estado=&proveedor_id=&busqueda=&orden=&pagina=&por_pagina=`
 
@@ -364,7 +386,7 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 - `variacion`: `costo_anterior`, `costo_nuevo`, `diferencia`, `porcentaje` y `sentido` (`SUBE` | `BAJA` | `IGUAL` | `SIN_REFERENCIA`). Con costo anterior nulo o cero, `porcentaje` es **`null`** y la interfaz escribe `N/D`: nunca un 0 % inventado (RN-13).
 - `lineas[].factor_efectivo` y `lineas[].tipo_costo_efectivo`: **con qué se registraría la línea aunque nadie lo haya escrito.** `factor_conversion` y `tipo_costo` siguen siendo lo que la persona eligió —`null` si no eligió nada—; los campos `_efectivo` son el valor por omisión que aplicaría la confirmación:
   - **factor:** el escrito, o `1` cuando la factura vende por unidad (`und`, `unidad`, `pza`…, haya o no producto; decisión de la dirección, 2026-12-12) o cuando su unidad es la unidad base del producto. RN-05 solo exige confirmar el factor «si la factura usa otra presentación»; con la misma unidad no hay presentación que convertir. Para otras unidades, sin producto asociado no hay unidad base con la que comparar y vale `null`.
-  - **clasificación:** la elegida, o `NORMAL` cuando la línea **no tiene descuento**. Con descuento vale `null` y queda un requisito, porque ahí la diferencia entre rebaja y promoción decide si se mueve el costo habitual (RN-14, RN-16).
+  - **clasificación:** la elegida, o `PROMOCIONAL` cuando la línea **tiene descuento** o el documento marcó la promoción, y `NORMAL` cuando no hay ni lo uno ni lo otro. **Un descuento es una oferta** (decisión de la dirección del proyecto, 2026-12-13): por eso se da. Es una propuesta y se cambia línea por línea antes de confirmar (RN-16); lo que decide es que una promoción no sustituye el costo habitual (RN-14). Solo queda `null`, y con él su requisito, si el descuento leído es negativo: ahí no hay nada que proponer.
   - Un `null` en estos campos siempre viene acompañado de su requisito. Al confirmar, el valor efectivo **se escribe en la línea**: en la factura registrada y en el historial no queda una regla por volver a aplicar, queda el dato.
 - `requisitos[]`: `{ mensaje, linea_id }`, todo lo que falta para poder confirmar, y `puede_confirmarse`. La pantalla bloquea el botón con ese valor y **el servidor lo vuelve a comprobar** al recibir la petición: la validación de la interfaz y la del backend son literalmente la misma función (AGENTS §6).
 

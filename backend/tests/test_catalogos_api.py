@@ -119,7 +119,7 @@ def test_unidad_duplicada_por_nombre_o_abreviatura_responde_409(
     crear_unidad(api, "Saco", "sco")
     respuesta = api.post(UNIDADES, json=cuerpo)
     assert respuesta.status_code == 409
-    assert respuesta.json() == {"detail": "Ya existe una unidad con ese nombre o esa abreviatura."}
+    assert respuesta.json() == {"detail": "Ya existe una medida con ese nombre o esa abreviatura."}
     assert escalar(motor, "SELECT count(*) FROM unidad_medida") == 1
 
 
@@ -150,7 +150,7 @@ def test_unidad_invalida_responde_422(api: TestClient, cuerpo: dict) -> None:  #
 def test_unidad_inexistente_responde_404(api: TestClient) -> None:  # noqa: F811
     respuesta = api.patch(f"{UNIDADES}/999", json={"nombre": "X"})
     assert respuesta.status_code == 404
-    assert respuesta.json() == {"detail": "La unidad de medida no existe."}
+    assert respuesta.json() == {"detail": "La medida no existe."}
 
 
 # ---------- restricciones en PostgreSQL ----------
