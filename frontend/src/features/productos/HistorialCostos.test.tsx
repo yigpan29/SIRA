@@ -74,9 +74,9 @@ describe('Variaciones de costo', () => {
               variacion: {
                 costo_anterior: '12.0000',
                 costo_nuevo: '8.0000',
-                diferencia: '-4.0000',
-                porcentaje: '-33.33',
-                sentido: 'DISMINUCION',
+                diferencia: null,
+                porcentaje: null,
+                sentido: 'PROMOCIONAL',
               },
             }),
           ]),
@@ -86,8 +86,8 @@ describe('Variaciones de costo', () => {
     const { cuerpo } = await filas()
     expect(within(cuerpo[0]).getByText('Promoción')).toBeInTheDocument()
     expect(within(cuerpo[0]).getByText('$8.00')).toBeInTheDocument()
-    expect(within(cuerpo[0]).getByText('-$4.00')).toBeInTheDocument()
-    expect(within(cuerpo[0]).getByText('Baja −33.33 %')).toBeInTheDocument()
+    expect(within(cuerpo[0]).queryByText('-$4.00')).not.toBeInTheDocument()
+    expect(within(cuerpo[0]).queryByText(/Baja|%|Primer costo/)).not.toBeInTheDocument()
   })
 
   it('el primer costo de un producto no inventa una variación (RN-13)', async () => {

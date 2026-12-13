@@ -80,7 +80,7 @@ def obtener_configuracion() -> Configuracion:
 
 
 def _esfuerzo() -> str | None:
-    """Valor de `OPENAI_ESFUERZO_RAZONAMIENTO`, "medium" por omisión. Un valor desconocido
+    """Valor de `OPENAI_ESFUERZO_RAZONAMIENTO`, "low" por omisión. Un valor desconocido
     o "ninguno" deja de enviar el parámetro, para modelos que no lo admiten."""
-    valor = (os.environ.get("OPENAI_ESFUERZO_RAZONAMIENTO") or "medium").strip().lower()
+    valor = (os.environ.get("OPENAI_ESFUERZO_RAZONAMIENTO") or "low").strip().lower()
     return valor if valor in ESFUERZOS else None

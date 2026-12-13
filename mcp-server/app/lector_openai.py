@@ -49,12 +49,12 @@ def _parte_documento(nombre_archivo: str, tipo_mime: str, base64_datos: str) -> 
     para imágenes, ambos con los bytes incrustados en un URL de datos."""
     url_datos = f"data:{tipo_mime};base64,{base64_datos}"
     if tipo_mime == MIME_PDF:
-        return {"type": "input_file", "filename": nombre_archivo, "file_data": url_datos}
+        return {"type": "input_file", "filename": nombre_archivo, "file_data": url_datos, "detail": "high"}
     return {"type": "input_image", "image_url": url_datos, "detail": "high"}
 
 
 def _cuerpo(
-    configuracion: Configuracion, nombre_archivo: str, tipo_mime: str, base64_datos: str
+    configuracion: Configuracion, nombre_archivo: str, tipo_mime: str, base64_datos: str, lineas_objetivo: list[int] | None = None
 ) -> dict[str, Any]:
     cuerpo: dict[str, Any] = {
         "model": configuracion.modelo,
@@ -67,7 +67,7 @@ def _cuerpo(
             {
                 "role": "user",
                 "content": [
-                    {"type": "input_text", "text": PETICION},
+                    {"type": "input_text", "text": PETICION + (" Segunda lectura: devuelve únicamente las filas de producto " + ", ".join(map(str, lineas_objetivo)) + ". Conserva orden_documento original; no completes datos generales." if lineas_objetivo else "")},
                     _parte_documento(nombre_archivo, tipo_mime, base64_datos),
                 ],
             },
@@ -183,7 +183,7 @@ def _llamar(
 
 
 def leer_factura(
-    nombre_archivo: str, tipo_mime: str, base64_datos: str
+    nombre_archivo: str, tipo_mime: str, base64_datos: str, lineas_objetivo: list[int] | None = None
 ) -> ResultadoProcesamiento:
     """Extrae los datos de una factura. Nunca lanza excepciones por fallos externos."""
     configuracion = obtener_configuracion()
@@ -200,7 +200,7 @@ def leer_factura(
 
     inicio = time.monotonic()
     cuerpo, fallo = _llamar(
-        configuracion, _cuerpo(configuracion, nombre_archivo, tipo_mime, base64_datos)
+        configuracion, _cuerpo(configuracion, nombre_archivo, tipo_mime, base64_datos, lineas_objetivo)
     )
     duracion_ms = int((time.monotonic() - inicio) * 1000)
     if fallo is not None:

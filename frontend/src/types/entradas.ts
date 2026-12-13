@@ -74,7 +74,7 @@ export interface CoincidenciaProducto {
 export type TipoCosto = 'NORMAL' | 'PROMOCIONAL'
 
 /** Hacia dónde se movió el costo frente al habitual anterior (RF-40). */
-export type SentidoVariacion = 'AUMENTO' | 'DISMINUCION' | 'IGUAL' | 'SIN_REFERENCIA'
+export type SentidoVariacion = 'AUMENTO' | 'DISMINUCION' | 'IGUAL' | 'SIN_REFERENCIA' | 'PROMOCIONAL'
 
 /**
  * Comparación del costo nuevo con el habitual (RF-40, RN-13).
@@ -118,6 +118,8 @@ export interface RequisitoEntrada {
 }
 
 export interface LineaEntrada {
+  evidencia_monetaria?: string[]
+  inconsistencias_monetarias?: string[]
   id: number
   orden: number
   codigo: string | null
@@ -197,6 +199,7 @@ export interface EntradaResumen {
 }
 
 export interface EntradaDetalle {
+  inconsistencias_monetarias?: string[]
   id: number
   origen: OrigenEntrada
   estado: EstadoEntrada
@@ -242,6 +245,7 @@ export interface ConteoEstadoEntrada {
 // lo deja como estaba.
 
 export interface CambiosEntrada {
+  revision_monetaria?: string
   proveedor_id?: number | null
   proveedor_nuevo?: ProveedorPropuesto | null
   motivo?: string | null
@@ -251,6 +255,7 @@ export interface CambiosEntrada {
 }
 
 export interface CambiosLinea {
+  revision_monetaria?: string
   producto_id?: number | null
   producto_nuevo?: ProductoPropuesto | null
   codigo?: string | null

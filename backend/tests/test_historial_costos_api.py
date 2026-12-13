@@ -302,7 +302,32 @@ def test_una_promocion_aparece_en_el_historial_y_no_sustituye_el_habitual(
     assert filas[0]["variacion"]["costo_nuevo"] == "8.0000"
     # La promoción se compara con el habitual vigente, que sigue siendo el normal.
     assert filas[0]["variacion"]["costo_anterior"] == "12.0000"
+    assert filas[0]["variacion"]["sentido"] == "PROMOCIONAL"
+    assert filas[0]["variacion"]["diferencia"] is None
+    assert filas[0]["variacion"]["porcentaje"] is None
     assert costo_habitual(motor, producto_id) == D("12.0000")
+
+
+def test_las_promociones_no_cambian_la_base_de_la_siguiente_variacion_normal(api: TestClient, motor: Engine) -> None:
+    producto_id = producto_de_prueba(api)
+    comprar(api, producto_id, costo_unitario="10")
+    comprar(api, producto_id, costo_unitario="8", tipo_costo="PROMOCIONAL")
+    comprar(api, producto_id, costo_unitario="12")
+    normales = historial(api, producto_id, tipo="NORMAL")["elementos"]
+    assert len(normales) == 2
+    assert normales[0]["variacion"]["costo_anterior"] == "10.0000"
+    assert normales[0]["variacion"]["porcentaje"] == "20.00"
+    assert costo_habitual(motor, producto_id) == D("12")
+
+
+def test_una_promocion_al_mismo_costo_se_conserva_en_el_historial(api: TestClient) -> None:
+    producto_id = producto_de_prueba(api)
+    comprar(api, producto_id, costo_unitario="10")
+    comprar(api, producto_id, costo_unitario="10", tipo_costo="PROMOCIONAL")
+    filas = historial(api, producto_id, tipo="PROMOCIONAL")["elementos"]
+    assert len(filas) == 1
+    assert filas[0]["variacion"]["costo_nuevo"] == "10.0000"
+    assert filas[0]["variacion"]["sentido"] == "PROMOCIONAL"
 
 
 def test_si_solo_hay_promociones_el_habitual_queda_pendiente(

@@ -66,7 +66,23 @@ describe('Corrección de una entrada en revisión', () => {
     renderizar()
     const clasificacion = await screen.findByLabelText('Clasificación de la línea 1')
     expect(clasificacion).toHaveValue('PROMOCIONAL')
-    expect(clasificacion).toHaveAttribute('title', expect.stringContaining('Promoción por defecto'))
+    expect(clasificacion).toHaveAttribute('title', expect.stringContaining('Promoción detectada'))
+  })
+
+  it('permite corregir una promoción detectada a costo normal', async () => {
+    const entrada = entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: null, tipo_costo_efectivo: 'PROMOCIONAL',
+    })] })
+    const corregida = entradaLista({ lineas: [lineaLista({
+      promocion_sugerida: true, tipo_costo: 'NORMAL', tipo_costo_efectivo: 'NORMAL',
+    })] })
+    const espia = simularApi(conEntrada(entrada, {
+      'PATCH /api/v1/entradas/1/lineas/1': () => respuestaJson(corregida),
+    }))
+    const usuario = renderizar()
+    await usuario.selectOptions(await screen.findByLabelText('Clasificación de la línea 1'), 'NORMAL')
+    expect(llamadasA(espia, 'PATCH /api/v1/entradas/1/lineas/1')[0].cuerpo).toEqual({ tipo_costo: 'NORMAL' })
+    expect(screen.getByLabelText('Clasificación de la línea 1')).toHaveValue('NORMAL')
   })
 
   it('adjunta una factura a la entrada manual sin ofrecer lectura con IA', async () => {

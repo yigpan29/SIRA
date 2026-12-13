@@ -6,7 +6,7 @@ se pudo leer sale como `null`, nunca como cero (PRD §8.1)."""
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -111,8 +111,7 @@ class VariacionSalida(BaseModel):
     costo_nuevo: CostoSalida
     diferencia: CostoSalida | None
     porcentaje: ImporteSalida | None
-    # `AUMENTO`, `DISMINUCION`, `IGUAL` o `SIN_REFERENCIA`.
-    sentido: str
+    sentido: Literal["AUMENTO", "DISMINUCION", "IGUAL", "SIN_REFERENCIA", "PROMOCIONAL"]
 
 
 class ProductoPropuestoSalida(BaseModel):
@@ -162,6 +161,8 @@ class LineaSalida(BaseModel):
     importe: ImporteSalida | None
     # Sugerencia de la IA; la clasificación definitiva la confirma la persona (RN-16).
     promocion_sugerida: bool | None
+    inconsistencias_monetarias: list[str] = []
+    evidencia_monetaria: list[str] = []
     # Lo que la persona eligió explícitamente, o `null` si no eligió nada.
     tipo_costo: str | None
     # Con lo que se registraría la línea si se confirmara ahora: el factor implícito
@@ -255,6 +256,7 @@ class TotalesManualSalida(BaseModel):
 
 
 class EntradaDetalleSalida(BaseModel):
+    inconsistencias_monetarias: list[str] = []
     """Todo lo que la pantalla de revisión necesita, en una sola respuesta."""
 
     id: int
@@ -326,6 +328,7 @@ class ProductoNuevoEntrada(EntradaEstricta):
 
 
 class EntradaCorregir(EntradaEstricta):
+    revision_monetaria: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)] | None = None
     """Datos generales de la entrada y de su factura (RF-28).
 
     `proveedor_id` y `proveedor_nuevo` son excluyentes: fijar uno borra el otro. Los
@@ -342,6 +345,7 @@ class EntradaCorregir(EntradaEstricta):
 
 
 class LineaCorregir(EntradaEstricta):
+    revision_monetaria: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)] | None = None
     """Una línea de la entrada (RF-28, RF-30).
 
     `incluido: false` la excluye: sigue visible en la factura y no moverá existencias ni

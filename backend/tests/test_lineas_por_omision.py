@@ -125,7 +125,7 @@ def test_promocion_detectada_se_previsualiza_y_confirma_sin_fijar_costo_habitual
     with motor.begin() as conexion:
         conexion.execute(text(
             "UPDATE entrada_detalle SET datos_originales = CAST(:datos AS jsonb) WHERE id = :id"
-        ), {"datos": '{"promocion_sugerida": true}', "id": linea_id})
+        ), {"datos": '{"promocion_sugerida": true, "monetario": {"texto_original": "OFERTA"}}', "id": linea_id})
     revisada = api.get(f"{URL}/{entrada['id']}").json()
     assert revisada["lineas"][0]["promocion_sugerida"] is True
     assert revisada["lineas"][0]["tipo_costo"] is None

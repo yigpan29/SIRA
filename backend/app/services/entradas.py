@@ -44,7 +44,7 @@ from app.models.unidad_medida import UnidadMedida
 from app.repositories import entradas as repositorio
 from app.repositories.entradas import FiltrosEntrada
 from app.schemas.extraccion import ExtraccionFactura, FacturaExtraida, LineaExtraida
-from app.services import archivos, auditoria, coincidencias, costos, productos
+from app.services import archivos, auditoria, coincidencias, costos, productos, validacion_monetaria
 from app.services.archivos import ArchivoGuardado
 from app.services.coincidencias import CoincidenciaProducto, CoincidenciaProveedor
 from app.services.extraccion import Documento, ExtractorFacturas, FalloExtraccion
@@ -153,8 +153,18 @@ def _unidad_base_de(bd: Session, detalle: EntradaDetalle) -> UnidadMedida | None
     return None
 
 
+def evidencia_monetaria(detalle: EntradaDetalle) -> list[str]:
+    m = (detalle.datos_originales or {}).get("monetario") or {}
+    textos = [f"{nombre}: {m[nombre]}" for nombre in ("texto_original", "evidencia_descuento", "pagina", "ubicacion") if m.get(nombre) is not None]
+    if m.get("descuento_incluido") is True:
+        textos.append("El precio impreso ya incluye el descuento; no se resta nuevamente.")
+    return textos
+
+
 def promocion_sugerida(detalle: EntradaDetalle) -> bool | None:
     originales = detalle.datos_originales or {}
+    if originales and validacion_monetaria.evaluar(LineaExtraida.model_validate(originales)).descuento_detectado:
+        return True
     valor = originales.get("promocion_sugerida") if isinstance(originales, dict) else None
     return valor if isinstance(valor, bool) else None
 
@@ -365,16 +375,16 @@ def _descuento_global(
     """El descuento que la factura aplica **después** del subtotal. Si los importes de las
     líneas ya suman lo que queda tras descontar, el descuento está dentro de ellas y
     restarlo otra vez lo cobraría dos veces."""
-    if not datos.descuento or any(importe is None for importe in importes):
-        return datos.descuento
-    if datos.total is not None and datos.impuesto is not None:
-        neto = datos.total - datos.impuesto
-    elif datos.subtotal is not None:
-        neto = datos.subtotal - datos.descuento
-    else:
-        return datos.descuento
-    cuadra = abs(sum(importes, Decimal(0)) - neto) <= TOLERANCIA_CONCILIACION
-    return Decimal("0.00") if cuadra else datos.descuento
+    if datos.naturaleza_descuento in {"RESUMEN_LINEAS", "INCLUIDO"}:
+        return Decimal("0.00")
+    if datos.naturaleza_descuento == "GENERAL_ADICIONAL":
+        if datos.descuento is not None:
+            return datos.descuento
+        if datos.subtotal is not None and datos.descuento_porcentaje is not None and 0 <= datos.descuento_porcentaje <= 100:
+            return validacion_monetaria.moneda(datos.subtotal * datos.descuento_porcentaje / 100)
+        return None
+    # Sin naturaleza explícita no se decide por una diferencia de totales.
+    return Decimal("0.00") if datos.descuento == 0 else None
 
 
 def _base_e_impuesto_leidos(
@@ -418,8 +428,12 @@ def recalcular_totales(bd: Session, entrada: Entrada) -> None:
         impuesto_leido=impuesto,
     )
     factura.subtotal = totales.subtotal
-    factura.impuesto = totales.impuesto
-    factura.total = totales.total
+    if entrada.extraccion and lectura.factura.impuesto is None:
+        factura.impuesto = None
+        factura.total = None
+    else:
+        factura.impuesto = totales.impuesto
+        factura.total = totales.total
 
 
 def _avisos_de_conciliacion(entrada: Entrada) -> list[Aviso]:
@@ -616,7 +630,7 @@ def _revisar_linea(bd: Session, detalle: EntradaDetalle, proveedor_id: int | Non
         )
     except (costos.DatosInsuficientes, costos.CostoNegativo):
         neto = None
-    variacion = costos.comparar(producto.costo_habitual, neto) if producto and neto is not None else None
+    variacion = costos.comparar(producto.costo_habitual, neto, tipo=tipo) if producto and neto is not None else None
     anterior = producto.existencias if producto is not None else None
     resultantes = anterior + base if anterior is not None and base is not None and detalle.incluido else None
     return LineaRevisada(
@@ -961,6 +975,7 @@ def _escribir_lineas(
     repositorio.borrar_detalles(bd, entrada.id)
     creadas: list[EntradaDetalle] = []
     for orden, linea in enumerate(extraida.lineas, start=1):
+        evaluada = validacion_monetaria.evaluar(linea)
         creadas.append(
             EntradaDetalle(
                 entrada_id=entrada.id,
@@ -972,9 +987,9 @@ def _escribir_lineas(
                 cantidad=linea.cantidad,
                 unidad=linea.unidad,
                 factor_conversion=None,
-                costo_unitario=linea.costo_unitario,
-                descuento=linea.descuento,
-                importe=linea.importe,
+                costo_unitario=evaluada.costo,
+                descuento=evaluada.descuento,
+                importe=evaluada.importe if evaluada.importe is not None else evaluada.referencia,
                 # La clasificación normal/promocional la confirma la persona (RN-16).
                 tipo_costo=None,
                 incluido=True,
@@ -1056,10 +1071,44 @@ def procesar(
 
     extraida = resultado.extraccion
     assert extraida is not None
+    original = auditoria.valor_auditable(extraida.model_dump())
+    objetivos = tuple(i for i, linea in enumerate(extraida.lineas, 1)
+                      if validacion_monetaria.evaluar(linea).problemas)
+    segunda = None
+    if objetivos:
+        segunda = extractor.extraer(Documento(
+            nombre=archivo.nombre_original, tipo_mime=archivo.tipo_mime,
+            contenido=contenido, lineas_objetivo=objetivos,
+        ))
+        if segunda.correcto:
+            propuestas = segunda.extraccion.lineas
+            ordenes = [linea.orden_documento for linea in propuestas]
+            if len(ordenes) == len(set(ordenes)):
+                for propuesta in propuestas:
+                    orden = propuesta.orden_documento
+                    if orden not in objetivos:
+                        continue
+                    anterior = extraida.lineas[orden - 1]
+                    if propuesta.codigo != anterior.codigo or validacion_monetaria.evaluar(propuesta).problemas or validacion_monetaria.evaluar(propuesta).importe is None:
+                        continue
+                    extraida.lineas[orden - 1] = propuesta
     entrada = repositorio.bloquear(bd, entrada_id)
     if entrada is None:
         raise NoEncontrada(entrada_id)
+    if segunda is not None:
+        entrada.extraccion_intentos += 1
+    rastro_anterior = entrada.extraccion or {}
+    previas = list(rastro_anterior.get("lecturas_previas", []))
+    if rastro_anterior.get("datos"):
+        previas.append({clave: valor for clave, valor in rastro_anterior.items() if clave != "lecturas_previas"})
     entrada.extraccion = {
+        "lecturas_previas": previas,
+        "original": original,
+        "segunda_lectura": {
+            "lineas_objetivo": list(objetivos),
+            "datos": auditoria.valor_auditable(segunda.extraccion.model_dump()) if segunda and segunda.correcto else None,
+            "fallo": segunda.mensaje if segunda and not segunda.correcto else None,
+        } if objetivos else None,
         "datos": auditoria.valor_auditable(extraida.model_dump()),
         "advertencias": extraida.advertencias,
     }

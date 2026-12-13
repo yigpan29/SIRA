@@ -116,22 +116,13 @@ def impuesto_de(
     base_leida: Decimal | None = None,
     impuesto_leido: Decimal | None = None,
 ) -> Decimal:
-    """Impuesto de una base imponible: el 7 %, salvo lo que la factura leída justifique.
-
-    - Si la base es la misma que la del documento, se respeta el impuesto impreso: el
-      proveedor redondea a su manera y puede diferir en un centavo.
-    - Si la factura cobraba menos del 7 % (exenta del todo o en parte) y la base cambia,
-      el impuesto cambia en la misma proporción.
-    - Una cifra leída por encima del 7 % es una mala lectura y no se usa."""
+    """Respeta el impuesto explícito y su proporción; el 7 % es solo el valor manual por defecto."""
     estandar = (base * TASA_IMPUESTO / CIEN).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
     if impuesto_leido is None or base_leida is None or base_leida <= CERO:
         return estandar
-    maximo = base_leida * TASA_IMPUESTO / CIEN
-    if impuesto_leido > maximo + TOLERANCIA_IMPUESTO:
-        return estandar
     if base == base_leida:
         return impuesto_leido
-    if impuesto_leido > CERO and impuesto_leido >= maximo - TOLERANCIA_IMPUESTO:
+    if abs(impuesto_leido - base_leida * TASA_IMPUESTO / CIEN) <= TOLERANCIA_IMPUESTO:
         return estandar
     return (base * impuesto_leido / base_leida).quantize(ESCALA_IMPORTE, rounding=ROUND_HALF_UP)
 
@@ -205,10 +196,13 @@ class Variacion:
     diferencia: Decimal | None
     # `None` es `N/D` en la interfaz: sin costo anterior, o anterior cero (RN-13).
     porcentaje: Decimal | None
+    tipo: TipoCosto | None = TipoCosto.NORMAL
 
     @property
     def sentido(self) -> str:
-        """`AUMENTO`, `DISMINUCION`, `IGUAL` o `SIN_REFERENCIA` (RF-40)."""
+        """Una promoción se distingue de las variaciones habituales (RF-40)."""
+        if self.tipo is TipoCosto.PROMOCIONAL:
+            return "PROMOCIONAL"
         if self.diferencia is None:
             return "SIN_REFERENCIA"
         if self.diferencia > CERO:
@@ -218,9 +212,13 @@ class Variacion:
         return "IGUAL"
 
 
-def comparar(costo_anterior: Decimal | None, costo_nuevo: Decimal) -> Variacion:
+def comparar(
+    costo_anterior: Decimal | None, costo_nuevo: Decimal, *, tipo: TipoCosto | None = TipoCosto.NORMAL
+) -> Variacion:
     """Diferencia monetaria y porcentual (RN-13). Sin costo anterior, ambas son `None`:
     el primer costo de un producto no «aumenta» nada (CP-10)."""
+    if tipo is TipoCosto.PROMOCIONAL:
+        return Variacion(costo_anterior, costo_nuevo, None, None, tipo)
     if costo_anterior is None:
         return Variacion(None, costo_nuevo, None, None)
     diferencia = (costo_nuevo - costo_anterior).quantize(ESCALA_COSTO, rounding=ROUND_HALF_UP)
@@ -293,7 +291,7 @@ def registrar(
         producto.costo_habitual = costo_nuevo
     bd.flush()
 
-    variacion = comparar(anterior, costo_nuevo)
+    variacion = comparar(anterior, costo_nuevo, tipo=tipo)
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -339,25 +337,17 @@ class FiltrosHistorial:
 
 SIN_FILTROS = FiltrosHistorial()
 
-# Solo las compras en las que el costo **cambió**.
-#
-# Decisión de la dirección del proyecto (2026-12-12): toda compra confirmada se sigue
-# registrando —es parte del historial de entradas y de `historial_costo`, que es donde
-# consta lo que se pagó de verdad—, pero el historial de variaciones lista únicamente los
-# cambios de precio. Una compra al mismo costo no es una variación y llenaría la tabla de
-# filas que no dicen nada.
-#
-# La primera compra sí aparece: el costo habitual pasó de no existir a existir, y es la
-# fila que explica de dónde salió el costo con el que se comparan todas las demás (RN-15).
-# Ahí `costo_anterior` es nulo, no igual, así que la condición ya la incluye.
-CAMBIO_DE_COSTO = or_(
+# Las variaciones normales y todas las compras promocionales, identificadas por su tipo.
+# Una compra normal al mismo costo sigue registrada, pero no añade una variación.
+COSTO_EN_HISTORIAL = or_(
+    HistorialCosto.tipo == TipoCosto.PROMOCIONAL,
     HistorialCosto.costo_anterior.is_(None),
     HistorialCosto.costo_anterior != HistorialCosto.costo_nuevo,
 )
 
 
 def _condiciones(producto_id: int, filtros: FiltrosHistorial) -> list[Any]:
-    condiciones: list[Any] = [HistorialCosto.producto_id == producto_id, CAMBIO_DE_COSTO]
+    condiciones: list[Any] = [HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL]
     if filtros.tipo is not None:
         condiciones.append(HistorialCosto.tipo == filtros.tipo)
     if filtros.proveedor_id is not None:
@@ -379,9 +369,8 @@ def historial(
 ) -> tuple[list[HistorialCosto], int]:
     """Variaciones de costo de un producto, de la más reciente a la más antigua.
 
-    **Devuelve solo las compras que cambiaron el costo** (`CAMBIO_DE_COSTO`): las que se
-    pagaron al mismo costo siguen registradas en `historial_costo`, pero no son una
-    variación y no se listan aquí.
+    Lista variaciones normales y compras promocionales. Las compras normales al mismo
+    costo siguen registradas en `historial_costo`, pero no añaden una variación.
 
     Solo contiene compras **confirmadas**: una entrada cancelada nunca llegó a escribir
     aquí, y una línea excluida tampoco (RN-17, CP-07). Trae ya cargados el proveedor y,
@@ -420,13 +409,13 @@ def proveedores_del_historial(bd: Session, producto_id: int) -> list[Proveedor]:
 
     Son las únicas opciones que tiene sentido ofrecer en el filtro: la lista completa de
     proveedores haría elegir entre decenas que nunca le vendieron este producto. Se
-    excluyen los que solo le vendieron al mismo costo, porque filtrar por ellos no
-    devolvería ninguna fila (`CAMBIO_DE_COSTO`)."""
+    excluyen los que solo le vendieron al mismo costo normal, porque filtrar por ellos no
+    devolvería ninguna fila (`COSTO_EN_HISTORIAL`)."""
     return list(
         bd.scalars(
             select(Proveedor)
             .join(HistorialCosto, HistorialCosto.proveedor_id == Proveedor.id)
-            .where(HistorialCosto.producto_id == producto_id, CAMBIO_DE_COSTO)
+            .where(HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL)
             .distinct()
             .order_by(Proveedor.nombre_comercial)
         )

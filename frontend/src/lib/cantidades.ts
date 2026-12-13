@@ -136,13 +136,15 @@ export function conUnidad(texto: string, abreviatura: string, opciones?: { conSi
 }
 
 /**
- * Importe o costo en dólares, con al menos 2 decimales y hasta los 4 de la columna:
- * "$12.50", "$0.1234", "-$5.00".
+ * Importe o costo en dólares, redondeado a 2 decimales sin alterar el valor original.
  */
 export function formatearImporte(texto: string): string {
-  const valor = desdeEscalado(aEscalado(texto))
-  const signo = valor.startsWith('-') ? '-' : ''
-  const [entera, decimales = ''] = valor.replace('-', '').split('.')
+  const valor = aEscalado(texto)
+  const absoluto = valor < 0n ? -valor : valor
+  const centavos = (absoluto + 50n) / 100n
+  const signo = valor < 0n && centavos !== 0n ? '-' : ''
+  const entera = (centavos / 100n).toString()
+  const decimales = (centavos % 100n).toString().padStart(2, '0')
   const miles = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${signo}$${miles}.${decimales.padEnd(2, '0')}`
+  return `${signo}$${miles}.${decimales}`
 }

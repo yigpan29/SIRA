@@ -474,7 +474,7 @@ El control de costos no tiene pantalla propia: se integra donde ya se trabajaba 
 
 ### En la revisión de una entrada (RF-32, RF-40, RF-41)
 
-Ya estaba en la issue 06 y no cambia: al desplegar un renglón se ve el costo habitual, el costo nuevo y la variación con palabra e icono —«Sube +12 %», «Baja −8 %», «Sin cambio», «Primer costo»—, nunca solo con color. La clasificación normal/promocional la elige la persona en el selector de la línea; una línea con descuento no se clasifica sola (RN-16).
+Ya estaba en la issue 06 y no cambia: al desplegar un renglón se ve el costo habitual, el costo nuevo y la variación con palabra e icono —«Sube +12 %», «Baja −8 %», «Sin cambio», «Primer costo»—, nunca solo con color. La clasificación normal/promocional la elige la persona en el selector de la línea, y la elección siempre manda (RN-16). Lo que la línea trae propuesto: **promocional si tiene descuento**, normal si no. **Un descuento es una oferta** (decisión de la dirección del proyecto, 2026-12-13): por eso se da. Como una promoción no sustituye el costo habitual (RN-14), un producto comprado siempre con descuento conserva el costo habitual de la última compra sin descuento, y si nunca tuvo una, se queda sin costo habitual y su variación sigue siendo «Primer costo».
 
 ### En la ficha del producto (`/productos/:id`, RF-43, RF-44)
 

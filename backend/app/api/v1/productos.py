@@ -288,7 +288,7 @@ def _costo_historico(fila: HistorialCosto) -> CostoHistoricoSalida:
         factura=FacturaBreve.model_validate(factura) if factura is not None else None,
         entrada_id=entrada.id if entrada is not None else None,
         variacion=presentacion.variacion_salida(
-            costos.comparar(fila.costo_anterior, fila.costo_nuevo)
+            costos.comparar(fila.costo_anterior, fila.costo_nuevo, tipo=fila.tipo)
         ),
     )
 

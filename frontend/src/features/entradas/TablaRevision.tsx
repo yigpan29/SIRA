@@ -1,3 +1,4 @@
+import { RevisionMonetaria } from './RevisionMonetaria'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -29,7 +30,7 @@ import {
 import type { CambiosLinea, EntradaDetalle, LineaEntrada, TipoCosto } from '../../types/entradas'
 import type { UnidadMedida } from '../../types/inventario'
 import { CampoRevision } from './CampoRevision'
-import { InsigniaCoincidencia, InsigniaPromocion, InsigniaVariacion } from './InsigniasEntrada'
+import { InsigniaCoincidencia, InsigniaVariacion } from './InsigniasEntrada'
 import { asociacionDeLinea, type EstadoLinea } from './estadoLinea'
 import {
   PRESENTACION_TIPO_COSTO,
@@ -180,6 +181,8 @@ function Fila({
   const [cambiandoInclusion, setCambiandoInclusion] = useState(false)
   const excluida = estado === 'EXCLUIDA'
   const hayDetalles =
+    (linea.evidencia_monetaria?.length ?? 0) > 0 ||
+    (linea.inconsistencias_monetarias?.length ?? 0) > 0 ||
     linea.producto === null ||
     excluida ||
     linea.observaciones.length > 0 ||
@@ -350,6 +353,7 @@ function Fila({
       {desplegada && (
         <tr className={`${estilos.filaDetalle} ${ESTILO_ESTADO[estado]}`}>
           <td colSpan={11}>
+            {editable && <RevisionMonetaria problemas={linea.inconsistencias_monetarias ?? []} guardar={(motivo) => guardar({ revision_monetaria: motivo })} />}
             <Detalles linea={linea} />
           </td>
         </tr>
@@ -401,7 +405,7 @@ function MarcaVariacion({
 }) {
   const variacion = linea.variacion
   // Que el costo no se moviera lo decide el backend (`sentido`): aquí no se compara nada.
-  if (variacion === null || variacion.sentido === 'IGUAL') return null
+  if (variacion === null || variacion.sentido === 'IGUAL' || variacion.sentido === 'PROMOCIONAL') return null
   const primero = variacion.sentido === 'SIN_REFERENCIA'
   const sube = variacion.sentido === 'AUMENTO'
   // «Nuevo» en la columna del costo es «no había costo anterior»; el despliegue lo dice
@@ -475,7 +479,6 @@ function Concepto({
       <span className={estilos.leido}>
         {linea.descripcion ?? <em className={estilos.sinLeer}>Sin descripción en la factura</em>}
         {linea.codigo && <span className={estilos.codigo}>{linea.codigo}</span>}
-        {linea.promocion_sugerida && <InsigniaPromocion />}
       </span>
 
       <span className={estilos.destino}>
@@ -606,8 +609,8 @@ function TipoDeCosto({
         title={
           porOmision
             ? linea.tipo_costo_efectivo === 'PROMOCIONAL'
-              ? 'La línea tiene un descuento o una promoción detectada; se seleccionó Promoción por defecto. Puedes corregirla antes de confirmar la entrada.'
-              : 'La línea no tiene descuento, así que se registra como costo normal. Cámbialo si fue una promoción.'
+              ? 'Promoción detectada. Puedes cambiar la clasificación.'
+              : 'Costo normal. Puedes cambiar la clasificación.'
             : undefined
         }
       >
@@ -714,6 +717,7 @@ function Detalles({ linea }: { linea: LineaEntrada }) {
   const factorConocido = linea.coincidencia.factor_conversion_conocido
   return (
     <div className={estilos.detalles}>
+      {(linea.evidencia_monetaria?.length ?? 0) > 0 && <details><summary>Texto y evidencia del documento</summary><ul>{linea.evidencia_monetaria?.map((texto, indice) => <li key={indice}>{texto}</li>)}</ul></details>}
       {(!linea.incluido || linea.observaciones.length > 0) && (
         <div className={estilos.notas}>
           {!linea.incluido && (

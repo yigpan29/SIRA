@@ -17,6 +17,15 @@ from tests.utilidades_api import bd, id_actor, vaciar_tablas  # noqa: F401  (fix
 D = Decimal
 
 
+def test_una_promocion_conserva_el_costo_real_sin_variacion_habitual() -> None:
+    variacion = costos.comparar(D("12"), D("8"), tipo=TipoCosto.PROMOCIONAL)
+    assert variacion.costo_anterior == D("12")
+    assert variacion.costo_nuevo == D("8")
+    assert variacion.sentido == "PROMOCIONAL"
+    assert variacion.diferencia is None
+    assert variacion.porcentaje is None
+
+
 def test_totales_manual_calcula_subtotal_impuesto_y_total_con_decimales():
     resultado = costos.totales_manual([(D('5'), D('10'), None), (D('2'), D('25'), D('10'))])
     assert resultado == costos.Totales(D('90.00'), D('6.30'), D('96.30'))
@@ -31,7 +40,7 @@ def test_totales_manual_calcula_subtotal_impuesto_y_total_con_decimales():
         ("322.50", "616.50", "43.15", "22.58"),  # cambió: 7 %
         ("100.00", "200.00", "0.00", "0.00"),  # exenta
         ("100.00", "200.00", "7.00", "3.50"),  # exenta en parte: misma proporción
-        ("100.00", "100.00", "70.00", "7.00"),  # lectura imposible
+        ("100.00", "100.00", "70.00", "70.00"),  # dato explícito: la validación señala inconsistencias, no lo sustituye
         ("100.00", None, None, "7.00"),
     ],
 )

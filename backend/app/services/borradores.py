@@ -350,8 +350,13 @@ def corregir(
 
     bd.flush()
     posteriores = _retrato_general(entrada)
-    if posteriores == anteriores:
+    if posteriores == anteriores and not cambios.get("revision_monetaria"):
         return entrada
+    if cambios.get("revision_monetaria"):
+        from app.services.validacion_monetaria import huella_factura
+        entrada.extraccion = {**(entrada.extraccion or {}), "revision_monetaria_factura": {
+            "motivo": cambios["revision_monetaria"], "actor_id": actor_id, "huella": huella_factura(entrada),
+        }}
     auditoria.registrar(
         bd,
         actor_id=actor_id,
@@ -359,7 +364,7 @@ def corregir(
         entidad=auditoria.ENTIDAD_ENTRADA,
         entidad_id=entrada.id,
         anteriores=anteriores,
-        posteriores=posteriores,
+        posteriores={**posteriores, "revision_monetaria": cambios.get("revision_monetaria")},
     )
     bd.commit()
     bd.expire_all()
@@ -522,9 +527,16 @@ def corregir_linea(
     anteriores = _retrato_linea(detalle)
 
     _aplicar_linea(bd, detalle, cambios)
+    razon_revision = cambios.get("revision_monetaria")
+    if razon_revision:
+        from app.services.validacion_monetaria import huella
+        rastro = dict(entrada.extraccion or {})
+        revisiones = dict(rastro.get("revisiones_monetarias", {}))
+        revisiones[str(detalle.id)] = {"motivo": razon_revision, "huella": huella(detalle), "actor_id": actor_id}
+        entrada.extraccion = {**rastro, "revisiones_monetarias": revisiones}
     bd.flush()
     posteriores = _retrato_linea(detalle)
-    if posteriores == anteriores:
+    if posteriores == anteriores and not cambios.get("revision_monetaria"):
         return entrada
     recalcular_totales(bd, entrada)
     auditoria.registrar(
@@ -534,7 +546,7 @@ def corregir_linea(
         entidad=auditoria.ENTIDAD_ENTRADA,
         entidad_id=entrada.id,
         anteriores={"linea_id": linea_id, **anteriores},
-        posteriores={"linea_id": linea_id, **posteriores},
+        posteriores={"linea_id": linea_id, "revision_monetaria": cambios.get("revision_monetaria"), **posteriores},
     )
     bd.commit()
     bd.expire_all()

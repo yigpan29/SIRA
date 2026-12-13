@@ -53,6 +53,15 @@ const valorDe = (rotulo: string) =>
   within(principal()).getByText(rotulo).parentElement!.querySelector('dd')!.textContent
 
 describe('Revisión de una factura leída', () => {
+  it('omite el aviso duplicado de datos generales sin ocultar los productos', async () => {
+    simularApi(conEntrada(entradaDetalle({ avisos: [{ tipo: 'DATOS_INCOMPLETOS', mensaje: 'No se pudo leer el proveedor. Complétalo antes de confirmar la entrada.', entrada_id: null, factura_id: null }] })))
+    renderizar()
+    await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
+    expect(screen.queryByText('Faltan datos por completar')).not.toBeInTheDocument()
+    expect(screen.queryByText(/No se pudo leer el proveedor/)).not.toBeInTheDocument()
+    expect(screen.getByText('Cemento gris 42.5 kg')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     document.title = ''
   })
@@ -213,12 +222,13 @@ describe('Revisión de una factura leída', () => {
     expect(fila.getAllByText('No legible')).toHaveLength(2)
   })
 
-  it('marca la línea que la factura presenta como promoción (RF-41), sin decidir por nadie', async () => {
-    simularApi(conEntrada(registrada({ lineas: [lineaEntrada({ promocion_sugerida: true })] })))
+  it('indica la promoción solo en la clasificación, sin etiqueta junto al producto', async () => {
+    simularApi(conEntrada(entradaDetalle({ lineas: [lineaEntrada({ promocion_sugerida: true, tipo_costo: 'PROMOCIONAL', tipo_costo_efectivo: 'PROMOCIONAL' })] })))
     renderizar()
     await screen.findByRole('heading', { level: 1, name: 'Entrada n.º 1' })
 
-    expect(within(principal()).getByText('Promoción')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Clasificación de la línea 1' })).toHaveValue('PROMOCIONAL')
+    expect(within(principal()).getAllByText('Promoción').every((elemento) => elemento.tagName === 'OPTION')).toBe(true)
   })
 
   it('el proveedor leído se presenta como sugerencia, no como asignado (RN-01)', async () => {

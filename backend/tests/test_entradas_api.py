@@ -990,6 +990,8 @@ def test_un_descuento_al_final_de_la_factura_se_resta_antes_del_impuesto(
         "factura": {
             **LECTURA_COMPLETA["factura"],
             "descuento": "80.00",
+            "naturaleza_descuento": "GENERAL_ADICIONAL",
+            "evidencia_descuento": "Descuento general adicional 80.00",
             "impuesto": "28.00",
             "total": "428.00",
         },
@@ -1017,6 +1019,8 @@ def test_un_descuento_aplicado_por_linea_no_descuadra_la_factura(
             **LECTURA_COMPLETA["factura"],
             "subtotal": "528.00",
             "descuento": "48.00",
+            "naturaleza_descuento": "RESUMEN_LINEAS",
+            "evidencia_descuento": "Resumen de descuentos de líneas 48.00",
         },
     }
     extractor.programar(lectura(con_descuento))

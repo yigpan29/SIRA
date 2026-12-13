@@ -83,7 +83,7 @@ export function TablaLineasLeidas({ lineas }: { lineas: LineaEntrada[] }) {
       celda: (linea) => (
         <div className={estilos.cifra}>
           <ValorLeido>{linea.costo_unitario ? formatearImporte(linea.costo_unitario) : null}</ValorLeido>
-          {linea.promocion_sugerida && <InsigniaPromocion />}
+          {(linea.tipo_costo ?? linea.tipo_costo_efectivo) === 'PROMOCIONAL' && <InsigniaPromocion />}
         </div>
       ),
     },

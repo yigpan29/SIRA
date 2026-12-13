@@ -19,7 +19,7 @@ import re
 import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
@@ -126,6 +126,9 @@ class ProveedorExtraido(_Leido):
 
 
 class FacturaExtraida(_Leido):
+    descuento_porcentaje: Decimal | None = None
+    naturaleza_descuento: Literal["GENERAL_ADICIONAL", "RESUMEN_LINEAS", "INCLUIDO"] | None = None
+    evidencia_descuento: str | None = None
     numero: str | None = None
     fecha: date | None = None
     moneda: str | None = None
@@ -163,7 +166,7 @@ class FacturaExtraida(_Leido):
             # Una fecha en otro formato se considera ilegible: la corrige la persona.
             return None
 
-    @field_validator("subtotal", "impuesto", "descuento", "total", mode="before")
+    @field_validator("subtotal", "impuesto", "descuento", "total", "descuento_porcentaje", mode="before")
     @classmethod
     def _importe(cls, valor: Any) -> Decimal | None:
         # Los importes del documento no son negativos (CHECK de `factura`).
@@ -172,7 +175,25 @@ class FacturaExtraida(_Leido):
         )
 
 
+class DatosMonetarios(_Leido):
+    precio_bruto_unitario: str | None = None
+    precio_neto_unitario: str | None = None
+    descuento_porcentaje: str | None = None
+    descuento_unitario: str | None = None
+    impuesto_linea: str | None = None
+    importe_bruto: str | None = None
+    importe_neto: str | None = None
+    importe_con_impuesto: str | None = None
+    descuento_incluido: bool | None = None
+    evidencia_descuento: str | None = None
+    texto_original: str | None = None
+    pagina: int | None = None
+    ubicacion: str | None = None
+
+
 class LineaExtraida(_Leido):
+    orden_documento: int | None = None
+    monetario: DatosMonetarios | None = None
     codigo: str | None = None
     descripcion: str | None = None
     cantidad: Decimal | None = None

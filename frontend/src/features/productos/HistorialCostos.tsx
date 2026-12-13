@@ -140,6 +140,7 @@ export function HistorialCostos({ productoId, unidadBase }: { productoId: number
       encabezado: 'Variación',
       alineacion: 'fin',
       celda: (c) => {
+        if (c.tipo === 'PROMOCIONAL') return <span className={estilos.tenue}>—</span>
         const diferencia = textoDiferencia(c.variacion)
         return (
           <div className={estilos.variacion}>

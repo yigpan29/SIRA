@@ -1,3 +1,4 @@
+import { RevisionMonetaria } from './RevisionMonetaria'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ChevronLeft, CircleSlash, FileUp, PackagePlus, Plus, ScanText, SearchX, Sparkles } from 'lucide-react'
@@ -422,7 +423,8 @@ export function PaginaRevisionEntrada({ nueva = false }: { nueva?: boolean }) {
         </div>
       )}
 
-      {entrada.avisos.map((aviso) => (
+      {editable && <RevisionMonetaria problemas={entrada.inconsistencias_monetarias ?? []} guardar={(motivo) => guardarEntrada({ revision_monetaria: motivo })} />}
+      {entrada.avisos.filter((aviso) => aviso.tipo !== 'DATOS_INCOMPLETOS').map((aviso) => (
         <div className={estilos.aviso} key={`${aviso.tipo}-${aviso.entrada_id ?? aviso.factura_id ?? aviso.mensaje}`}>
           <Alerta
             tono={TONO_AVISO[aviso.tipo]}

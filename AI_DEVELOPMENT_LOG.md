@@ -1148,3 +1148,52 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 **Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con la última lectura, que todavía tiene líneas mal emparejadas; hay que corregirlas a mano antes de confirmarla.
 
 **Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: el descuento de la línea vuelve a recogerse
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | A pedido de la dirección: recoger el descuento de cada línea, venga en porcentaje o en dinero | Reglas 1, 6, 7, 8 y 9 y las descripciones del esquema reescritas en `mcp-server/app/contrato.py`; 1 prueba añadida (`25 passed`) |
+
+**Por qué.** La corrección anterior dejaba `descuento` en `null` siempre que el precio transcrito ya estuviera descontado, que es como viene impreso en esta factura. Era correcto para no restar dos veces, pero perdía el dato: el descuento de la fila no quedaba registrado en ninguna parte salvo como texto en `observaciones`.
+
+**Qué se cambió.** El `costo_unitario` pasa a ser el precio de una unidad **antes** del descuento de la fila; el `descuento` es siempre un importe en dinero de la línea entera, y el `importe` es `cantidad × costo_unitario − descuento`, que es exactamente lo que calcula `importe_neto` en `services/costos.py`. Cuando la factura imprime el descuento en porcentaje, el modelo lo convierte sobre las cifras de esa misma fila y anota el porcentaje en `observaciones`; cuando imprime dos precios, es `cantidad × (lista − descontado)`. La regla 1 deja constancia de que esas son las dos únicas cuentas que se le piden al modelo.
+
+**Resultado real (entrada n.º 18, `Mafesa2.pdf`, una lectura con `gpt-5.4-mini`, cotejada con el PDF renderizado a 200 dpi):**
+
+- **El descuento funciona.** De las cinco filas que la factura descuenta, las tres que el modelo emparejó bien salieron correctas y coherentes: línea 1 (24 × 2.15 − 4.80 = 46.80, con `promocion_sugerida: true` porque la fila dice «OFERTA»), PIQUETA (2 × 13.55 − 2.71 = 24.39, observación «Descuento impreso: 10.00%») y PISTOLA (6 × 0.69 − 0.42 = 3.72, «9.90%»). Las otras dos filas con descuento (GUANTE 10.02 %, PINZA 10.00 %) se perdieron porque esas líneas siguen mal emparejadas.
+- **El emparejamiento sigue sin arreglarse**, como ya se reportó: 5 de 13 líneas coinciden con el documento (1, 2, 3, 12 y 13; el bloque 4–11 va corrido una fila) y la suma de los importes da `223.99` frente al neto impreso `245.06`.
+- **El «Total Descuento: 10.16» del documento** es el resumen de los descuentos ya aplicados en las filas, no un descuento adicional. `_descuento_global` lo neutraliza cuando las líneas cuadran: comprobado en el contenedor del backend con las cifras reales del papel (suma `245.08`, descuento global aplicado `0.00`). En la lectura actual, al no cuadrar las líneas, sí se resta y el total calculado queda en `228.80`; desaparecerá al corregir a mano las filas cruzadas.
+- `pytest` del servidor MCP: `25 passed`.
+
+**Decidido por la dirección (2026-12-13): un descuento es una oferta; son lo mismo, por eso se da el descuento.** `clasificacion_efectiva` (`services/costos.py`, RN-16) se queda como está: toda línea con descuento positivo llega propuesta como **promocional**, y la persona puede cambiarla línea por línea antes de confirmar. No se tocó código; se corrigieron `specs/api.md` y `specs/interfaz.md`, que seguían describiendo el comportamiento anterior (clasificación `null` y requisito bloqueante en las líneas con descuento).
+
+**Consecuencia que queda registrada.** Una promoción no sustituye el costo habitual (RN-14): un producto comprado siempre con descuento conserva el costo habitual de su última compra sin descuento, y si nunca tuvo una, se queda sin costo habitual y su variación sigue mostrando «Primer costo» (RN-13, RN-15). El historial de costos sí registra cada compra con su costo real.
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta última lectura. Sigue necesitando corrección manual de las filas cruzadas antes de confirmarla.
+
+**Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 05: leer la tabla por columnas, la unidad de cada fila y el descuento 0
+
+| Agente | Tarea | Resultado |
+|---|---|---|
+| Claude Opus 5 (Claude Code) | Mirar el PDF original y afinar el prompt: descuentos que se escapan, unidades uniformadas y «sin dato» donde debería ir 0 | Reglas 2, 3, 5 y 7 y las descripciones del esquema reescritas en `mcp-server/app/contrato.py`; 1 prueba añadida y 2 ampliadas (`26 passed`) |
+
+**Lo que se ve en el PDF.** Renderizado a 260 dpi con PyMuPDF (fuera del repositorio, en la carpeta temporal de la sesión), el escaneo está **ligeramente girado**: la columna de cantidad y la de unidad quedan a la altura de la descripción, pero Precio, Desc %, Pr c/Desc, ITBMS y Total van subiendo hasta aparecer un renglón entero por encima de la fila a la que pertenecen. La primera fila de cifras está impresa a la altura de la cabecera. Esa es la causa de las filas cruzadas, no la falta de reglas. También se ve que la columna Desc % imprime `0.00` —no se deja en blanco— cuando la fila no lleva descuento, y que la fila del GUANTE es la única con unidad `Paquete`.
+
+**Qué se cambió.** Leer **columna por columna y emparejar por posición**: contar las descripciones (N), recorrer cada columna entera comprobando que da N valores y asignar el valor k a la descripción k. La unidad se copia de su columna fila por fila. Una fila tiene descuento siempre que el precio de lista y el precio con descuento no coincidan, aunque el porcentaje no se lea; y si la factura muestra que no lo lleva, `descuento` es `"0"`, no `null` —única excepción a «`null` nunca es cero», anotada también en la regla 2 y en el docstring del módulo—.
+
+**Resultado real (entrada n.º 18, una lectura con `gpt-5.4-mini`, cotejada con el PDF):**
+
+- **Unidades: corregido.** La línea del GUANTE sale como `Paquete` y las otras doce como `und`, igual que el papel. En la lectura anterior las trece decían `und`.
+- **Descuento 0: corregido.** Siete líneas llegan con `0.00` y en la pantalla de revisión la casilla muestra `0` en lugar del marcador «Sin dato» (comprobado en el navegador leyendo el valor de los campos).
+- **Descuentos: se detectan, pero no siempre en su fila.** Salen seis líneas con descuento y su porcentaje anotado en `observaciones`, cuando el documento tiene cinco; las de la PEGAMENTO (9.30 %) y la PISTOLA (9.90 %) caen en la fila correcta, y las otras aterrizan en vecinas por el mismo cruce de filas.
+- **El cruce de filas sigue ahí.** Coinciden con el papel las líneas 1, 2, 3 y 13, y la 10 acierta la unidad pero no las cifras; el bloque 4–12 sigue corrido. La suma de los importes queda en `244.97` frente al neto impreso `245.06`: se acerca mucho, pero por esos 9 centavos supera la `TOLERANCIA_CONCILIACION` de 0.05 y el «Total Descuento: 10.16» del documento se vuelve a restar, con lo que el total calculado sale `251.25` en vez de `262.21`.
+- `pytest` del servidor MCP: `26 passed`.
+
+**Conclusión, por segunda vez y con el documento a la vista:** el prompt ya no es el límite. El modelo falla al asociar columnas desplazadas por el giro del escaneo, y eso es una cuestión de cómo ve la página. El paso que queda es convertir las páginas del PDF a imagen de alta resolución (y, en su caso, enderezarlas) antes de enviarlas, lo que revisaría la decisión AGENTS §13.1. **Sigue pendiente de aprobación de la dirección.**
+
+**Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta lectura, que todavía necesita corrección manual de las filas cruzadas.
+
+**Revisión humana:** pendiente. Sin commits.

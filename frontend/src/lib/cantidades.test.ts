@@ -155,10 +155,21 @@ describe('formatearCantidad', () => {
 })
 
 describe('formatearImporte', () => {
-  it('muestra al menos 2 decimales y hasta 4, en dólares', () => {
+  it('muestra siempre 2 decimales en dólares', () => {
     expect(formatearImporte('12.5000')).toBe('$12.50')
-    expect(formatearImporte('0.1234')).toBe('$0.1234')
+    expect(formatearImporte('0.1234')).toBe('$0.12')
     expect(formatearImporte('1500.0000')).toBe('$1,500.00')
+  })
+
+  it.each([
+    ['1.6833', '$1.68'],
+    ['1.6850', '$1.69'],
+    ['999.9999', '$1,000.00'],
+    ['-1.6850', '-$1.69'],
+    ['-0.0001', '$0.00'],
+    ['9999999999.9999', '$10,000,000,000.00'],
+  ])('redondea %s a %s con precisión decimal', (valor, esperado) => {
+    expect(formatearImporte(valor)).toBe(esperado)
   })
 })
 

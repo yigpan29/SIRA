@@ -166,7 +166,9 @@ def _linea(linea: LineaRevisada) -> LineaSalida:
         tipo_costo_efectivo=(
             linea.tipo_costo_efectivo.value if linea.tipo_costo_efectivo is not None else None
         ),
+        inconsistencias_monetarias=entradas.validacion_monetaria.problemas_linea(detalle),
         observaciones=_observaciones(detalle),
+        evidencia_monetaria=entradas.evidencia_monetaria(detalle),
         incluido=detalle.incluido,
         leida=detalle.datos_originales is not None,
         producto_id=detalle.producto_id,
@@ -206,6 +208,7 @@ def _detalle(bd: Session, revision: Revision) -> EntradaDetalleSalida:
     entrada = revision.entrada
     pendientes = confirmacion.requisitos(bd, entrada)
     return EntradaDetalleSalida(
+        inconsistencias_monetarias=entradas.validacion_monetaria.problemas_factura(entrada),
         id=entrada.id,
         origen=entrada.origen.value,
         estado=entrada.estado.value,
