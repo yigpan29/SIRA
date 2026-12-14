@@ -34,7 +34,7 @@ function enlacesActivos() {
     .filter((enlace) => enlace.getAttribute('aria-current') === 'page')
 }
 
-/** Módulos implementados (issue 04): ya no muestran la página provisional. */
+/** Módulos implementados (issues 04 a 09): ya no muestran la página provisional. */
 const IMPLEMENTADOS = new Set([
   '/dashboard',
   '/productos',
@@ -42,6 +42,7 @@ const IMPLEMENTADOS = new Set([
   '/entradas',
   '/facturas',
   '/reportes',
+  '/auditoria',
 ])
 
 /** Módulos implementados que no son un listado: el dashboard son indicadores y gráficos. */

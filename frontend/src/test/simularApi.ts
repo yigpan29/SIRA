@@ -42,6 +42,8 @@ const TABLA_POR_DEFECTO: TablaApi = {
   // pantalla de inicio; sin registros, ningún producto requiere atención.
   'GET /api/v1/alertas': () => respuestaJson(alertas([])),
   'GET /api/v1/dashboard': () => respuestaJson(dashboard()),
+  // Issue 09: el registro de auditoría, vacío mientras la prueba no registre eventos.
+  'GET /api/v1/auditoria': () => respuestaJson(PAGINA_VACIA),
   'GET /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'POST /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'DELETE /api/v1/sesion': () => new Response(null, { status: 204 }),

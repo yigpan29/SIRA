@@ -4,6 +4,7 @@ import { IndicadorCarga } from '../components/ui/IndicadorCarga'
 import { LayoutAutenticacion } from '../components/layout/LayoutAutenticacion'
 import { LayoutPrincipal } from '../components/layout/LayoutPrincipal'
 import { ProveedorAlertas } from '../features/alertas/ProveedorAlertas'
+import { PaginaAuditoria } from '../features/auditoria/PaginaAuditoria'
 import { RUTA_INICIAR_SESION } from '../features/autenticacion/destinoTrasSesion'
 import { PaginaInicioSesion } from '../features/autenticacion/PaginaInicioSesion'
 import { RutaProtegida } from '../features/autenticacion/RutaProtegida'
@@ -24,7 +25,7 @@ import { MODULOS, RUTA_INICIO } from './modulos'
 // catálogo (con sus datos de demostración) queda fuera de la compilación.
 const CatalogoComponentes = import.meta.env.DEV ? lazy(() => import('../features/desarrollo/CatalogoComponentes')) : null
 
-/** Módulos ya implementados (issues 04 a 08); el resto muestra `PaginaModulo`. */
+/** Módulos ya implementados (issues 04 a 09); el resto muestra `PaginaModulo`. */
 const PAGINAS_IMPLEMENTADAS: Record<string, ComponentType> = {
   '/dashboard': PaginaDashboard,
   '/productos': PaginaProductos,
@@ -32,6 +33,7 @@ const PAGINAS_IMPLEMENTADAS: Record<string, ComponentType> = {
   '/entradas': PaginaEntradas,
   '/facturas': PaginaFacturas,
   '/reportes': PaginaReportes,
+  '/auditoria': PaginaAuditoria,
 }
 
 /**

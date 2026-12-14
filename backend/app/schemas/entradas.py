@@ -24,6 +24,7 @@ from app.schemas.comunes import (
     ImporteSalida,
     Motivo,
     Texto,
+    con_escala,
     no_nulo,
 )
 from app.schemas.productos import CodigoInterno, CodigoProveedor
@@ -36,8 +37,8 @@ from app.schemas.proveedores import (
 )
 
 # Importes y costos de entrada: las mismas escalas que sus columnas (RN-18).
-ImporteNoNegativo = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
-CostoNoNegativo = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)]
+ImporteNoNegativo = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2), con_escala(2)]
+CostoNoNegativo = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4), con_escala(4)]
 # Número de factura y unidad tal como aparecen en el documento.
 NumeroFactura = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 UnidadFactura = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]

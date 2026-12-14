@@ -2,12 +2,18 @@
 
 Los decimales llevan `max_digits` y `decimal_places` iguales a las columnas de
 PostgreSQL: así una cantidad con más decimales se rechaza con un 422 en lugar de
-redondearse en silencio (RN-18)."""
+redondearse en silencio (RN-18).
+
+Una vez aceptado, el valor se lleva a la **escala de su columna**: `30` entra como
+`30.0000`, igual que saldría de PostgreSQL. No cambia el número —la validación ya
+garantizó que no hay decimales que perder—, pero evita que el mismo dato quede escrito de
+dos formas distintas según venga de la base o de una petición, algo que en el registro de
+auditoría se leería como un cambio donde no lo hubo (RF-50)."""
 
 from decimal import Decimal
 from typing import Annotated, Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints
 from pydantic_core import PydanticCustomError
 
 T = TypeVar("T")
@@ -19,11 +25,17 @@ Descripcion = Annotated[str, StringConstraints(strip_whitespace=True, max_length
 # Motivo obligatorio de salidas y ajustes (RF-13).
 Motivo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
+def con_escala(decimales: int) -> AfterValidator:
+    """Lleva el decimal aceptado a la escala de su columna, sin redondear nada."""
+    cuanto = Decimal(1).scaleb(-decimales)
+    return AfterValidator(lambda valor: valor.quantize(cuanto))
+
+
 # NUMERIC(14,4) en PostgreSQL (`app.db.base.Cantidad`).
-CantidadNoNegativa = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)]
-CantidadPositiva = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=4)]
+CantidadNoNegativa = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4), con_escala(4)]
+CantidadPositiva = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=4), con_escala(4)]
 # NUMERIC(14,6) (`FactorConversion`): unidades base por unidad del proveedor (RN-05).
-FactorConversion = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=6)]
+FactorConversion = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=6), con_escala(6)]
 
 
 def _decimal_fijo(decimales: int) -> PlainSerializer:
