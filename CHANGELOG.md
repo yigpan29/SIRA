@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Reportes independientes y consulta de canceladas (issues 06 y 08, 2026-12-14)
+
+- Cuatro reportes: Inventario, Entradas de inventario, Facturas y Variaciones de costos, conservando el diseño y las exportaciones PDF y Excel.
+- Entradas reúne todas las entradas manuales y por factura; filtra por proveedor, producto, origen, estado y fecha de registro, con paginación y orden por fecha.
+- Facturas incluye únicamente documentos registrados (confirmados o revertidos). Una captura manual con número se conserva aunque no tenga adjunto; una entrada sin factura queda fuera del módulo y del reporte de Facturas.
+- Pantalla y exportación comparten consulta y filtros; las exportaciones incluyen el resultado completo. No hay cambios de esquema ni dependencias nuevas.
+- Pestaña Canceladas en Entradas para consultar los registros que antes solo figuraban en el recuento.
+- Cambios locales pendientes de revisión humana, sin commits ni push.
+
+
 ### Revisado — Coherencia documental y registro de IA (issue 10, 2026-12-13)
 
 - Registro de contribuciones de Claude reorganizado por modelos, roles, skills,

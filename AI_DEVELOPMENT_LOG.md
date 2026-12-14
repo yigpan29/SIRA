@@ -12,6 +12,14 @@ navegador y SQL; revisión de código y seguridad. La directora eligió alternat
 solicitó cambios y autorizó operaciones concretas. Las interacciones se resumen por
 separado en [ai-log.md](ai-log.md).
 
+## Actualización del 2026-12-14 — issues 06 y 08
+
+| Fecha | Agente o herramienta | Tarea | Resultado | Revisión humana | Evidencia |
+|---|---|---|---|---|---|
+| 2026-12-14 | Asistencia de IA, sin identificación de modelo | Separar los reportes y corregir la visibilidad de entradas sin factura; actualizar documentación y pruebas | Cuatro reportes independientes; Entradas incluye ambos orígenes y todos los estados; Facturas conserva los registros con número, incluso sin adjunto, y el reporte excluye borradores y canceladas. PDF y Excel reutilizan consulta y filtros. Pestaña de entradas canceladas disponible. | La dirección solicitó el alcance y confirmó que un número identifica una factura aunque no exista adjunto. Revisión final del código pendiente; no hubo commits ni push. | [Pruebas](specs/evidencias/issue-08-reportes/pruebas.txt), [consulta SQL](specs/evidencias/issue-08-reportes/consulta.txt), [rutas](specs/evidencias/issue-08-reportes/rutas.txt). Navegador: cuatro pestañas, 22 entradas, 17 facturas y menú PDF/Excel verificados. |
+
+El registro histórico siguiente conserva sus atribuciones y resultados originales.
+
 | Actividad | Herramienta IA | Qué se solicitó | Resultado | Decisión humana |
 |---|---|---|---|---|
 | Análisis de requisitos · Issue 01 · 07/12 | Claude Code · Claude Sonnet 5.5 | Revisar PRD, instrucciones e issue inicial e identificar decisiones bloqueantes | Se identificaron la precisión decimal y el transporte MCP como decisiones necesarias antes de implementar | La directora eligió MCP HTTP y precisiones `NUMERIC(14,4)` para cantidades/costos, `(14,2)` para importes y `(14,6)` para factores |

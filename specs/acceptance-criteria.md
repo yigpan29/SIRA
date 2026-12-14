@@ -2,6 +2,21 @@
 
 Referencia global: casos CP-01 a CP-24 (PRD §14). Cada issue registra aquí sus criterios, cómo se verificaron y la evidencia real obtenida.
 
+## Actualización — Reportes independientes (issues 06 y 08, 2026-12-14)
+
+Decisión de la dirección: cuatro reportes —Inventario, Entradas de inventario, Facturas y Variaciones de costos— y las capturas manuales con número continúan siendo facturas aunque no tengan adjunto. Esta sección sustituye las condiciones históricas de tres reportes y de canceladas dentro del reporte de Facturas.
+
+- Entradas incluye todos los estados y ambos orígenes; filtros combinables de proveedor, producto, origen, estado y fecha de registro, orden por fecha y paginación. Una coincidencia de producto no duplica una entrada.
+- Facturas solo incluye documentos confirmados o revertidos; una entrada manual sin factura queda fuera del módulo y del reporte. Una captura manual numerada sin adjunto sigue apareciendo.
+- PDF y Excel de los cuatro reportes conservan los filtros y exportan todos los resultados, no solo la página visible. Las fechas de Entradas y Variaciones usan la zona local y un rango semiabierto; Facturas usa fechas impresas inclusivas.
+- La pantalla de Entradas tiene una pestaña Canceladas, donde se verificaron las dos entradas existentes.
+
+Validación ejecutada: **127 pruebas backend aprobadas**, **42 pruebas frontend aprobadas**, más una repetición del caso de entradas ampliado con carga por factura (**1 aprobada**). Tipado, lint y compilación correctos; persiste la advertencia de tamaño del paquete JS. No se ejecutó la suite completa del proyecto. [Extractos reales](evidencias/issue-08-reportes/pruebas.txt).
+
+Docker reconstruido y servicios verificados. Navegador: las cuatro pestañas conservan el diseño; Entradas muestra **22** registros y Facturas **17**, incluido T-00981. Las entradas manuales sin factura 13, 14 y 16 figuran solo como entradas. [Consulta SQL](evidencias/issue-08-reportes/consulta.txt), [ocho rutas de reportes y exportación](evidencias/issue-08-reportes/rutas.txt). Revisión humana final pendiente. Sin commits ni push.
+
+Las secciones siguientes conservan la evidencia y el alcance de sus fechas originales.
+
 ## Consolidación final — Issue 10 (2026-12-13)
 
 Revisión documental posterior: se comprobó por generación de OpenAPI desde el código
@@ -67,7 +82,7 @@ de navegador ni una llamada real al proveedor de IA.
 
 RF-01–34 y RF-36–51 tienen implementación y cobertura en las secciones por módulo.
 RF-35 es la exclusión complementaria declarada; RF-44 usa historial filtrable por
-proveedor y RF-48 exporta los tres reportes. RF-06 conserva la adaptación visual
+proveedor y RF-48 exporta los cuatro reportes. RF-06 conserva la adaptación visual
 pedida por dirección (agotados separados del gráfico), documentada en [outcome](outcome.md).
 
 ### Requisitos no funcionales y límites de aceptación

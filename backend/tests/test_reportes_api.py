@@ -14,6 +14,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from tests.test_entradas_api import cargar_ok
 from tests.test_confirmacion_api import (  # noqa: F401  (ayudantes reutilizados)
     LINEA_BASICA,
     agregar_linea_ok,
@@ -191,14 +192,7 @@ def test_el_reporte_de_facturas_filtra_por_proveedor_producto_y_periodo(
     assert [f["numero_original"] for f in periodo["elementos"]] == ["A-002"]
 
 
-def test_el_reporte_de_facturas_lista_las_canceladas_y_las_filtra(
-    api: TestClient,
-) -> None:
-    """RF-39: una cancelación se ve en el reporte, y el filtro de estado la aísla.
-
-    El reporte es la misma consulta que el módulo de facturas (CP-19), así que sigue a la
-    decisión de la dirección del proyecto (2026-12-13) de listar también las canceladas.
-    Los importes del dashboard no cambian: solo suman facturas confirmadas."""
+def test_el_reporte_de_facturas_excluye_las_canceladas(api: TestClient) -> None:
     unidad = crear_unidad(api, "Unidad", "und")
     proveedor_id = crear_proveedor(api, "Proveedor Ficticio S.A.")
     producto_id = crear_producto(api, unidad, "F-CAN", existencias_iniciales="100")["id"]
@@ -207,8 +201,8 @@ def test_el_reporte_de_facturas_lista_las_canceladas_y_las_filtra(
     corregir_ok(api, entrada["id"], numero="C-001", fecha="2026-12-02")
     assert cancelar(api, entrada["id"]).status_code == 200
 
-    assert reporte(api, "facturas")["total"] == 1
-    assert reporte(api, "facturas", estado="CANCELADA")["total"] == 1
+    assert reporte(api, "facturas")["total"] == 0
+    assert reporte(api, "facturas", estado="CANCELADA")["total"] == 0
     assert reporte(api, "facturas", estado="CONFIRMADA")["total"] == 0
 
 
@@ -353,8 +347,8 @@ def test_el_rango_de_variaciones_es_semiabierto(api: TestClient) -> None:
 # --- Alcance y seguridad -------------------------------------------------------------
 
 
-def test_solo_existen_los_tres_reportes_del_prd(api: TestClient) -> None:
-    """PRD §5.9: tres reportes, ni uno más. No hay reporte por proveedor ni por categoría."""
+def test_existen_los_cuatro_reportes(api: TestClient) -> None:
+    """Cuatro reportes independientes; proveedor y categoría se mantienen como filtros."""
     rutas = {
         ruta
         for ruta in api.get("/api/openapi.json").json()["paths"]
@@ -363,6 +357,8 @@ def test_solo_existen_los_tres_reportes_del_prd(api: TestClient) -> None:
 
     assert rutas == {
         "/api/v1/reportes/inventario",
+        "/api/v1/reportes/entradas",
+        "/api/v1/reportes/entradas/exportar",
         "/api/v1/reportes/facturas",
         "/api/v1/reportes/variaciones-costo",
         "/api/v1/reportes/inventario/exportar",
@@ -378,5 +374,28 @@ def test_un_reporte_inexistente_es_un_404(api: TestClient) -> None:
 def test_sin_sesion_no_se_consultan_los_reportes(api: TestClient) -> None:
     """RF-02: las tres rutas son privadas."""
     api.cookies.clear()
-    for tipo in ("inventario", "facturas", "variaciones-costo"):
+    for tipo in ("inventario", "entradas", "facturas", "variaciones-costo"):
         assert api.get(f"{URL}/{tipo}").status_code == 401, tipo
+
+
+def test_entradas_incluye_manuales_y_facturas_y_filtra_sin_duplicar(api: TestClient) -> None:
+    proveedor = crear_proveedor(api, "Proveedor de entradas")
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, "ENT-1")
+    manual = compra(api, producto["id"], proveedor_id=proveedor)
+    con_factura = compra(api, producto["id"], proveedor_id=proveedor, numero="REG-1")
+    cancelada = manual_ok(api, motivo="Carga por error")
+    assert cancelar(api, cancelada["id"]).status_code == 200
+    por_factura = cargar_ok(api)
+    assert reporte(api, "entradas", origen="IA")["elementos"][0]["id"] == por_factura["id"]
+    assert reporte(api, "entradas")["total"] == 4
+    assert reporte(api, "facturas")["total"] == 1
+    assert reporte(api, "entradas", estado="CANCELADA")["elementos"][0]["id"] == cancelada["id"]
+    pagina = reporte(api, "entradas", proveedor_id=proveedor, producto_id=producto["id"], origen="MANUAL", estado="CONFIRMADA", por_pagina=1)
+    assert pagina["total"] == 2
+    assert pagina["total_paginas"] == 2
+    assert pagina["elementos"][0]["id"] == con_factura["id"]
+    assert manual["id"] != con_factura["id"]
+    assert reporte(api, "entradas", desde="2000-01-01T00:00:00Z", hasta="2000-01-02T00:00:00Z")["total"] == 0
+    assert api.get(f"{URL}/entradas", params={"desde": "2026-12-03T00:00:00Z", "hasta": "2026-12-01T00:00:00Z"}).status_code == 422
+    assert api.get(f"{URL}/entradas", params={"desde": "2026-12-01"}).status_code == 422

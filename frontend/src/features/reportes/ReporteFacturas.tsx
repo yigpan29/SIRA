@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Paperclip } from 'lucide-react'
-import { reporteFacturas } from '../../api/panel'
+import { reporteEntradas, reporteFacturas } from '../../api/panel'
 import { BarraFiltros } from '../../components/ui/BarraFiltros'
 import { Boton } from '../../components/ui/Boton'
 import { Campo, EntradaTexto, Selector } from '../../components/ui/Campo'
@@ -10,12 +10,15 @@ import { Paginacion } from '../../components/ui/Paginacion'
 import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
 import { useConsulta } from '../../hooks/useConsulta'
 import { formatearImporte } from '../../lib/cantidades'
-import { formatearFechaSola } from '../../lib/fechas'
+import { formatearFechaHora, formatearFechaSola } from '../../lib/fechas'
 import { siguienteOrden } from '../../lib/ordenListado'
 import { useCatalogosProducto, etiquetaOpcion } from '../productos/useCatalogosProducto'
 import { InsigniaEstadoFactura } from '../facturas/InsigniasFactura'
 import type { FacturaResumen } from '../../types/facturas'
+import type { EntradaResumen, EstadoEntrada, OrigenEntrada } from '../../types/entradas'
+import { InsigniaEstadoEntrada } from '../entradas/InsigniasEntrada'
 import {
+  consultaEntradasReporte,
   consultaFacturas,
   hayFiltrosReportes,
   ORDEN_FACTURAS_POR_DEFECTO,
@@ -24,23 +27,45 @@ import {
 import { SelectorProducto } from './SelectorProducto'
 import estilos from './PaginaReportes.module.css'
 
-const NOMBRES = { singular: 'factura', plural: 'facturas' }
+interface RegistroReporte {
+  id: number
+  referencia: string
+  enlace: string
+  fecha: string | null
+  proveedor: FacturaResumen['proveedor']
+  total: string | null
+  total_lineas: number
+  lineas_incluidas: number
+  estado: EstadoEntrada
+  tiene_archivo: boolean
+  origen?: OrigenEntrada
+  numeroFactura?: string | null
+}
 
-/**
- * Reporte de facturas registradas (RF-46), por proveedor, producto y período.
- *
- * Es la consulta del módulo de Facturas con esos tres filtros, así que las filas y los
- * importes son los mismos que allí; el número enlaza a la factura, que es donde están sus
- * líneas y su documento. Las canceladas no aparecen: no registraron nada en el inventario
- * (RF-39), y para verlas está su filtro de estado en el módulo.
- *
- * El período es la fecha **impresa** en el documento, no la de registro: es la que se busca
- * cuando se cuadra un mes con el proveedor. Una factura sin fecha legible no entra en un
- * período, y por eso se ve al consultar sin rango.
- */
-export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte) {
+function filaFactura(f: FacturaResumen): RegistroReporte {
+  return { ...f, referencia: f.numero_original ?? 'Sin número', enlace: `/facturas/${f.id}`, estado: f.estado }
+}
+
+function filaEntrada(e: EntradaResumen): RegistroReporte {
+  return { ...e, referencia: `Entrada n.º ${e.id}`, enlace: `/entradas/${e.id}`,
+    numeroFactura: e.numero_factura, estado: e.estado, lineas_incluidas: e.total_lineas, tiene_archivo: e.nombre_archivo !== null }
+}
+
+export function ReporteFacturas(props: PropsReporte) {
+  return <ReporteRegistros {...props} tipo="facturas" />
+}
+
+export function ReporteEntradas(props: PropsReporte) {
+  return <ReporteRegistros {...props} tipo="entradas" />
+}
+
+function ReporteRegistros({ filtros, aplicar, irA, limpiar, tipo }: PropsReporte & { tipo: 'entradas' | 'facturas' }) {
+  const esEntradas = tipo === 'entradas'
+  const NOMBRES = esEntradas ? { singular: 'entrada', plural: 'entradas' } : { singular: 'factura', plural: 'facturas' }
+  const titulo = esEntradas ? 'Entradas de inventario' : 'Facturas registradas'
   const catalogos = useCatalogosProducto()
   const clave = JSON.stringify([
+    filtros.estadoEntrada, filtros.origenEntrada,
     filtros.proveedor,
     filtros.producto,
     filtros.desde,
@@ -50,11 +75,14 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     filtros.porPagina,
   ])
   const consulta = useConsulta(
-    (senal) =>
-      reporteFacturas(
-        consultaFacturas(filtros),
-        senal,
-      ),
+    async (senal) => {
+      if (esEntradas) {
+        const pagina = await reporteEntradas(consultaEntradasReporte(filtros), senal)
+        return { ...pagina, elementos: pagina.elementos.map(filaEntrada) }
+      }
+      const pagina = await reporteFacturas(consultaFacturas(filtros), senal)
+      return { ...pagina, elementos: pagina.elementos.map(filaFactura) }
+    },
     [clave],
   )
   const datos = consulta.datos
@@ -70,6 +98,8 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     (proveedor) => String(proveedor.id) === filtros.proveedor,
   )?.nombre_comercial
   const aplicados: FiltroAplicado[] = []
+  if (esEntradas && filtros.origenEntrada) aplicados.push({ clave: 'origen', nombre: 'Origen', valor: filtros.origenEntrada === 'MANUAL' ? 'Manual' : 'Por factura (IA)', alQuitar: () => aplicar({ origenEntrada: '' }) })
+  if (esEntradas && filtros.estadoEntrada) aplicados.push({ clave: 'estado', nombre: 'Estado', valor: filtros.estadoEntrada.replaceAll('_', ' '), alQuitar: () => aplicar({ estadoEntrada: '' }) })
   if (filtros.proveedor) {
     aplicados.push({
       clave: 'proveedor',
@@ -109,14 +139,14 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     })
   }
 
-  const columnas: ColumnaTabla<FacturaResumen>[] = [
+  const columnas: ColumnaTabla<RegistroReporte>[] = [
     {
       clave: 'numero',
-      encabezado: 'N.º de factura',
-      orden: 'numero',
+      encabezado: esEntradas ? 'Entrada' : 'N.º de factura',
+      orden: esEntradas ? undefined : 'numero',
       celda: (factura) => (
-        <Link to={`/facturas/${factura.id}`} className={estilos.enlaceFila}>
-          {factura.numero_original ?? <span className={estilos.tenue}>Sin número</span>}
+        <Link to={factura.enlace} className={estilos.enlaceFila}>
+          {factura.referencia}
         </Link>
       ),
     },
@@ -126,7 +156,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
       orden: 'fecha',
       celda: (factura) =>
         factura.fecha ? (
-          formatearFechaSola(factura.fecha)
+          esEntradas ? formatearFechaHora(factura.fecha) : formatearFechaSola(factura.fecha)
         ) : (
           <span className={estilos.tenue}>No legible</span>
         ),
@@ -143,7 +173,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     },
     {
       clave: 'productos',
-      encabezado: 'Productos',
+      encabezado: esEntradas ? 'Líneas' : 'Productos',
       alineacion: 'fin',
       prioridad: 'secundaria',
       celda: (factura) => (
@@ -157,7 +187,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     {
       clave: 'total',
       encabezado: 'Total',
-      orden: 'total',
+      orden: esEntradas ? undefined : 'total',
       alineacion: 'fin',
       celda: (factura) =>
         factura.total ? (
@@ -171,7 +201,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
       encabezado: 'Estado',
       celda: (factura) => (
         <span className={estilos.cifra}>
-          <InsigniaEstadoFactura estado={factura.estado} />
+          {esEntradas ? <InsigniaEstadoEntrada estado={factura.estado} /> : <InsigniaEstadoFactura estado={factura.estado as FacturaResumen['estado']} />}
           {factura.tiene_archivo && (
             <Paperclip aria-label="Tiene el documento original adjunto" size={14} />
           )}
@@ -180,22 +210,30 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
     },
   ]
 
+  if (esEntradas) columnas.splice(1, 0, {
+    clave: 'origen', encabezado: 'Origen',
+    celda: (fila) => fila.origen === 'MANUAL' ? 'Manual' : 'Por factura (IA)',
+  }, {
+    clave: 'factura', encabezado: 'Factura',
+    celda: (fila) => fila.numeroFactura ?? 'Sin factura',
+  })
+
   const vacio =
     datos && datos.total > 0
       ? {
-          titulo: 'Esta página no tiene facturas',
+          titulo: `Esta página no tiene ${NOMBRES.plural}`,
           descripcion: `El reporte tiene ${datos.total_paginas === 1 ? '1 página' : `${datos.total_paginas} páginas`}.`,
           accion: <Boton onClick={() => irA(1)}>Ir a la primera página</Boton>,
         }
       : conFiltros
         ? {
-            titulo: 'Ninguna factura coincide con los filtros',
+            titulo: esEntradas ? 'Ninguna entrada coincide con los filtros' : 'Ninguna factura coincide con los filtros',
             descripcion:
-              'Prueba con otro proveedor, otro producto o un período más amplio. Una factura sin fecha legible no entra en ningún período.',
+              esEntradas ? 'Prueba con otro proveedor, producto, estado, origen o período.' : 'Prueba con otro proveedor, otro producto o un período más amplio. Una factura sin fecha legible no entra en ningún período.',
             accion: <Boton onClick={limpiar}>Limpiar filtros</Boton>,
           }
         : {
-            titulo: 'Todavía no hay facturas registradas',
+            titulo: esEntradas ? 'Todavía no hay entradas de inventario' : 'Todavía no hay facturas registradas',
             descripcion: (
               <>
                 Una factura se registra al confirmar su entrada de mercancía. Empieza en{' '}
@@ -207,7 +245,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
   return (
     <>
       <BarraFiltros
-        etiqueta="Filtrar el reporte de facturas"
+        etiqueta={esEntradas ? "Filtrar el reporte de entradas" : "Filtrar el reporte de facturas"}
         alAplicar={() => {
           if (!rangoInvertido) aplicar({ desde, hasta })
         }}
@@ -236,6 +274,16 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
           </Selector>
         </Campo>
         <SelectorProducto valor={filtros.producto} alCambiar={(producto) => aplicar({ producto })} />
+        {esEntradas && <>
+          <Campo etiqueta="Origen" opcional>
+            <Selector value={filtros.origenEntrada} onChange={e => aplicar({ origenEntrada: e.target.value as OrigenEntrada | '' })}
+              opciones={[{ valor: '', etiqueta: 'Todos' }, { valor: 'MANUAL', etiqueta: 'Manual' }, { valor: 'IA', etiqueta: 'Por factura (IA)' }]} />
+          </Campo>
+          <Campo etiqueta="Estado" opcional>
+            <Selector value={filtros.estadoEntrada} onChange={e => aplicar({ estadoEntrada: e.target.value as EstadoEntrada | '' })}
+              opciones={[{ valor: '', etiqueta: 'Todos' }, { valor: 'BORRADOR', etiqueta: 'Sin procesar' }, { valor: 'PROCESANDO', etiqueta: 'Procesando' }, { valor: 'PENDIENTE_REVISION', etiqueta: 'Por revisar' }, { valor: 'CONFIRMADA', etiqueta: 'Confirmada' }, { valor: 'CANCELADA', etiqueta: 'Cancelada' }, { valor: 'REVERTIDA', etiqueta: 'Revertida' }]} />
+          </Campo>
+        </>}
         <Campo etiqueta="Desde" opcional>
           <EntradaTexto
             type="date"
@@ -259,7 +307,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
       </BarraFiltros>
 
       <Tabla
-        titulo="Facturas registradas"
+        titulo={titulo}
         tituloVisible={false}
         columnas={columnas}
         filas={datos?.elementos ?? []}

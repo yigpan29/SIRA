@@ -31,7 +31,7 @@ registra movimientos, costos e inventario en una transacción.
 | Confirmación atómica, idempotencia y cancelación de borradores | RF-33–34 | Pruebas de concurrencia y rollback |
 | Consulta de facturas y documentos con sesión | RF-36–39 | Pruebas de filtros, descarga y acceso autenticado |
 | Costo habitual, promociones e historial comparable por proveedor | RF-40–44 | Pruebas de costos y del historial en la unidad base, en USD |
-| Dashboard, alertas calculadas y tres reportes | RF-03–08, RF-45–47 | Misma regla de reorden; pruebas de consultas y filtros |
+| Dashboard, alertas calculadas y cuatro reportes | RF-03–08, RF-45–47 | Misma regla de reorden; pruebas de consultas y filtros |
 | Exportación PDF y Excel | RF-48, complementario | Archivos generados abiertos por pypdf/openpyxl en pruebas |
 | Auditoría consultable e inmutable por API | RF-49–51 | Pruebas de filtros y disparador PostgreSQL contra UPDATE/DELETE |
 

@@ -538,7 +538,7 @@ y después de actualizar existencias.
 
 ### Reportes (RF-45 a RF-47)
 
-Son **tres**, los del PRD §5.9, y cada uno tiene su propia ruta en lugar de un
+Son **cuatro**, según la decisión de la dirección del proyecto del 2026-12-14, y cada uno tiene su propia ruta en lugar de un
 `/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros con su tipo y
 FastAPI los valida y los documenta (decisión técnica de la issue 08). **No hay servicio de
 reportes**: cada ruta llama al servicio del módulo correspondiente y presenta sus filas con
@@ -551,10 +551,13 @@ categoría: el proveedor y la categoría son **filtros**.
 también `INACTIVO`, que es el estado de un producto desactivado. `orden`: `codigo`, `nombre`,
 `estado`, `existencias`, `punto_reorden`, con «-» para descendente.
 
+**`GET /reportes/entradas?proveedor_id=&producto_id=&estado=&origen=&desde=&hasta=&orden=&pagina=&por_pagina=`**
+→ `Pagina[EntradaResumen]`, la consulta compartida de Entradas: incluye todas las entradas, manuales y por factura, sin excluir estados por defecto. `origen`: `MANUAL` o `IA`; `estado`: los estados de entrada. El producto se filtra con `EXISTS`, evitando duplicados. `desde` y `hasta` son instantes con zona horaria sobre la fecha de registro, con rango semiabierto (`desde <= fecha < hasta`). El frontend convierte los días locales a ese rango. Rango invertido o fechas sin zona: `422`. `orden`: `fecha` o `-fecha`.
+
 **`GET /reportes/facturas?proveedor_id=&producto_id=&desde=&hasta=&estado=&busqueda=&orden=&pagina=&por_pagina=`**
 → `Pagina[FacturaResumen]`, la consulta de `GET /facturas` con los filtros de RF-46. `desde`
 y `hasta` son **fechas** (la impresa en el documento) e inclusivas; `desde > hasta` es un
-`422` en `hasta`. Sin `estado` se listan todos los estados visibles, canceladas incluidas, igual que en el módulo (decisión de la dirección del proyecto, 2026-12-13).
+`422` en `hasta`. El reporte incluye solo facturas confirmadas o revertidas; borradores y canceladas quedan fuera incluso si se solicita ese estado. Las capturas manuales con número siguen siendo facturas aunque no tengan adjunto; las entradas sin factura quedan fuera.
 
 **`GET /reportes/variaciones-costo?producto_id=&proveedor_id=&tipo=&desde=&hasta=&pagina=&por_pagina=`**
 → `HistorialCostosSalida`, el mismo contrato que `GET /productos/{id}/costos` pero sin acotar
@@ -565,7 +568,7 @@ aparecen en todas las variaciones, no solo en la página o bajo el filtro.
 
 ### Exportación de los reportes (RF-48)
 
-**`GET /reportes/inventario/exportar`**, **`GET /reportes/facturas/exportar`** y
+**`GET /reportes/inventario/exportar`**, **`GET /reportes/entradas/exportar`**, **`GET /reportes/facturas/exportar`** y
 **`GET /reportes/variaciones-costo/exportar`** aceptan **los mismos filtros** que su reporte,
 más `formato` (`pdf` —por defecto— o `xlsx`) y `zona_horaria` (un nombre IANA; por defecto
 `America/Panama`). Un formato distinto o una zona que no existe son `422`.

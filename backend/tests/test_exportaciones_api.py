@@ -114,7 +114,7 @@ def test_variaciones_mantiene_nulos_porcentajes_y_tipo_de_costo(api: TestClient,
         assert 'Promocional' in promocionales and '1 registros exportados' in promocionales
 
 
-@pytest.mark.parametrize('tipo', ['inventario', 'facturas', 'variaciones-costo'])
+@pytest.mark.parametrize('tipo', ['inventario', 'entradas', 'facturas', 'variaciones-costo'])
 @pytest.mark.parametrize('formato', ['pdf', 'xlsx'])
 def test_exportacion_vacia_es_un_documento_valido_con_encabezados(api: TestClient, tipo: str, formato: str):
     hoja, filas = archivo(api, tipo, formato)
@@ -127,11 +127,33 @@ def test_exportacion_vacia_es_un_documento_valido_con_encabezados(api: TestClien
 
 
 def test_exportaciones_validan_parametros_y_requieren_sesion(api: TestClient):
-    for tipo in ['inventario', 'facturas', 'variaciones-costo']:
+    for tipo in ['inventario', 'entradas', 'facturas', 'variaciones-costo']:
         assert api.get(f'{BASE}/{tipo}/exportar', params={'formato':'csv'}).status_code == 422
         assert api.get(f'{BASE}/{tipo}/exportar', params={'zona_horaria':'NoExiste/Zona'}).status_code == 422
     assert api.get(f'{BASE}/facturas/exportar', params={'desde':'2026-12-10','hasta':'2026-12-01'}).status_code == 422
     assert api.get(f'{BASE}/variaciones-costo/exportar', params={'desde':'2026-12-10T00:00:00'}).status_code == 422
     api.cookies.clear()
-    for tipo in ['inventario', 'facturas', 'variaciones-costo']:
+    for tipo in ['inventario', 'entradas', 'facturas', 'variaciones-costo']:
         assert api.get(f'{BASE}/{tipo}/exportar').status_code == 401
+
+
+@pytest.mark.parametrize("formato", ["pdf", "xlsx"])
+def test_entradas_exporta_manuales_sin_factura_con_filtros_y_sin_paginacion(api: TestClient, formato: str):
+    unidad = crear_unidad(api)
+    producto = crear_producto(api, unidad, "ENT-EXP")["id"]
+    proveedor = crear_proveedor(api, "Proveedor entradas exportadas")
+    compra(api, producto, proveedor_id=proveedor)
+    compra(api, producto, proveedor_id=proveedor, numero="CON-FACTURA")
+    documento, filas = archivo(api, "entradas", formato, proveedor_id=proveedor, producto_id=producto,
+        estado="CONFIRMADA", origen="MANUAL", desde="2000-01-01T00:00:00Z", hasta="2100-01-01T00:00:00Z", pagina=2, por_pagina=1)
+    if formato == "xlsx":
+        assert len(filas) == 2
+        assert {fila[4] for fila in filas} == {"Sin factura", "CON-FACTURA"}
+        assert all(fila[1] == "Manual" for fila in filas)
+        assert documento['C8'].number_format == 'dd/mm/yyyy hh:mm'
+        assert documento['G8'].data_type == 'n'
+        assert 'Origen: Manual' in documento['A4'].value
+    else:
+        assert 'Sin factura' in filas
+        assert 'CON-FACTURA' in filas
+        assert 'Entradas de inventario' in filas

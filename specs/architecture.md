@@ -129,7 +129,7 @@ React Router protege navegación; el cliente HTTP nativo se centraliza en `api/`
 Los tipos reflejan contratos backend y los componentes se agrupan por módulo en
 `features/`. Gráficos hechos con CSS/SVG y utilidades propias; no se agregó una
 biblioteca de gráficos. `reportlab` y `openpyxl` producen PDF/Excel en el backend;
-las exportaciones reutilizan las consultas y filtros de los tres reportes.
+las exportaciones reutilizan las consultas y filtros de los cuatro reportes.
 
 ## Decisiones y límites
 

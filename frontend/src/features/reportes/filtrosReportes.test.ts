@@ -22,6 +22,13 @@ describe('filtros de los reportes en la URL', () => {
     expect(leer('tipo=proveedores').tipo).toBe('inventario')
   })
 
+  it('conserva estado y origen solo en el reporte de entradas', () => {
+    expect(escribir('tipo=entradas&estado=CANCELADA&origen=MANUAL&orden=-fecha')).toBe('tipo=entradas&estado=CANCELADA&origen=MANUAL&orden=-fecha')
+    expect(escribir('tipo=facturas&estado=CANCELADA&origen=MANUAL')).toBe('tipo=facturas')
+    expect(leer('tipo=entradas&estado=INVALIDO&origen=INVALIDO').estadoEntrada).toBe('')
+    expect(leer('tipo=entradas&estado=INVALIDO&origen=INVALIDO').origenEntrada).toBe('')
+  })
+
   it('descarta identificadores, fechas y estados que no son válidos', () => {
     const filtros = leer('categoria=abc&proveedor=-1&desde=ayer&existencias=LLENO&tipo_costo=REGALO')
     expect(filtros.categoria).toBe('')

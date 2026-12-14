@@ -31,6 +31,7 @@ class FiltrosFactura:
     """Filtros de `GET /facturas` (RF-39). Sin valor, no filtran."""
 
     # Número de la factura o nombre comercial del proveedor.
+    solo_registradas: bool = False
     busqueda: str | None = None
     proveedor_id: int | None = None
     # Facturas que contienen alguna línea de este producto, incluida o excluida.
@@ -42,6 +43,12 @@ class FiltrosFactura:
 
 def _aplicar(consulta: Select, filtros: FiltrosFactura) -> Select:
     consulta = consulta.where(Factura.estado.in_(ESTADOS_VISIBLES))
+    if filtros.solo_registradas:
+        consulta = consulta.where(Factura.estado.in_((EstadoFactura.CONFIRMADA, EstadoFactura.REVERTIDA)))
+    consulta = consulta.where(or_(
+        Factura.numero_normalizado.is_not(None),
+        ~select(Entrada.id).where(Entrada.id == Factura.entrada_id, Entrada.origen == "MANUAL").exists(),
+    ))
     if filtros.estado is not None:
         consulta = consulta.where(Factura.estado == filtros.estado)
     if filtros.proveedor_id is not None:

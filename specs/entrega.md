@@ -137,3 +137,8 @@ documenta ese procedimiento; queda su ensayo completo pendiente si se exige como
 
 Estos pendientes impiden declarar la Definition of Done académica completamente cerrada.
 La issue #10 estaba abierta en la consulta conservada; su estado posterior no se ha vuelto a verificar.
+
+
+## Ajuste posterior — 2026-12-14
+
+Reportes presenta cuatro pestañas independientes: Inventario, Entradas de inventario, Facturas y Variaciones de costos. Entradas incluye las manuales sin factura y los documentos en revisión o cancelados; Facturas incluye documentos registrados. Las capturas manuales con número siguen en Facturas aunque no tengan adjunto. Ambas exportaciones, PDF y Excel, respetan los filtros y omiten la paginación. La evidencia actual está en [criterios de aceptación](acceptance-criteria.md#actualización--reportes-independientes-issues-06-y-08-2026-12-14); las cifras de cortes anteriores de este documento son históricas. Cambios locales pendientes de revisión, sin commits ni push.

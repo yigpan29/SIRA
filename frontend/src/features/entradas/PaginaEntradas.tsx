@@ -38,6 +38,7 @@ const VISTAS: readonly OpcionPestana<VistaEntradas>[] = [
   { valor: 'pendientes', etiqueta: 'Por revisar', icono: <FileSearch />, tono: 'advertencia' },
   { valor: 'sin_procesar', etiqueta: 'Sin procesar', icono: <FilePlus2 />, tono: 'neutro' },
   { valor: 'historial', etiqueta: 'Historial', icono: <History />, tono: 'neutro' },
+  { valor: 'canceladas', etiqueta: 'Canceladas', icono: <CircleSlash />, tono: 'neutro' },
 ]
 
 const NOMBRES = { singular: 'entrada', plural: 'entradas' }
@@ -238,6 +239,11 @@ export function PaginaEntradas() {
             descripcion: 'Prueba con otro número de factura o con el nombre del archivo.',
             accion: <Boton onClick={limpiar}>Limpiar filtros</Boton>,
           }
+        : filtros.vista === 'canceladas'
+          ? {
+              titulo: 'No hay entradas canceladas',
+              descripcion: 'Las entradas que canceles aparecerán aquí.',
+            }
         : filtros.vista === 'sin_procesar'
           ? {
               titulo: 'No hay facturas sin procesar',

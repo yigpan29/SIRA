@@ -63,3 +63,10 @@ el PRD ni constituye una nueva aprobación de producto.
 Las entradas pendientes, canceladas y líneas excluidas no alteran existencias ni
 costos. La lectura puede preseleccionar coincidencias exactas en el borrador, siempre
 revisables. Ninguna sugerencia crea altas definitivas antes de confirmar.
+
+
+## Consulta de entradas y facturas — decisión del 2026-12-14
+
+Una entrada manual sin factura se conserva en Entradas de inventario y su reporte; no crea ni representa una factura (RN-10). Una captura manual con número sí corresponde a una factura, aunque no tenga documento adjunto (RF-31, RF-38). El reporte de Entradas incluye ambos orígenes y todos los estados. El reporte de Facturas se limita a confirmadas y revertidas; el módulo conserva su consulta de documentos cancelados numerados.
+
+Los cuatro reportes comparten consultas con sus módulos. Pantalla y exportación aplican los mismos filtros; la exportación omite la paginación. El reporte no modifica inventario, costos ni documentos.

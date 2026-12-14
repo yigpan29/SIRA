@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, delete, func, or_, select
@@ -28,9 +29,21 @@ class FiltrosEntrada:
     proveedor_id: int | None = None
     # Número de la factura o nombre del archivo original.
     busqueda: str | None = None
+    producto_id: int | None = None
+    desde: datetime | None = None
+    hasta: datetime | None = None
 
 
 def _aplicar(consulta: Select, filtros: FiltrosEntrada) -> Select:
+    if filtros.producto_id is not None:
+        consulta = consulta.where(select(EntradaDetalle.id).where(
+            EntradaDetalle.entrada_id == Entrada.id,
+            EntradaDetalle.producto_id == filtros.producto_id,
+        ).exists())
+    if filtros.desde is not None:
+        consulta = consulta.where(Entrada.fecha >= filtros.desde)
+    if filtros.hasta is not None:
+        consulta = consulta.where(Entrada.fecha < filtros.hasta)
     if filtros.estado is not None:
         consulta = consulta.where(Entrada.estado == filtros.estado)
     if filtros.origen is not None:
@@ -63,7 +76,7 @@ def listar(
     *,
     orden: Sequence[ColumnElement[Any]],
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Entrada], int]:
     total = bd.scalar(_aplicar(select(func.count()).select_from(Entrada), filtros)) or 0
     consulta = (
@@ -73,7 +86,7 @@ def listar(
             selectinload(Entrada.factura).selectinload(Factura.proveedor),
         )
         .order_by(*orden)
-        .offset((pagina - 1) * por_pagina)
+        .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
         .limit(por_pagina)
     )
     return list(bd.scalars(consulta)), total

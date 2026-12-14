@@ -69,11 +69,12 @@ ESTADOS = {"AGOTADO": "Agotado", "REABASTECER": "Por reabastecer", "DISPONIBLE":
 
 def filtros_aplicados(bd: Session, tipo: str, parametros: Mapping[str, str], zona: str) -> str:
     permitidos = {
+        "entradas": ("proveedor_id", "producto_id", "desde", "hasta", "estado", "origen", "orden"),
         "inventario": ("categoria_id", "proveedor_id", "estado_existencias", "activo", "busqueda", "orden"),
         "facturas": ("proveedor_id", "producto_id", "desde", "hasta", "estado", "busqueda", "orden"),
         "variaciones-costo": ("producto_id", "proveedor_id", "tipo", "desde", "hasta"),
     }
-    etiquetas = {"categoria_id": "Categoría", "proveedor_id": "Proveedor", "producto_id": "Producto", "estado_existencias": "Estado", "activo": "Activo", "busqueda": "Búsqueda", "orden": "Orden", "desde": "Desde", "hasta": "Hasta", "estado": "Estado", "tipo": "Tipo de costo"}
+    etiquetas = {"origen": "Origen", "categoria_id": "Categoría", "proveedor_id": "Proveedor", "producto_id": "Producto", "estado_existencias": "Estado", "activo": "Activo", "busqueda": "Búsqueda", "orden": "Orden", "desde": "Desde", "hasta": "Hasta", "estado": "Estado", "tipo": "Tipo de costo"}
     partes: list[str] = []
     for clave in permitidos[tipo]:
         valor = parametros.get(clave)
@@ -95,7 +96,7 @@ def filtros_aplicados(bd: Session, tipo: str, parametros: Mapping[str, str], zon
         elif clave == "activo":
             valor = "Sí" if valor.lower() in ("true", "1", "yes", "on") else "No"
         elif clave in ("desde", "hasta"):
-            if tipo == "variaciones-costo":
+            if tipo in ("variaciones-costo", "entradas"):
                 valor = datetime.fromisoformat(valor.replace("Z", "+00:00")).astimezone(ZoneInfo(zona)).strftime("%d/%m/%Y %H:%M") + (" (exclusivo)" if clave == "hasta" else " (incluido)")
             else:
                 valor = date.fromisoformat(valor).strftime("%d/%m/%Y") + " (incluido)"
@@ -104,6 +105,8 @@ def filtros_aplicados(bd: Session, tipo: str, parametros: Mapping[str, str], zon
         elif clave == "orden":
             campos = {"codigo": "código", "nombre": "nombre", "estado": "estado", "existencias": "existencias", "punto_reorden": "punto de reorden", "fecha": "fecha", "numero": "número", "total": "total"}
             valor = campos.get(valor.lstrip("-"), valor) + (" descendente" if valor.startswith("-") else " ascendente")
+        elif clave == "origen":
+            valor = "Manual" if valor == "MANUAL" else "Por factura (IA)"
         elif clave == "estado":
             valor = valor.capitalize()
         partes.append(f"{etiquetas[clave]}: {valor}")

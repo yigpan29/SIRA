@@ -361,7 +361,7 @@ Dos pantallas: el archivador de facturas y la mesa de revisión.
 
 La **bandeja de recepción** va arriba, antes que la tabla: lo primero que se hace aquí es dejar una factura que acaba de llegar con la mercancía. No es el rectángulo de línea discontinua con una nube de todas partes; es una bandeja de papel con el filo de tinta del menú a la izquierda, como la ficha de kárdex. Al arrastrar un archivo encima, el filo se vuelve cinta de señalización amarilla —el mismo amarillo del anillo de foco— y la bandeja "se abre" para recibir. Se puede arrastrar y soltar o elegir el archivo: en una tableta junto a la mercancía, lo segundo es lo único cómodo.
 
-Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Historial; el historial son solo las confirmadas y las canceladas no se listan), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
+Debajo, el archivador de siempre: pestañas por estado (Por revisar, Sin procesar, Historial y Canceladas; el historial son solo las confirmadas y las canceladas tienen su propia pestaña), búsqueda por número de factura o nombre del archivo, orden y paginación, todo en la URL. La columna Documento lleva el número y, debajo, el nombre del archivo original.
 
 Un archivo que ya está en otra entrada abre «Este archivo ya se cargó antes», con «Cargar de todos modos» o «Cancelar»; al cancelar no se guarda nada. Las entradas sin confirmar se cancelan desde su fila, y las que aún no se han leído, también desde la cabecera de su pantalla.
 
@@ -567,23 +567,21 @@ backend: la interfaz no compara existencias con el umbral (RN-25).
 
 ### Reportes (`/reportes`)
 
-**Los tres del PRD §5.9 en una sola pantalla**, en las mismas pestañas de archivador que
-separan vistas en Productos y en Facturas: son tres vistas de los mismos registros, no tres
-módulos, y el menú lateral tiene una sola entrada «Reportes» (PRD §11). Bajo las pestañas, una
+**Cuatro reportes independientes en una sola pantalla**, en las mismas pestañas de archivador que
+separan vistas en Productos y en Facturas: son cuatro consultas con sus propios filtros, y el menú lateral tiene una sola entrada «Reportes» (PRD §11). Bajo las pestañas, una
 línea dice qué registros entran en el reporte que se está viendo; un reporte que no dice qué
 cuenta se interpreta mal. Los filtros viven en la URL, así que un reporte filtrado se puede
 guardar, enviar o reabrir con Atrás, y es así como llega el enlace del dashboard
 (`/reportes?tipo=variaciones`). Cambiar de pestaña **no arrastra** los filtros de la anterior:
 la categoría del inventario no significa nada en el de facturas.
 
-- **Inventario y reorden** (RF-45): código, producto, categoría, existencias, punto de reorden,
+- **Inventario** (RF-45): código, producto, categoría, existencias, punto de reorden,
   costo habitual y estado. Pestañas por estado —la pregunta con la que se abre el reporte es
   «qué hay que comprar»— y filtros de categoría y proveedor que se aplican solos. Sin costo
   habitual se escribe «Sin registrar», nunca un 0 (RN-15).
-- **Facturas registradas** (RF-46): la misma tabla del módulo, con los filtros de proveedor,
-  producto y período. El período es la fecha **impresa** en el documento, que es la que se busca
-  al cuadrar un mes con el proveedor.
-- **Variaciones de costo** (RF-47): las columnas de la ficha del producto, escritas una sola
+- **Entradas de inventario** (RF-46): todas las entradas manuales y por factura, incluidos borradores y canceladas. Columnas de entrada, origen, número de factura cuando existe, fecha de registro, proveedor, líneas, total y estado. Filtros de proveedor, producto, origen, estado y período local de registro; enlace al detalle de la entrada.
+- **Facturas** (RF-46): solo facturas confirmadas o revertidas. Los filtros son proveedor, producto y período de la fecha impresa. Una captura manual con número se incluye aunque no haya adjunto; una entrada sin factura se consulta en Entradas.
+- **Variaciones de costos** (RF-47): las columnas de la ficha del producto, escritas una sola
   vez en `features/costos`, más la columna del producto, porque aquí cada fila es de uno
   distinto. Pestañas Todas / Costos normales / Promociones y filtros de producto, proveedor y
   período.
@@ -637,7 +635,7 @@ Novena pasada (dashboard y reportes, issue 08):
 | Barras de existencias con la escala de cada producto | Comparar sacos con varillas no significa nada | Carril con la **marca del punto de reorden siempre en el mismo sitio**: se compara la distancia al umbral propio |
 | Un gráfico de reorden y, debajo, la lista de productos a reabastecer | Los mismos productos y los mismos números dos veces en la misma pantalla | Un solo bloque: producto, carril, cifras e insignia en cada renglón |
 | Instalar una biblioteca de gráficos (Recharts, Chart.js) | Dependencia nueva para dos gráficos sencillos, y la elección está pendiente de la dirección (AGENTS §13.4) | CSS y aritmética en `BigInt`, con la misma precisión que el resto de las cantidades (RN-18) |
-| Un reporte por proveedor y otro por categoría, además de los tres | Amplía el alcance del PRD §5.9 | Proveedor y categoría son **filtros** de los tres reportes; una prueba comprueba que el OpenAPI no tiene un cuarto |
+| Un reporte por proveedor y otro por categoría, además de los tres | Amplía el alcance del PRD §5.9 | Proveedor y categoría son **filtros** de los tres reportes; las rutas vigentes se limitan a los cuatro reportes autorizados |
 | Una pantalla por reporte en el menú lateral | Inventa módulos que el PRD §11 no tiene | Una pantalla con pestañas de archivador, el patrón que ya usan Productos y Facturas |
 | Alertas con una «X» para descartarlas y un «marcar como leídas» | Sugiere que una alerta es un registro que se gestiona | Las alertas se calculan en consulta y se resuelven reponiendo existencias (RN-23, RN-24): no hay nada que descartar |
 

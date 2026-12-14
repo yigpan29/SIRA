@@ -10,6 +10,12 @@ Aplicación web para automatizar las entradas de inventario a partir de facturas
 
 > **Estado:** módulos de las issues 01–09 implementados; documentación inicial de la issue 10 registrada en `c8676ed`, con ajustes posteriores pendientes de revisión y commit manual. RF-35 (reversión de entradas) no está implementado. Arquitectura y diagrama final: [specs/architecture.md](specs/architecture.md). Resultados, trazabilidad, discrepancias normativas y demostración: [specs/entrega.md](specs/entrega.md).
 
+## Consultar reportes
+
+En Reportes hay cuatro pestañas independientes: **Inventario**, **Entradas de inventario**, **Facturas** y **Variaciones de costos**. Entradas incluye todos los estados y ambos orígenes, manual y por factura; permite filtrar por proveedor, producto, estado, origen y fecha de registro. Facturas muestra solo documentos confirmados o revertidos, con filtros de proveedor, producto y fecha del documento. Tener número de factura basta para conservar una captura manual en Facturas, aunque no tenga adjunto; las entradas sin factura solo se consultan como entradas.
+
+Cada pestaña conserva el diseño de tablas, filtros y paginación. **Exportar** permite descargar PDF o Excel con todas las filas que cumplen los filtros, sin limitarse a la página visible.
+
 ## Servicios
 
 | Servicio | Tecnología | Puerto en el host | Función |

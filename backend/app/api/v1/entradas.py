@@ -245,27 +245,6 @@ def _detalle(bd: Session, revision: Revision) -> EntradaDetalleSalida:
     )
 
 
-def _resumen(bd: Session, entrada: Entrada) -> EntradaResumen:
-    from app.repositories import entradas as repositorio
-
-    factura = entrada.factura
-    archivo = repositorio.archivo_de_entrada(bd, entrada.id)
-    proveedor = entrada.proveedor or (factura.proveedor if factura is not None else None)
-    return EntradaResumen(
-        id=entrada.id,
-        origen=entrada.origen.value,
-        estado=entrada.estado.value,
-        fecha=entrada.fecha,
-        proveedor=_proveedor_breve(proveedor),
-        numero_factura=factura.numero_original if factura is not None else None,
-        fecha_factura=factura.fecha if factura is not None else None,
-        total=factura.total if factura is not None else (
-            totales.total if (totales := entradas.totales_manual(entrada)) is not None else None
-        ),
-        nombre_archivo=archivo.nombre_original if archivo is not None else None,
-        total_lineas=len(entrada.detalles),
-        extraccion_error=entrada.extraccion_error,
-    )
 
 
 def _revisar(bd: Session, entrada_id: int) -> Revision:
@@ -302,7 +281,7 @@ def listar(
         pagina=pagina,
         por_pagina=por_pagina,
     )
-    return Pagina.de([_resumen(bd, e) for e in elementos], total, pagina, por_pagina)
+    return Pagina.de([presentacion.entrada_resumen(bd, e) for e in elementos], total, pagina, por_pagina)
 
 
 @router.get("/conteos", response_model=list[ConteoEstados])

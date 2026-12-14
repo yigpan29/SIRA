@@ -16,6 +16,7 @@ from fastapi import Request, Response
 from sqlalchemy.orm import Session
 
 from app.schemas.costos import CostoHistoricoSalida
+from app.schemas.entradas import EntradaResumen
 from app.schemas.facturas import FacturaResumen
 from app.schemas.productos import ProductoResumen
 from app.services import exportaciones as servicio
@@ -27,6 +28,13 @@ def inventario(filas: Sequence[ProductoResumen]) -> list[tuple[ValorCelda, ...]]
     return [(p.codigo_interno, p.nombre, p.categoria.nombre if p.categoria else "Sin categoría",
              p.existencias, p.unidad_base.abreviatura, p.costo_habitual, "USD", p.punto_reorden,
              servicio.ESTADOS[p.estado_existencias]) for p in filas]
+
+
+def entradas(filas: Sequence[EntradaResumen]) -> list[tuple[ValorCelda, ...]]:
+    return [(e.id, "Manual" if e.origen == "MANUAL" else "Por factura (IA)", e.fecha,
+             e.proveedor.nombre_comercial if e.proveedor else "Sin proveedor",
+             e.numero_factura or "Sin factura", e.total_lineas, e.total,
+             e.estado.replace("_", " ").capitalize()) for e in filas]
 
 
 def facturas(filas: Sequence[FacturaResumen]) -> list[tuple[ValorCelda, ...]]:
@@ -44,8 +52,9 @@ def variaciones(filas: Sequence[CostoHistoricoSalida]) -> list[tuple[ValorCelda,
              c.factura.numero_original if c.factura else f"Entrada n.º {c.entrada_id}") for c in filas]
 
 
-TITULOS = {"inventario": "Inventario y puntos de reorden", "facturas": "Facturas registradas", "variaciones-costo": "Variaciones de costos"}
+TITULOS = {"entradas": "Entradas de inventario", "inventario": "Inventario y puntos de reorden", "facturas": "Facturas registradas", "variaciones-costo": "Variaciones de costos"}
 COLUMNAS = {
+    "entradas": (C("Entrada", 13, "cantidad"), C("Origen", 23), C("Fecha", 24, "fecha_hora"), C("Proveedor", 32), C("Factura", 23), C("Líneas", 12, "cantidad"), C("Total", 17, "importe"), C("Estado", 25)),
     "inventario": (C("Código", 15), C("Producto", 36), C("Categoría", 23), C("Existencias", 17, "cantidad"), C("Unidad", 12), C("Costo habitual", 19, "costo"), C("Moneda", 12), C("Punto de reorden", 19, "cantidad"), C("Estado", 21)),
     "facturas": (C("Número", 21), C("Proveedor", 38), C("Fecha", 17, "fecha"), C("Subtotal", 17, "importe"), C("Descuento", 17, "importe"), C("Impuesto", 17, "importe"), C("Total", 17, "importe"), C("Moneda", 12), C("Estado", 18)),
     "variaciones-costo": (C("Producto", 34), C("Proveedor", 28), C("Fecha del registro", 24, "fecha_hora"), C("Unidad", 12), C("Moneda", 12), C("Costo anterior", 18, "costo"), C("Costo nuevo", 18, "costo"), C("Diferencia", 18, "costo"), C("Variación", 16, "porcentaje"), C("Tipo de costo", 18), C("Estado", 16), C("Origen", 23)),

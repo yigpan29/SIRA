@@ -1,13 +1,9 @@
-// Dashboard, alertas y los tres reportes (issue 08, specs/api.md).
-//
-// Los reportes no tienen endpoints propios de datos: son las consultas de Productos,
-// Facturas y Costos con los filtros del PRD §5.9, así que reutilizan sus tipos. Si un día
-// mostraran algo distinto de su módulo, sería un error, no una función nueva.
+// Dashboard, alertas y los cuatro reportes; contratos compartidos con sus módulos.
 
 import type { Alertas } from '../types/alertas'
 import type { Dashboard } from '../types/dashboard'
 import type { EstadoFactura, FacturaResumen, OrdenFacturas } from '../types/facturas'
-import type { TipoCosto } from '../types/entradas'
+import type { EntradaResumen, EstadoEntrada, OrigenEntrada, TipoCosto } from '../types/entradas'
 import type {
   EstadoExistencias,
   HistorialCostos,
@@ -49,6 +45,22 @@ export function reporteInventario(
   return obtenerJson<Pagina<ProductoResumen>>(`/reportes/inventario${consulta({ ...filtros })}`, {
     senal,
   })
+}
+
+export interface FiltrosReporteEntradas {
+  proveedor_id?: number
+  producto_id?: number
+  desde?: string
+  hasta?: string
+  estado?: EstadoEntrada
+  origen?: OrigenEntrada
+  orden?: 'fecha' | '-fecha'
+  pagina?: number
+  por_pagina?: number
+}
+
+export function reporteEntradas(filtros: FiltrosReporteEntradas, senal?: AbortSignal): Promise<Pagina<EntradaResumen>> {
+  return obtenerJson<Pagina<EntradaResumen>>(`/reportes/entradas${consulta({ ...filtros })}`, { senal })
 }
 
 export interface FiltrosReporteFacturas {
@@ -96,8 +108,8 @@ export function reporteVariaciones(
 export type FormatoExportacion = 'pdf' | 'xlsx'
 
 export async function exportarReporte(
-  tipo: 'inventario' | 'facturas' | 'variaciones-costo',
-  filtros: FiltrosReporteInventario | FiltrosReporteFacturas | FiltrosReporteVariaciones,
+  tipo: 'inventario' | 'entradas' | 'facturas' | 'variaciones-costo',
+  filtros: FiltrosReporteInventario | FiltrosReporteEntradas | FiltrosReporteFacturas | FiltrosReporteVariaciones,
   formato: FormatoExportacion,
   senal?: AbortSignal,
 ) {
