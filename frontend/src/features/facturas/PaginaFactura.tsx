@@ -129,7 +129,7 @@ export function PaginaFactura() {
                 {factura.subtotal ? formatearImporte(factura.subtotal) : null}
               </DatoLeido>
               <DatoLeido rotulo="Descuento" ausente={ausente}>
-                {factura.descuento ? formatearImporte(factura.descuento) : null}
+                {formatearImporte(factura.descuento ?? '0')}
               </DatoLeido>
               <DatoLeido rotulo="Impuesto" ausente={ausente}>
                 {factura.impuesto ? formatearImporte(factura.impuesto) : null}

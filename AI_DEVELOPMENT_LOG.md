@@ -1319,3 +1319,69 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 - La verificación se hizo con la sesión administrativa local y **no escribió nada**: las tres rutas de exportación y `GET /dashboard` son de solo lectura.
 - Los archivos descargados para comprobar el contenido quedaron en el directorio temporal de la sesión, fuera del repositorio.
 - No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+## 2026-12-13 — Issue 08: datos de demostración (fichas completas y variaciones de costo)
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «Quiero que me ayudes a llenar los datos como categorías, si no entran crea una nueva y arreglas si no entra en esa clasificación; todos los productos que hasta ahora tengo registrados deben tener sus datos completos, aunque sean ficticios. También inventa algunas variaciones de costos para tener más datos, pero que sean realistas, para que en el dashboard aparezcan más datos en Variaciones de costo recientes y en reportes también en la columna de variación».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Revisar qué faltaba en las 46 fichas y por dónde nace una variación de costo (`services/costos.registrar`) | 46 productos sin descripción, 20 sin categoría, 28 sin costo habitual; las variaciones solo nacen al confirmar una entrada | — |
+| 2 | Claude Code, misma sesión | Desarrollo | `app/sembrar_demostracion.py` y `app/datos/demostracion.json`: fichas, 4 categorías nuevas, 12 compras y las existencias declaradas | Sembrado que escribe con los servicios de la aplicación, no en la base | Pendiente |
+| 3 | Claude Code, misma sesión | Pruebas / QA | `tests/test_sembrar_demostracion.py` (57 pruebas, incluidas las 46 fichas del archivo real) y suites de catálogo, arquitectura, dashboard y reportes | En verde | — |
+| 4 | Claude Code, misma sesión | Pruebas / QA | Verificación en el navegador y en PostgreSQL de lo sembrado | Cifras de pantalla iguales a las de la base | — |
+
+### Decisiones de criterio
+
+- **Las compras se confirman; no se escribe el costo ni las existencias.** Habría sido más corto un `INSERT` en `historial_costo`, pero entonces las cifras de pantalla no demostrarían nada: lo que se ve sale de `confirmacion.confirmar`, igual que en producción (RN-02, RN-12). Una prueba lee el archivo del sembrador y falla si aparece `HistorialCosto(`, `costo_habitual =` o `producto.existencias =`.
+- **Las existencias vuelven a su cifra con una salida de almacén.** Las compras solo suman, y sumarlas habría borrado el cuadro de reabastecimiento del dashboard. La salida (RF-13) es cómo se descarga el inventario de verdad; el archivo declara el conteo que debe quedar.
+- **Cuatro categorías nuevas y tres reclasificaciones.** «Adhesivos y selladores», «Fijaciones», «Jardinería y riego» y «Seguridad»; el sellador acrílico y el pegamento de PVC salieron de «Pinturas» y «Herramientas», y los clavos, de «Herramientas». La categoría del archivo manda sobre la que el producto tenía: parte del pedido era arreglar lo mal clasificado.
+- **FON-005 (clavos) está desactivado y no se le compró nada.** Reactivar un producto es decisión de quien lleva el catálogo (RN-08), así que el sembrado lo enumera en su resumen en lugar de reactivarlo por su cuenta. Su ficha sí quedó completa.
+- **Tres compras por producto, repartidas de septiembre a diciembre.** La primera fija el costo habitual y las dos siguientes producen la variación; siete llegan en promoción, que queda en el historial sin sustituir el costo habitual (RN-14).
+- **La fecha de cada variación es la de su registro, no la de la factura.** `historial_costo.fecha` la pone el servidor al confirmar (`services/costos`), y el sembrado no la reescribe: en la base, las 135 compras sembradas se registraron el 13 de diciembre, aunque sus facturas van de septiembre a diciembre. Pendiente de la dirección si para la demostración interesa repartir también esas fechas.
+
+### Evidencia (salidas reales)
+
+- Sembrado: el primer intento se detuvo en la primera compra con `DatoNoValido: Ese producto no existe o está desactivado` (FON-005). Tras omitir los desactivados: **«12 compras confirmadas con 135 líneas (0 ya estaban registradas) y 45 salidas de almacén. Desactivados, así que no se les compró nada: FON-005»** (las 4 categorías y las 46 fichas las había escrito ya el intento anterior).
+- Idempotencia, ejecutado dentro del contenedor tras reconstruirlo: **«0 categorías creadas, 0 fichas completadas, 0 compras confirmadas con 0 líneas (12 ya estaban registradas) y 0 salidas de almacén»**.
+- PostgreSQL (`docker compose exec db psql`): `historial_costo` pasó de 29 a **164 filas**, de las cuales **162 son variaciones visibles** y **13 promociones**; **45 de 46 productos** con costo habitual (falta el desactivado); inversión por proveedor: TUBOTEC, S.A. 4139.77, Mayoreo Ferretero, S.A. 3441.85, Pinturas del Istmo (ficticio) 3128.11, Distribuidora Ficticia Andina 2446.98.
+- Navegador (`http://127.0.0.1:8080`, backend reconstruido): dashboard con 45 productos activos, 26 disponibles, 15 por reabastecer, 4 agotados, 4 proveedores y 17 facturas; «Inversión por proveedor» con los cuatro proveedores y las mismas cifras de la base; «Variaciones de costo recientes» con porcentajes y una promoción. Reporte de variaciones: **162 variaciones**, con su filtro de producto y de proveedor poblado. Reporte de inventario: los 46 productos con categoría y costo habitual, y el filtro de categoría con las nueve categorías.
+- Exportación con el volumen nuevo (RF-48, con la sesión administrativa por `curl`): `GET /reportes/variaciones-costo/exportar` devolvió `200` en los dos formatos; el Excel trae **162 filas de datos** y «Registros exportados: 162», y el PDF **8 páginas** con el encabezado repetido. Es la primera vez que la exportación se prueba con un reporte de varias páginas.
+- Pruebas: `tests/test_sembrar_demostracion.py` → **`57 passed in 9.84s`**; `test_sembrar_catalogo.py` + `test_arquitectura.py` + `test_dashboard_api.py` + `test_reportes_api.py` → **`47 passed in 45.90s`**.
+- Suite completa del backend: la primera corrida dio **`2 failed, 813 passed in 367.28s`**, con un fallo nuevo en `tests/test_inventario.py::test_reconciliacion_tras_una_secuencia_mixta` (línea 381, la aserción de que los movimientos se listan del más reciente al más antiguo). **No se reproduce**: ese test pasa solo (**`1 passed in 5.09s`**), con todo su archivo (**`40 passed in 28.12s`**) y dentro de la suite completa corrida sobre una base propia, `sira_side_test` (**`3 failed, 812 passed in 411.14s`**). No se tocó ni la prueba ni el servicio de inventario.
+- Dos corridas de pytest a la vez sobre la misma base **se pisan**: repetir la suite sobre `sira_test` mientras otra sesión la usaba dio **`7 failed, 760 passed, 48 errors in 391.79s`**, con `DeadlockDetected` y `duplicate key … uq_cuenta_acceso_identificador`. El `TRUNCATE … RESTART IDENTITY` de una corrida reinicia la secuencia de `movimiento_inventario` de la otra, que es justamente lo que dejaría los identificadores fuera de orden en esa aserción. Queda como la explicación más probable del fallo de la primera corrida, no comprobada sobre aquella ejecución.
+- De los 3 fallos de la corrida aislada, uno es el **defecto preexistente ya declarado** (`test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion`, validación monetaria del commit `f994e57`) y los otros dos (`test_entradas_api.py::test_quitar_el_producto_asociado_no_lo_vuelve_a_poner` y `test_reportes_api.py::test_el_reporte_de_facturas_no_lista_las_canceladas_salvo_que_se_pidan`) vienen de un cambio **en curso** sobre facturas canceladas y entradas que se estaba editando en el árbol de trabajo mientras corría la suite: la traza muestra el cuerpo nuevo de la prueba bajo el nombre antiguo. Ninguno procede del sembrado de demostración.
+
+### Observaciones
+
+- Los datos sembrados son **ficticios** y así lo dice el propio `app/datos/demostracion.json`. No provienen de facturas reales ni de un inventario real, y el README advierte de no ejecutar el sembrado sobre una instalación en uso.
+- El sembrado **sí escribe** en la base de datos de desarrollo: 12 facturas confirmadas, 135 movimientos de entrada, 45 salidas y sus registros de auditoría, firmados por la cuenta administrativa.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+## 2026-12-13 — Issue 08: facturas canceladas, descuento en 0 y la asociación de productos reconocidos
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «En las entradas de inventario, cuando se detecta el producto que coincide con uno ya registrado, entonces no pongas "elegir": ya el sistema lo reconoce, no lo tiene que volver a confirmar el usuario; él lo podrá cambiar. Deben aparecer las facturas canceladas. Si no hay dato de descuento, colócalo en 0».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Reproducir en la aplicación en qué caso una línea reconocida sigue pidiendo «Elegir» | Entrada n.º 19, línea 7: coincidencia `EXACTA` por código del proveedor sin asociar, porque el proveedor está solo sugerido | — |
+| 2 | Claude Code, misma sesión | Desarrollo | Unificar el proveedor con el que se buscan los códigos; listar las canceladas; mostrar 0 cuando no hay descuento | `entradas.proveedor_efectivo`, filtro de estado sin exclusión por omisión y tres pantallas con el descuento en 0 | Pendiente |
+| 3 | Claude Code, misma sesión | Pruebas / QA | Suites de entradas, facturas, confirmación, reportes y dashboard; pruebas del frontend de entradas y facturas | En verde salvo el fallo preexistente de `test_facturas_api.py` | — |
+
+### Decisiones de criterio
+
+- **Asociar al consultar la revisión se probó y se descartó.** Es lo que haría falta para que una entrada ya leída deje de pedir «Elegir», pero rompe seis pruebas que fijan lo contrario: quitar el producto de una línea (`producto_id: null`) y quitar el proveedor preseleccionado son decisiones que se respetan, y una escritura en cada consulta las deshacía. Así que la asociación se queda donde estaba —al leer el documento y al elegir el proveedor— y lo que se corrigió es el criterio con el que busca: ahora mira el mismo proveedor que la pantalla de revisión, incluido el sugerido por coincidencia exacta. Para que una entrada **ya leída** aplique lo que el catálogo reconoce hoy hace falta elegir su proveedor o volver a leer el documento; distinguir «nunca se tocó» de «lo quitaron a propósito» exigiría una columna nueva y una migración, y eso no se hizo por iniciativa propia.
+- **El descuento en 0 es de presentación, no del contrato de extracción.** Para la IA, un dato ausente sigue siendo `null` y nunca cero (PRD §8.1, AGENTS §5): lo que cambia es que la pantalla deja de decir «Sin dato» donde el cálculo del costo neto ya trataba la ausencia como 0 (RN-12).
+- **Las canceladas se listan en el módulo y en el reporte a la vez.** CP-19 exige que el reporte de facturas y el módulo den el mismo resultado, así que el cambio es uno solo, en `repositories/facturas`. Los importes del dashboard no cambian: `repositories/indicadores` suma únicamente facturas confirmadas.
+
+### Evidencia (salidas reales)
+
+- Reproducción del caso, con la sesión administrativa (`GET /api/v1/entradas/19`): línea 7 «PIQUETA TRUPER…» con `tipo: EXACTA`, `sugerido: GEN-019`, `motivo: código del proveedor` y `producto: None`; en la pantalla, el botón «Elegir el producto de la línea 7».
+- Intento de asociar al consultar la revisión: **`13 failed, 108 passed, 23 errors in 148.44s`**, incluidas `test_quitar_el_producto_asociado_no_lo_vuelve_a_poner` y `test_quitar_el_proveedor_preseleccionado_no_lo_vuelve_a_poner`. Se revirtió.
+- Tras revertirlo: `tests/test_entradas_api.py` + `tests/test_facturas_api.py` → **`1 failed, 82 passed in 76.75s`**, y el único fallo es el preexistente `test_el_documento_se_visualiza_y_se_descarga_con_sesion` (validación monetaria, commit `f994e57`, ya declarado en `specs/acceptance-criteria.md`).
+- `tests/test_reportes_api.py` + `tests/test_dashboard_api.py` → **`36 passed in 44.24s`**.
+- Frontend: `npx tsc --noEmit` sin salida y `npx vitest run src/features/facturas src/features/entradas` → **`Test Files 9 passed (9)`, `Tests 122 passed (122)`**.
+
+### Observaciones
+
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.

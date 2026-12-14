@@ -1,0 +1,1362 @@
+{
+  "_nota": "Datos de demostración de SIRA: fichas de producto, compras y existencias ficticias, escritas para que el dashboard y los reportes tengan volumen suficiente que mirar. No proceden de facturas reales. Lo siembra `python -m app.sembrar_demostracion`.",
+  "categorias": [
+    "Adhesivos y selladores",
+    "Fijaciones",
+    "Jardinería y riego",
+    "Seguridad"
+  ],
+  "productos": [
+    {
+      "codigo_interno": "CEM-001",
+      "categoria": "Cementos",
+      "descripcion": "Cemento gris tipo GU en saco de 42.5 kg, para concreto y repello de obra general.",
+      "existencias": "8"
+    },
+    {
+      "codigo_interno": "CEM-002",
+      "categoria": "Cementos",
+      "descripcion": "Cemento blanco en saco de 40 kg, para acabados, juntas y detalles decorativos.",
+      "existencias": "4"
+    },
+    {
+      "codigo_interno": "CEM-003",
+      "categoria": "Cementos",
+      "descripcion": "Mortero seco premezclado en saco de 40 kg, para pega de bloque y repello.",
+      "existencias": "0"
+    },
+    {
+      "codigo_interno": "CEM-004",
+      "categoria": "Cementos",
+      "descripcion": "Cal hidratada en saco de 25 kg, para mezclas de repello y encalado.",
+      "existencias": "30"
+    },
+    {
+      "codigo_interno": "FON-005",
+      "categoria": "Fijaciones",
+      "descripcion": "Clavos de acero de 2 pulgadas con cabeza plana, a granel por kilogramo.",
+      "existencias": "12.75"
+    },
+    {
+      "codigo_interno": "PIN-001",
+      "categoria": "Pinturas",
+      "descripcion": "Pintura látex blanca de interior y exterior, acabado mate, galón.",
+      "existencias": "40"
+    },
+    {
+      "codigo_interno": "PIN-002",
+      "categoria": "Pinturas",
+      "descripcion": "Pintura esmalte negro brillante para metal y madera, galón.",
+      "existencias": "6"
+    },
+    {
+      "codigo_interno": "PIN-003",
+      "categoria": "Adhesivos y selladores",
+      "descripcion": "Sellador acrílico base agua para preparar paredes antes de pintar, galón.",
+      "existencias": "0"
+    },
+    {
+      "codigo_interno": "PIN-004",
+      "categoria": "Pinturas",
+      "descripcion": "Thinner estándar para dilución de esmaltes y limpieza de herramienta, galón.",
+      "existencias": "22.5"
+    },
+    {
+      "codigo_interno": "PIN-005",
+      "categoria": "Pinturas",
+      "descripcion": "Brocha de 3 pulgadas con cerda sintética y mango de madera.",
+      "existencias": "55"
+    },
+    {
+      "codigo_interno": "HER-006",
+      "categoria": "Adhesivos y selladores",
+      "descripcion": "Pegamento Oatey para PVC, color azul, envase de 1/4 de pinta.",
+      "existencias": "24"
+    },
+    {
+      "codigo_interno": "GEN-009",
+      "categoria": "Adhesivos y selladores",
+      "descripcion": "Silicón transparente 100 %, cartucho de 10 oz.",
+      "existencias": "12",
+      "punto_reorden": "10"
+    },
+    {
+      "codigo_interno": "GEN-010",
+      "categoria": "Adhesivos y selladores",
+      "descripcion": "Sellador acrílico negro en cartucho, para juntas y grietas.",
+      "existencias": "12",
+      "punto_reorden": "10"
+    },
+    {
+      "codigo_interno": "GEN-015",
+      "categoria": "Pinturas",
+      "descripcion": "Brocha Atlas Pluma Tek de 2-1/2 pulgadas, cerda sintética blanca.",
+      "existencias": "12",
+      "punto_reorden": "8"
+    },
+    {
+      "codigo_interno": "GEN-016",
+      "categoria": "Pinturas",
+      "descripcion": "Brocha Atlas Pluma Tek de 3 pulgadas, cerda sintética blanca.",
+      "existencias": "6",
+      "punto_reorden": "8"
+    },
+    {
+      "codigo_interno": "HER-001",
+      "categoria": "Herramientas",
+      "descripcion": "Martillo de uña de 16 oz con mango de fibra de vidrio.",
+      "existencias": "14"
+    },
+    {
+      "codigo_interno": "HER-002",
+      "categoria": "Herramientas",
+      "descripcion": "Destornillador de punta plana de 6 pulgadas con mango aislado.",
+      "existencias": "8"
+    },
+    {
+      "codigo_interno": "HER-003",
+      "categoria": "Herramientas",
+      "descripcion": "Cinta métrica de 5 m con carcasa de goma y freno.",
+      "existencias": "0"
+    },
+    {
+      "codigo_interno": "HER-004",
+      "categoria": "Herramientas",
+      "descripcion": "Llave ajustable de 10 pulgadas en acero cromado.",
+      "existencias": "3"
+    },
+    {
+      "codigo_interno": "HER-005",
+      "categoria": "Herramientas",
+      "descripcion": "Nivel de burbuja de 60 cm con tres ampolletas.",
+      "existencias": "3"
+    },
+    {
+      "codigo_interno": "ELE-001",
+      "categoria": "Electricidad",
+      "descripcion": "Cable THHN calibre 12 AWG para instalaciones residenciales, por metro.",
+      "existencias": "450"
+    },
+    {
+      "codigo_interno": "ELE-002",
+      "categoria": "Electricidad",
+      "descripcion": "Interruptor sencillo de empotrar, 15 A / 120 V, con placa.",
+      "existencias": "18"
+    },
+    {
+      "codigo_interno": "ELE-003",
+      "categoria": "Electricidad",
+      "descripcion": "Tomacorriente doble polarizado de empotrar, 15 A / 120 V.",
+      "existencias": "60"
+    },
+    {
+      "codigo_interno": "ELE-004",
+      "categoria": "Electricidad",
+      "descripcion": "Bombillo LED de 9 W, luz blanca, rosca E27.",
+      "existencias": "0"
+    },
+    {
+      "codigo_interno": "GEN-017",
+      "categoria": "Seguridad",
+      "descripcion": "Guante de cuero y lona Pretul, paquete de 12 pares.",
+      "existencias": "60",
+      "punto_reorden": "20"
+    },
+    {
+      "codigo_interno": "GEN-018",
+      "categoria": "Herramientas",
+      "descripcion": "Pinza de presión curva Pretul de 5 pulgadas.",
+      "existencias": "6",
+      "punto_reorden": "4"
+    },
+    {
+      "codigo_interno": "GEN-019",
+      "categoria": "Herramientas",
+      "descripcion": "Piqueta Truper de 5 lb con mango profesional de fibra de vidrio.",
+      "existencias": "2",
+      "punto_reorden": "3"
+    },
+    {
+      "codigo_interno": "GEN-020",
+      "categoria": "Jardinería y riego",
+      "descripcion": "Pistola plástica de riego Pretul de 4 pulgadas.",
+      "existencias": "6",
+      "punto_reorden": "4"
+    },
+    {
+      "codigo_interno": "FON-001",
+      "categoria": "Fontanería",
+      "descripcion": "Tubo PVC de 1/2 pulgada para agua a presión, por metro.",
+      "existencias": "120"
+    },
+    {
+      "codigo_interno": "FON-002",
+      "categoria": "Fontanería",
+      "descripcion": "Codo PVC de 1/2 pulgada a 90 grados, para cementar.",
+      "existencias": "35"
+    },
+    {
+      "codigo_interno": "FON-003",
+      "categoria": "Fontanería",
+      "descripcion": "Cinta de teflón para sellar roscas de tubería.",
+      "existencias": "80"
+    },
+    {
+      "codigo_interno": "FON-004",
+      "categoria": "Fontanería",
+      "descripcion": "Llave de paso de 1/2 pulgada en bronce, para corte de agua.",
+      "existencias": "2"
+    },
+    {
+      "codigo_interno": "GEN-001",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 3/4 x 10 pies.",
+      "existencias": "75"
+    },
+    {
+      "codigo_interno": "GEN-002",
+      "categoria": "Fontanería",
+      "descripcion": "Tubo SDR 51 para drenaje, 2 x 20 pies, campana y espiga.",
+      "existencias": "62"
+    },
+    {
+      "codigo_interno": "GEN-003",
+      "categoria": "Fontanería",
+      "descripcion": "Tubo TUBOTEC SCH 40 certificado NSF, 1/2 x 20 pies, campana y cono.",
+      "existencias": "50"
+    },
+    {
+      "codigo_interno": "GEN-004",
+      "categoria": "Fontanería",
+      "descripcion": "Tubo TUBOTEC SCH 40 certificado NSF, 4 x 20 pies, campana y cono.",
+      "existencias": "1"
+    },
+    {
+      "codigo_interno": "ELE-005",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 1 x 10 pies.",
+      "existencias": "90"
+    },
+    {
+      "codigo_interno": "ELE-006",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 1-1/2 x 10 pies.",
+      "existencias": "50"
+    },
+    {
+      "codigo_interno": "GEN-005",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 3 x 10 pies.",
+      "existencias": "10",
+      "punto_reorden": "8"
+    },
+    {
+      "codigo_interno": "GEN-006",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 2 x 10 pies.",
+      "existencias": "20",
+      "punto_reorden": "12"
+    },
+    {
+      "codigo_interno": "GEN-007",
+      "categoria": "Fontanería",
+      "descripcion": "Tubo TUBOTEC SDR 41 certificado NSF, 2 x 20 pies, campana y cono.",
+      "existencias": "10",
+      "punto_reorden": "8"
+    },
+    {
+      "codigo_interno": "GEN-008",
+      "categoria": "Electricidad",
+      "descripcion": "Tubo eléctrico TUBOTEC de pared media, 1/2 x 10 pies.",
+      "existencias": "50",
+      "punto_reorden": "24"
+    },
+    {
+      "codigo_interno": "GEN-011",
+      "categoria": "Fontanería",
+      "descripcion": "Flanger Coflex largo para inodoro, 4 pulgadas x 20 cm.",
+      "existencias": "2",
+      "punto_reorden": "6"
+    },
+    {
+      "codigo_interno": "GEN-012",
+      "categoria": "Fontanería",
+      "descripcion": "Llave de ángulo americana doble, 1/2 x 3/8 x 3/8 pulgadas.",
+      "existencias": "12",
+      "punto_reorden": "10"
+    },
+    {
+      "codigo_interno": "GEN-013",
+      "categoria": "Fontanería",
+      "descripcion": "Llave de paso Foset de 1/2 pulgada, 150 PSI.",
+      "existencias": "6",
+      "punto_reorden": "8"
+    },
+    {
+      "codigo_interno": "GEN-014",
+      "categoria": "Fontanería",
+      "descripcion": "Llave de paso Foset de 3/4 pulgada, 150 PSI.",
+      "existencias": "4",
+      "punto_reorden": "6"
+    }
+  ],
+  "entradas": [
+    {
+      "proveedor": "Distribuidora Ficticia Andina",
+      "numero": "A-004512",
+      "fecha": "2026-09-05",
+      "lineas": [
+        {
+          "codigo_interno": "CEM-001",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "8.95",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-002",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "15.08",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-003",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "6.89",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-004",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "5.83",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-005",
+          "cantidad": "20",
+          "unidad": "kg",
+          "costo_unitario": "1.96",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Distribuidora Ficticia Andina",
+      "numero": "A-004788",
+      "fecha": "2026-10-24",
+      "lineas": [
+        {
+          "codigo_interno": "CEM-001",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "9.49",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-002",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "16.44",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-003",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "7.37",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-004",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "5.48",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-005",
+          "cantidad": "20",
+          "unidad": "kg",
+          "costo_unitario": "2.00",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Distribuidora Ficticia Andina",
+      "numero": "A-005031",
+      "fecha": "2026-12-05",
+      "lineas": [
+        {
+          "codigo_interno": "CEM-001",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "9.21",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-002",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "16.77",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-003",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "7.66",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "CEM-004",
+          "cantidad": "20",
+          "unidad": "sco",
+          "costo_unitario": "5.75",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "11.50"
+        },
+        {
+          "codigo_interno": "FON-005",
+          "cantidad": "20",
+          "unidad": "kg",
+          "costo_unitario": "1.92",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Pinturas del Istmo (ficticio)",
+      "numero": "PI-010233",
+      "fecha": "2026-09-12",
+      "lineas": [
+        {
+          "codigo_interno": "PIN-001",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "18.19",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-002",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "22.85",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-003",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "17.91",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-004",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "9.02",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.58",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.60",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-009",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.61",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-010",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.43",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-015",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.94",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-016",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.18",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Pinturas del Istmo (ficticio)",
+      "numero": "PI-010596",
+      "fecha": "2026-10-31",
+      "lineas": [
+        {
+          "codigo_interno": "PIN-001",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "19.10",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-002",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "26.28",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-003",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "17.55",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-004",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "9.38",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.69",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.82",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-009",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.75",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-010",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.53",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-015",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.82",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-016",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.22",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Pinturas del Istmo (ficticio)",
+      "numero": "PI-010902",
+      "fecha": "2026-12-06",
+      "lineas": [
+        {
+          "codigo_interno": "PIN-001",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "21.20",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-002",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "24.44",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-003",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "18.08",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-004",
+          "cantidad": "10",
+          "unidad": "gal",
+          "costo_unitario": "9.94",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "PIN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.51",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.71",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "4.45"
+        },
+        {
+          "codigo_interno": "GEN-009",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.79",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-010",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.59",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-015",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.91",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-016",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.13",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Mayoreo Ferretero, S.A.",
+      "numero": "0000040112",
+      "fecha": "2026-09-19",
+      "lineas": [
+        {
+          "codigo_interno": "HER-001",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "9.31",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.91",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.78",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "11.73",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-005",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "15.62",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-001",
+          "cantidad": "100",
+          "unidad": "m",
+          "costo_unitario": "0.78",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.24",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.52",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-004",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.11",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-017",
+          "cantidad": "12",
+          "unidad": "pqt",
+          "costo_unitario": "4.76",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-018",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "7.66",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-019",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "18.77",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-020",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "5.94",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Mayoreo Ferretero, S.A.",
+      "numero": "0000040587",
+      "fecha": "2026-11-07",
+      "lineas": [
+        {
+          "codigo_interno": "HER-001",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "9.78",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-002",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.35",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.64",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "12.20",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-005",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "16.09",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-001",
+          "cantidad": "100",
+          "unidad": "m",
+          "costo_unitario": "0.83",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.44",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.70",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-004",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.98",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-017",
+          "cantidad": "12",
+          "unidad": "pqt",
+          "costo_unitario": "4.86",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-018",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "8.04",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-019",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "21.59",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-020",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "5.82",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "Mayoreo Ferretero, S.A.",
+      "numero": "0000041034",
+      "fecha": "2026-12-09",
+      "lineas": [
+        {
+          "codigo_interno": "HER-001",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "10.86",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-002",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.12",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.84",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "8.21"
+        },
+        {
+          "codigo_interno": "HER-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "12.93",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "HER-005",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "15.29",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-001",
+          "cantidad": "100",
+          "unidad": "m",
+          "costo_unitario": "0.81",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.49",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.81",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-004",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.08",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-017",
+          "cantidad": "12",
+          "unidad": "pqt",
+          "costo_unitario": "4.67",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "5.60"
+        },
+        {
+          "codigo_interno": "GEN-018",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "8.92",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-019",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "20.08",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-020",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "5.99",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "TUBOTEC, S.A.",
+      "numero": "0000437201",
+      "fecha": "2026-09-26",
+      "lineas": [
+        {
+          "codigo_interno": "FON-001",
+          "cantidad": "50",
+          "unidad": "m",
+          "costo_unitario": "1.24",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.39",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.45",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-004",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.99",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-001",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.99",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-002",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.19",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.16",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "34.49",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-005",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.31",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-006",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.52",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.15",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.28",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-007",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.26",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-008",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.71",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-011",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "9.07",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-012",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.11",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-013",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.81",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-014",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.17",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "TUBOTEC, S.A.",
+      "numero": "0000438655",
+      "fecha": "2026-11-14",
+      "lineas": [
+        {
+          "codigo_interno": "FON-001",
+          "cantidad": "50",
+          "unidad": "m",
+          "costo_unitario": "1.29",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.40",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.48",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-004",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "5.44",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-001",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.06",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-002",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.94",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.22",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "36.21",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-005",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.51",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-006",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.47",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.40",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.41",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-007",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.52",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-008",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.77",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-011",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "9.70",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-012",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.98",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-013",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.89",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-014",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.38",
+          "tipo_costo": "NORMAL"
+        }
+      ]
+    },
+    {
+      "proveedor": "TUBOTEC, S.A.",
+      "numero": "0000440118",
+      "fecha": "2026-12-11",
+      "lineas": [
+        {
+          "codigo_interno": "FON-001",
+          "cantidad": "50",
+          "unidad": "m",
+          "costo_unitario": "1.37",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-002",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.38",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-003",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.47",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "FON-004",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "5.55",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "6.66"
+        },
+        {
+          "codigo_interno": "GEN-001",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.10",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-002",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.14",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-003",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.09",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-004",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "40.19",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-005",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "1.40",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "ELE-006",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.54",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-005",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "6.78",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "8.14"
+        },
+        {
+          "codigo_interno": "GEN-006",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.19",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-007",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.38",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-008",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "0.79",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-011",
+          "cantidad": "6",
+          "unidad": "und",
+          "costo_unitario": "10.09",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-012",
+          "cantidad": "24",
+          "unidad": "und",
+          "costo_unitario": "2.08",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-013",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "3.73",
+          "tipo_costo": "NORMAL"
+        },
+        {
+          "codigo_interno": "GEN-014",
+          "cantidad": "12",
+          "unidad": "und",
+          "costo_unitario": "4.86",
+          "tipo_costo": "PROMOCIONAL",
+          "descuento": "5.83"
+        }
+      ]
+    }
+  ]
+}

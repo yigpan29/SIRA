@@ -445,6 +445,9 @@ function CampoDescuento({
   editable: boolean
   guardar: (cambios: CambiosLinea) => Promise<void>
 }) {
+  // Una línea sin descuento en la factura es una línea sin descuento: se muestra 0 y no
+  // «Sin dato», que hacía dudar si faltaba por leer (decisión de la dirección del
+  // proyecto, 2026-12-13). Es lo que ya usa el cálculo del costo neto (RN-12).
   return (
     <CampoRevision
       etiqueta={`Descuento de la línea ${linea.orden}`}
@@ -452,7 +455,7 @@ function CampoDescuento({
       etiquetaOculta
       compacto
       ancho="ancho"
-      valor={linea.descuento ? sinCerosSobrantes(linea.descuento) : null}
+      valor={linea.descuento ? sinCerosSobrantes(linea.descuento) : '0'}
       deshabilitado={!editable}
       validar={(texto) => errorCantidad(texto)}
       alGuardar={(valor) => guardar({ descuento: valor })}

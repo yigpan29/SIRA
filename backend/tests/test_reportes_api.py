@@ -191,10 +191,14 @@ def test_el_reporte_de_facturas_filtra_por_proveedor_producto_y_periodo(
     assert [f["numero_original"] for f in periodo["elementos"]] == ["A-002"]
 
 
-def test_el_reporte_de_facturas_no_lista_las_canceladas_salvo_que_se_pidan(
+def test_el_reporte_de_facturas_lista_las_canceladas_y_las_filtra(
     api: TestClient,
 ) -> None:
-    """RF-39: una carga hecha por error no llena el reporte, pero se puede consultar."""
+    """RF-39: una cancelación se ve en el reporte, y el filtro de estado la aísla.
+
+    El reporte es la misma consulta que el módulo de facturas (CP-19), así que sigue a la
+    decisión de la dirección del proyecto (2026-12-13) de listar también las canceladas.
+    Los importes del dashboard no cambian: solo suman facturas confirmadas."""
     unidad = crear_unidad(api, "Unidad", "und")
     proveedor_id = crear_proveedor(api, "Proveedor Ficticio S.A.")
     producto_id = crear_producto(api, unidad, "F-CAN", existencias_iniciales="100")["id"]
@@ -203,8 +207,9 @@ def test_el_reporte_de_facturas_no_lista_las_canceladas_salvo_que_se_pidan(
     corregir_ok(api, entrada["id"], numero="C-001", fecha="2026-12-02")
     assert cancelar(api, entrada["id"]).status_code == 200
 
-    assert reporte(api, "facturas")["total"] == 0
+    assert reporte(api, "facturas")["total"] == 1
     assert reporte(api, "facturas", estado="CANCELADA")["total"] == 1
+    assert reporte(api, "facturas", estado="CONFIRMADA")["total"] == 0
 
 
 def test_el_reporte_de_facturas_coincide_con_el_modulo_de_facturas(api: TestClient) -> None:

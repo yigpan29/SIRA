@@ -413,7 +413,7 @@ Privadas. Solo lectura: una factura nace al confirmar una entrada, no por esta A
 
 ### `GET /facturas?busqueda=&proveedor_id=&producto_id=&desde=&hasta=&estado=&orden=&pagina=&por_pagina=`
 
-Sin `estado` no se listan las `CANCELADA`, para que una carga hecha por error no llene el historial; con `estado=CANCELADA` se consultan.
+Sin `estado` se listan los tres estados visibles (`CONFIRMADA`, `REVERTIDA`, `CANCELADA`): una cancelación se ve en el módulo donde se la busca (decisión de la dirección del proyecto, 2026-12-13). `estado=CANCELADA` las aísla y `estado=CONFIRMADA` las deja fuera. Un borrador no es todavía una factura y no aparece aquí.
 
 `Pagina[FacturaResumen]` con los filtros de RF-39 combinables. `busqueda` mira el número y el nombre del proveedor; `producto_id` encuentra las facturas que contienen ese producto, y cada factura aparece una sola vez aunque coincidan varias de sus líneas. `orden`: `fecha`, `numero` o `total`, con «-» delante para descendente.
 
@@ -526,7 +526,7 @@ también `INACTIVO`, que es el estado de un producto desactivado. `orden`: `codi
 **`GET /reportes/facturas?proveedor_id=&producto_id=&desde=&hasta=&estado=&busqueda=&orden=&pagina=&por_pagina=`**
 → `Pagina[FacturaResumen]`, la consulta de `GET /facturas` con los filtros de RF-46. `desde`
 y `hasta` son **fechas** (la impresa en el documento) e inclusivas; `desde > hasta` es un
-`422` en `hasta`. Sin `estado` quedan fuera las canceladas, igual que en el módulo.
+`422` en `hasta`. Sin `estado` se listan todos los estados visibles, canceladas incluidas, igual que en el módulo (decisión de la dirección del proyecto, 2026-12-13).
 
 **`GET /reportes/variaciones-costo?producto_id=&proveedor_id=&tipo=&desde=&hasta=&pagina=&por_pagina=`**
 → `HistorialCostosSalida`, el mismo contrato que `GET /productos/{id}/costos` pero sin acotar

@@ -4,6 +4,52 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Facturas canceladas visibles, descuento en 0 y menos pasos en la revisión (issue 08, 2026-12-13)
+
+Tres ajustes pedidos por la dirección del proyecto sobre lo ya implementado.
+
+- **El listado y el reporte de facturas muestran también las canceladas.** Antes se
+  escondían salvo que se filtrara por ese estado, así que una cancelación desaparecía del
+  módulo donde se la busca. El filtro de estado sigue ahí para aislarlas o excluirlas, y la
+  fila cancelada se dibuja atenuada (RF-34, RF-39). Los importes del dashboard no cambian:
+  solo suman facturas confirmadas.
+- **Un descuento que la factura no trae se muestra como 0**, no como «Sin dato», en la
+  revisión de la entrada, en los datos generales y en el detalle de la factura. Es lo que
+  ya hacía el cálculo del costo neto (RN-12). El contrato de extracción no cambia: para la
+  IA, ausente sigue siendo `null`, nunca cero (PRD §8.1).
+- **La asociación automática de productos reconocidos mira el mismo proveedor que la
+  pantalla de revisión.** Si el proveedor está solo sugerido por coincidencia exacta y
+  nadie lo ha elegido todavía, la revisión encontraba el producto por el código de ese
+  proveedor pero la asociación no lo asociaba, y la línea pedía «Elegir» algo que el
+  sistema ya reconocía (RF-23, RF-28). El criterio vive ahora una sola vez, en
+  `entradas.proveedor_efectivo`.
+
+
+### Añadido — Datos de demostración: fichas completas y compras con variaciones (issue 08, 2026-12-13)
+
+`python -m app.sembrar_demostracion` deja la instalación con volumen suficiente para
+enseñarla: cada producto registrado con su descripción, su categoría y su punto de reorden,
+y un historial de compras del que salen las variaciones de costo del dashboard y del
+reporte de variaciones.
+
+- **Escribe con los servicios de la aplicación, no en la base de datos.** Las compras se
+  registran como entradas manuales con factura y se **confirman**, que es lo único que mueve
+  existencias y escribe costos (RN-02, RN-12); las existencias se dejan en la cifra declarada
+  con una salida de almacén (RF-13). Ninguna cifra de pantalla está escrita a mano.
+- **Cuatro categorías nuevas** —Adhesivos y selladores, Fijaciones, Jardinería y riego y
+  Seguridad— y la reclasificación de lo que estaba donde no correspondía (el sellador
+  acrílico y el pegamento de PVC salieron de «Pinturas» y «Herramientas»).
+- **Doce compras a cuatro proveedores**, repartidas entre septiembre y diciembre de 2026, con
+  tres compras por producto: la primera fija el costo habitual y las siguientes producen la
+  variación. Siete llegan en promoción, que queda en el historial y **no** sustituye el costo
+  habitual (RN-14).
+- Es **idempotente**: una factura ya registrada para ese proveedor se omite (RN-06). Un
+  producto desactivado no se compra ni se reactiva: eso lo decide quien lleva el catálogo
+  (RN-08).
+- Los datos están en `backend/app/datos/demostracion.json` y son **ficticios**; el propio
+  archivo lo dice. Son datos de demostración, no funcionalidad simulada: las cifras las
+  siguen calculando los servicios de verdad.
+
 ### Añadido — Exportación de los reportes a PDF y Excel (issue 08, RF-48, 2026-12-13)
 
 Los tres reportes se descargan en PDF y en Excel desde un **único botón «Exportar»** en la

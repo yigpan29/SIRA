@@ -392,3 +392,22 @@ El bloque principal conserva `GET /dashboard` y sus servicios. Un bloque indepen
 - **Dependencias:** `reportlab` y `openpyxl` en producción, exigidas por RF-48 (tablas
   multipágina y formatos numéricos de hoja de cálculo); `pypdf` solo en las pruebas, para leer
   el texto y las páginas del PDF generado y no dar por buena una descarga sin mirarla.
+
+### Datos de demostración (`app/sembrar_demostracion.py`)
+
+- **Es un ejecutable de línea de órdenes, no una capa.** Como `sembrar_cuenta` y
+  `sembrar_catalogo`, vive en `app/` y **solo llama a servicios**: `catalogos.crear_categoria`,
+  `productos.actualizar`, `borradores.crear_manual`, `confirmacion.confirmar` e
+  `inventario.registrar_salida`. No escribe en `producto.existencias`, en `costo_habitual` ni
+  en `historial_costo`: esas tres cosas siguen teniendo un único autor (AGENTS §5), y una
+  prueba lee el propio archivo para comprobarlo.
+- **Las existencias y los costos que se ven en pantalla provienen de compras confirmadas.**
+  Las compras se registran como entradas manuales con factura (RF-31) y se confirman, que es
+  lo único que mueve inventario y escribe costos (RN-02, RN-12). La cifra final de existencias
+  se alcanza con una salida de almacén (RF-13), no forzando la columna.
+- **Idempotente por la regla del negocio, no por una marca propia:** una factura ya registrada
+  para ese proveedor se omite (RN-06). Un producto desactivado no se compra ni se reactiva
+  (RN-08): reactivarlo es una decisión de quien lleva el catálogo.
+- **Los datos son ficticios y el archivo lo dice** (`app/datos/demostracion.json`). Son datos
+  de demostración, no funcionalidad simulada: nada de lo que muestran las pantallas está
+  escrito a mano; lo calculan los servicios a partir de estas compras (PRD §16).
