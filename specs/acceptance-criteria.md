@@ -4,6 +4,17 @@ Referencia global: casos CP-01 a CP-24 (PRD §14). Cada issue registra aquí sus
 
 ## Consolidación final — Issue 10 (2026-12-13)
 
+Revisión documental posterior: se comprobó por generación de OpenAPI desde el código
+local que las 51 operaciones coinciden con `rutas.txt` (0 diferencias tras normalizar
+espacios). No se volvieron a ejecutar las suites: los resultados siguientes conservan
+su ejecución y código de origen. Solo cambió documentación desde ese código.
+
+La revisión detectó dos discrepancias normativas que requieren decisión humana:
+segunda lectura selectiva automática dentro de `procesar` frente a RNF-13 / AGENTS §5,
+y propuesta promocional por descuento frente al texto vigente de RN-16. Los detalles
+están en [reglas de negocio](business-rules.md). La existencia de pruebas aprobadas
+no resuelve estas discrepancias ni permite declarar cumplimiento íntegro del PRD.
+
 Código probado: `9c95e8a`, sin cambios funcionales durante la consolidación.
 Los resultados de las secciones históricas describen sus cortes; la tabla siguiente
 es el resultado nuevo del árbol final, no una suma de ejecuciones anteriores.
@@ -72,7 +83,8 @@ pedida por dirección (agotados separados del gráfico), documentada en [outcome
 | 09 | Componentes y validaciones en español; evidencia móvil histórica. Revisión visual autenticada final pendiente |
 | 10 | Tipado, pruebas de capas, migraciones y correspondencia de modelos aprobados |
 | 11 | Restauración SQL/documentos y hashes aprobados; segundo despliegue completo desde el respaldo pendiente |
-| 12–13 | Errores manejados, auditoría y pruebas de reintentos/lectura explícita; sin nueva llamada de pago en este corte |
+| 12 | Errores manejados, auditoría y pruebas de reintentos; sin nueva llamada de pago en este corte |
+| 13 | El procesamiento inicial exige acción explícita, pero puede iniciar una segunda lectura selectiva interna; conformidad pendiente de decisión humana |
 
 No existe suite E2E automatizada de navegador ni medición comparativa de tiempo
 manual/asistido. La revisión humana y la trazabilidad de PR pendientes impiden

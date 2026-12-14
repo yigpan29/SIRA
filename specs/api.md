@@ -349,6 +349,13 @@ Devuelve el documento original con `Cache-Control: private, no-store` y `X-Conte
 2. Llama al MCP **fuera de la transacción**: la base de datos no queda bloqueada mientras se espera a OpenAI.
 3. Valida la respuesta con Pydantic (capa anticorrupción) y escribe la factura y las líneas; deja `PENDIENTE_REVISION`.
 
+Antes de guardar, el código evalúa la coherencia monetaria. Si detecta problemas,
+puede solicitar una segunda lectura solo de las filas afectadas; adopta una propuesta
+si conserva código/orden y supera la validación con importe conocido. El rastro
+conserva original y segunda lectura. No es un endpoint adicional. Este comportamiento
+requiere validación de dirección frente a la prohibición de reprocesos automáticos
+de RNF-13 / AGENTS §5; no se declara aprobado por estar implementado.
+
 - **`200`** `EntradaDetalleSalida` ya con la revisión calculada.
 - **Errores (RF-26), con el estado y el contador de intentos guardados:**
 
@@ -381,6 +388,21 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 | `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
 
 **Campos parciales, no un formulario completo.** Un campo ausente no se toca; un campo con `null` se borra. Así un dato ilegible sigue siendo ilegible y no pasa a ser cero (PRD §8.1).
+
+Los `PATCH` de entrada y línea admiten también `revision_monetaria`: motivo de
+10 a 500 caracteres para dejar constancia de revisión humana de las cifras.
+La revisión se vincula a actor y huella de valores; si estos cambian, deja de resolver
+las inconsistencias. No suprime el control de coherencia aritmética de la línea.
+`EntradaDetalleSalida.inconsistencias_monetarias` y
+`lineas[].inconsistencias_monetarias` enumeran los problemas;
+`lineas[].evidencia_monetaria` muestra referencias de la transcripción. Los problemas
+pendientes forman parte de los requisitos que bloquean la confirmación.
+
+El contrato interno de extracción admite `orden_documento` y el objeto `monetario`
+con precio neto unitario, porcentaje/descuento por unidad, impuesto, importes,
+indicación de descuento incluido y evidencia impresa. La cabecera distingue
+`GENERAL_ADICIONAL`, `RESUMEN_LINEAS` e `INCLUIDO`. El modelo transcribe datos
+explícitos; los cálculos y la validación corresponden al backend con `Decimal`.
 
 `producto_id` y `producto_nuevo` son excluyentes, igual que `proveedor_id` y `proveedor_nuevo`: fijar uno pone el otro a `null`, y la base de datos lo exige con un `CHECK` (ver `data-model.md`). Un producto o un proveedor propuestos **no existen todavía**: se crean dentro de la transacción de confirmación, nunca antes (RF-29).
 

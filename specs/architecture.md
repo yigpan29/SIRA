@@ -108,6 +108,16 @@ OpenAI Responses. La respuesta se valida con Pydantic. PDF se envía como `input
 e imagen como `input_image`, sin conversión local del PDF. Los dobles de prueba
 permiten verificar fallos y contratos sin consumo real de API.
 
+La transcripción incluye evidencia monetaria. `services/validacion_monetaria.py`
+calcula y contrasta precios, descuentos e importes con `Decimal`; las inconsistencias
+bloquean la confirmación hasta corregirse o registrar la revisión manual admitida.
+El rastro conserva lecturas anteriores y las cifras revisadas.
+
+El código actual puede hacer una segunda llamada selectiva dentro de la acción de
+procesar si detecta líneas inconsistentes. Esto debe contrastarse con RNF-13 y
+AGENTS §5, que prohíben reprocesos automáticos: es una discrepancia pendiente de
+decisión de dirección, no una excepción aprobada por este documento.
+
 ## Sesión y frontend
 
 Cuenta administrativa única sembrada desde entorno; contraseña Argon2id. La cookie

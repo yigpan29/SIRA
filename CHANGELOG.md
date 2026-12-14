@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Revisado — Coherencia documental y registro de IA (issue 10, 2026-12-13)
+
+- Registro de contribuciones de Claude reorganizado por modelos, roles, skills,
+  actividades, resultados y decisiones humanas; añadido `ai-log.md` para interacciones.
+- Outcome ampliado con problema, objetivo y resultados esperados. Modelo corregido
+  para reflejar asociaciones preseleccionadas y rastro monetario en JSONB.
+- API y arquitectura completadas con validación monetaria, revisión manual y segunda
+  lectura selectiva ya existentes; 51 operaciones OpenAPI contrastadas sin diferencias.
+- Discrepancias de segunda lectura y clasificación por descuento frente a RNF-13 y
+  RN-16 señaladas para decisión humana. Sin cambios funcionales ni nuevas suites.
+- Entrega actualizada con el commit documental humano `c8676ed`; ajustes posteriores
+  pendientes de revisión y commit manual.
+
 ### Documentado — Preparación de entregables (issue 10, 2026-12-13)
 
 - README actualizado con estado real, instalación local, configuración, pruebas y
