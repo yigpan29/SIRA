@@ -70,10 +70,12 @@ export function dashboard(cambios: Partial<Dashboard> = {}): Dashboard {
   return {
     indicadores: indicadores(),
     distribucion: [],
-    atencion: [],
+    por_reabastecer: [],
+    agotados: [],
     total_alertas: 0,
     criticas: 0,
     advertencias: 0,
+    inversion_por_proveedor: [],
     facturas_recientes: [],
     variaciones_recientes: [],
     ...cambios,

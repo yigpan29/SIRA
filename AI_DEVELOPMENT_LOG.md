@@ -1235,3 +1235,87 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 - **Defecto pre-existente reportado, no corregido:** `tests/test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion` falla con `422` desde el ayudante `confirmar_ok`, por la validación monetaria del commit `f994e57` (issue 06/07). Ya fallaba antes de los cambios de esta issue y se escala a la dirección del proyecto.
 - Corrección hecha durante la verificación en el navegador: en pantalla estrecha, la insignia de estado del gráfico de reorden se estiraba a todo el ancho del renglón; se colocó junto al nombre del producto.
 - No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró, conforme al encargo.
+
+## 2026-12-13 — Issue 08: más gráficos en el dashboard (skill `frontend-design`, décima pasada)
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «en el dashboard quiero ver más gráficos importantes; utiliza la skill de frontend design para mejorar ese aspecto».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión de la issue 08 | Análisis | Revisión del alcance: qué gráficos caben en RF-03 a RF-08 sin pedir datos nuevos al backend | Los dos bloques de registros recientes (RF-04) eran listas de texto; los demás ya tenían gráfico | — |
+| 2 | Claude Code, misma sesión | Diseño (skill `frontend-design`, décima pasada) | Plan de dos gráficos dentro de las tarjetas existentes, revisado contra los valores por defecto del skill | Tabla de la décima pasada en `specs/interfaz.md` | Pendiente |
+| 3 | Claude Code, misma sesión | Desarrollo | `FacturasRecientes`, `EjeVariaciones` y `escalaGraficos.ts` (aritmética en `BigInt`), con sus estilos; limpieza de los estilos de lista que dejaron de usarse | Sin cambios en el backend ni en la API | Pendiente |
+| 4 | Claude Code, misma sesión | Pruebas / QA | 6 pruebas de la escala y 2 del dashboard; suite completa del frontend, `tsc`, `oxlint` y `vite build`; verificación en el navegador contra PostgreSQL | `51 archivos, 587 pruebas` en verde; anchos verificados contra la base | — |
+
+### Decisiones de criterio
+
+- **No se añadieron gráficos fuera del PRD.** Compras por mes y valor del inventario son indicadores que el PRD no pide y exigirían consultas nuevas: ampliar el alcance es decisión de la dirección (AGENTS §1, §12). Se deja planteado, no implementado.
+- **Ninguna tarjeta nueva.** Los dos gráficos se dibujan dentro de «Facturas recientes» y «Variaciones de costo recientes», que ya existían: un tablero con más superficies deja de señalar lo urgente.
+- **Ningún dato nuevo.** Las dos series salen de `GET /dashboard` tal como ya venía; no hay endpoint, consulta ni cálculo de negocio nuevo, y los porcentajes siguen siendo los del backend (RN-13).
+- **La insignia que repetía la barra se quitó.** En las variaciones medibles, «Sube +20 %» decía lo mismo que «+20 %» junto a la barra; la insignia se reserva para «Primer costo», «Sin cambio» y «Promoción».
+
+### Evidencia real
+
+- `npx tsc -b`, `npm run lint` (oxlint) y `npm run build` sin errores (`✓ built in 1.39s`).
+- `npm test`: `Test Files 51 passed (51)`, `Tests 587 passed (587)`.
+- **Navegador (`http://127.0.0.1:8080/dashboard`) contra PostgreSQL:** las reglas de las facturas miden 5.684 %, 87.71 %, 35.736 % y 100 %, que son los totales 21.94, 338.51, 137.92 y 385.94 sobre 385.94; en `factura` esos son los cuatro `CONFIRMADA` y el borrador 0000039644 no aparece. El eje de variaciones dibuja −5.37 % a la izquierda al 50 % (la mayor de la serie), +4.92 % y +4.57 % a la derecha al 45.81 % y 42.551 %, y las dos filas de `historial_costo` sin costo anterior no dibujan barra y dicen «N/D».
+- Comprobado a 375 px: el eje pasa bajo el producto a todo el ancho y no hay desbordamiento horizontal (`scrollWidth` = `clientWidth` = 375).
+
+### Observaciones
+
+- Sigue pendiente de la dirección la elección de biblioteca de gráficos (AGENTS §13.4). Los cuatro gráficos del tablero son CSS y `BigInt`; no se añadió ninguna dependencia.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+
+## 2026-12-13 — Issue 08: rediseño visual del dashboard solicitado por dirección
+
+**Agente/herramientas:** Codex (sesión principal), skill `.agents/skills/frontend-design/SKILL.md`, PowerShell, React/TypeScript, SVG, Vitest, Docker Compose, PostgreSQL y navegador integrado. Sin subagentes.
+
+**Tarea y resultado:** distribución de KPI, dona enlazada, reorden con prioridad y expansión de cuatro a ocho alertas recibidas, barras de entradas y evolución de costos con búsqueda real de productos y filtro de tipo. Reutilización de endpoints y escalas exactas existentes; no se modificaron servicios de negocio ni esquema. Datos de producción local exclusivamente desde PostgreSQL; dobles solo en pruebas automatizadas. Sin nuevas dependencias.
+
+**Validación ejecutada:** `npm --prefix frontend test -- --maxWorkers=2`: 52 archivos y 594 pruebas aprobadas (44.99 s). `npm --prefix frontend run typecheck` y `npm --prefix frontend run lint`: salida correcta. `docker compose up -d --build --no-deps frontend`: compilación y recreación local correctas. Vite avisa de un bundle principal de 523.78 kB; no impide compilar. La primera ejecución amplia tuvo dos fallos: descripción del encabezado (corregida conservando el texto del módulo) y espera de Productos (pasó en la ejecución dirigida y en la suite final, sin modificar Productos).
+
+**Evidencia real:** consulta `psql` en el servicio db: 45 productos activos, 31 disponibles, 10 por reabastecer, 4 agotados, 4 proveedores activos y 5 facturas confirmadas; entradas: 7 confirmadas, 2 canceladas y 1 pendiente de revisión. Las cifras se observaron también en el dashboard. En navegador se buscó TUBO SDR51 DREN AJE 2X20 C/D y se seleccionó su curva normal: tres registros de $4.12, $4.10 y $3.88, último porcentaje −5.37 %. Se verificó filtro REABASTECER y captura de composición. Vista móvil solicitada al navegador con ancho 390: clientWidth=375, scrollWidth=375 (sin desbordamiento horizontal); luego se restauró el tamaño original. Sesión real existente, sin escribir inventario desde las pruebas manuales.
+
+**Revisión humana:** pendiente de la directora. El dashboard queda abierto en `http://127.0.0.1:8080/dashboard`. No se ejecutaron commits, push, PR ni merge en esta tarea, conforme a la instrucción recibida.
+
+## 2026-12-13 — Issue 08: exportación de los reportes (RF-48) y segundo ajuste del dashboard
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedidos de la dirección del proyecto:** (1) «Incorpora la exportación de los reportes de SIRA en formatos PDF y Excel… utiliza la skill `frontend-design` para mantener la consistencia visual»; (2) «En dashboard la sección de Reabastecimiento debería mostrar los por reabastecer ya que los agotados su gráfica es igual ya que están en 0 / quita lo de evolución de costos en el dashboard / coloca una gráfica de lo que se invirtió por proveedores / quiero que el dashboard sea más visual con poco texto».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Desarrollo | Exportación a PDF y Excel: `services/exportaciones`, `api/exportaciones`, `schemas/exportaciones`, segundas rutas `/exportar` sobre las mismas funciones de `api/v1/reportes.py`, y el botón único del frontend (`BotonExportar`) | Tres reportes exportables en los dos formatos, sin duplicar filtros ni consultas | Pendiente |
+| 2 | Claude Code, misma sesión | Pruebas / QA | `tests/test_exportaciones_api.py` (13 pruebas: paginación, filtros, nulos, documento vacío, validaciones y sesión) y `BotonExportar.test.tsx` (7) | En verde; `pypdf` y `openpyxl` leen los documentos generados, no se da por buena una descarga sin abrirla | — |
+| 3 | Claude Code, misma sesión | Desarrollo | Dashboard: alertas separadas por nivel (`alertas.vigentes(estado=…)`), `inversion_por_proveedor` en `repositories/indicadores`, retirada de «Evolución de costos» y limpieza de texto | Contrato de `GET /dashboard` actualizado; `services/dashboard` sigue sin calcular nada | Pendiente |
+| 4 | Claude Code, misma sesión | Pruebas / QA | Suite completa del backend y del frontend, `tsc`, `oxlint`, `vite build`, reconstrucción de contenedores y verificación en el navegador contra PostgreSQL | Cifras del dashboard y de los documentos exportados comprobadas contra la base | — |
+
+### Uso de las skills
+
+- **`frontend-design`** para el botón de exportación y el ajuste del dashboard. Se mantuvo la identidad existente («albarán de almacén», `tokens.css`) en lugar de proponer una nueva: el pedido era consistencia visual. Las decisiones se razonaron en `specs/interfaz.md` (segunda revisión del dashboard y el bloque de exportación).
+
+### Decisiones de criterio
+
+- **Un botón, no dos.** PDF y Excel son variantes de la misma acción; dos botones en la cabecera habrían competido entre sí. Sin diálogo de confirmación: descargar no destruye nada.
+- **Las rutas de exportación no son funciones nuevas.** Un segundo `@router.get(".../exportar")` sobre la misma función del reporte evita tener dos veces los filtros de cada reporte (AGENTS §5). La única diferencia es `por_pagina=None`.
+- **`api/exportaciones.py` está en la capa de API, no en servicios**, porque decide columnas y celdas a partir de los esquemas de salida; cómo se ve el documento lo decide `services/exportaciones`, una sola vez para los tres.
+- **Dos dependencias nuevas, justificadas por RF-48:** `reportlab` (tablas multipágina con encabezado repetido) y `openpyxl` (formatos numéricos de hoja de cálculo); `pypdf` solo para las pruebas. No se añadió biblioteca de gráficos: sigue siendo una decisión pendiente de la dirección (AGENTS §13.4).
+- **Las alertas se separan por nivel en el backend, no en la pantalla.** Filtrar en el frontend una lista ya recortada a 8 habría dejado el gráfico vacío en un catálogo con muchos agotados. `alertas.vigentes` acepta ahora un `estado`: misma consulta, mismo orden, un filtro más.
+- **La inversión por proveedor suma las facturas que ya se contaban.** Es `sum(factura.total)` sobre las confirmadas agrupadas por proveedor, no un cálculo nuevo: la cifra no puede discrepar del módulo de Facturas.
+- **«Evolución de costos» se retiró, no se escondió.** Era una pantalla de análisis dentro del panel, con tres controles antes de ver nada. El historial completo sigue en la ficha del producto (RF-43) y en el reporte de variaciones (RF-47).
+
+### Evidencia (salidas reales)
+
+- Backend, suite completa: **`1 failed, 757 passed in 351.55s`**, exit 0. El único fallo es el defecto pre-existente de la validación monetaria (`test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion`, commit `f994e57`, issue 06/07), ya declarado en `specs/acceptance-criteria.md` y **no corregido aquí**.
+- `tests/test_exportaciones_api.py` + `tests/test_arquitectura.py`: **`20 passed`**. `tests/test_dashboard_api.py`: **`18 passed`**.
+- Frontend: `npm test` → **`Test Files 53 passed (53)`, `Tests 598 passed (598)`**; `npm run typecheck`, `npm run lint` y `npm run build` sin errores.
+- **Navegador (`http://127.0.0.1:8080`, contenedores reconstruidos) contra PostgreSQL:**
+  - Dashboard: cuatro barras de reabastecimiento, todas con `data-estado="REABASTECER"` (1 de 9 und, 2 de 10 und, 4 de 10 sco, 35 de 50 und) y ninguna en cero; las cuatro fichas de agotados (Bombillo LED 9 W, Cinta métrica 5 m, Mortero seco 40 kg, Sellador acrílico); «Inversión por proveedor» con TUBOTEC, S.A. $884.31 al 100 % y Mayoreo Ferretero, S.A. $262.21 al 29.651 %. En la base: `sum(total)` de las facturas `CONFIRMADA` por proveedor da exactamente 884.31 y 262.21, y hay 4 agotados y 10 por reabastecer.
+  - Exportación: con la pestaña «Por reabastecer», la opción PDF pidió `GET /api/v1/reportes/inventario/exportar?estado_existencias=REABASTECER&formato=pdf&zona_horaria=America%2FPanama` → `200`, `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="SIRA-inventario-20261213-213748.pdf"`, `Cache-Control: no-store`. El PDF extraído trae el encabezado de SIRA, «Generado: 13/12/2026 21:37:48 (America/Panama)», «Filtros aplicados: Estado: Por reabastecer», «10 registros exportados» y sus 10 filas; el Excel, las cinco líneas de cabecera, `freeze_panes = A8`, autofiltro `A7:I17`, existencias numéricas con formato `#,##0.0000` y `N/D` donde no hay costo habitual.
+  - Paginación: el reporte de inventario muestra **20 de 46** en pantalla y el Excel descargado con los mismos parámetros trae **46 filas**.
+
+### Observaciones
+
+- La verificación se hizo con la sesión administrativa local y **no escribió nada**: las tres rutas de exportación y `GET /dashboard` son de solo lectura.
+- Los archivos descargados para comprobar el contenido quedaron en el directorio temporal de la sesión, fuera del repositorio.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.

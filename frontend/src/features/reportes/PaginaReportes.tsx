@@ -4,6 +4,7 @@ import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { PestanasFiltro, type OpcionPestana } from '../../components/ui/PestanasFiltro'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
 import { moduloDe } from '../../routes/modulos'
+import { BotonExportar } from './BotonExportar'
 import { ReporteFacturas } from './ReporteFacturas'
 import { ReporteInventario } from './ReporteInventario'
 import { ReporteVariaciones } from './ReporteVariaciones'
@@ -47,7 +48,7 @@ const DESCRIPCION: Record<TipoReporte, string> = {
  * (CP-19). No hay reporte por proveedor ni por categoría: el proveedor y la categoría son
  * filtros (PRD §5.9).
  *
- * La exportación a Excel y PDF (RF-48) es complementaria y no está implementada.
+ * La exportación (RF-48) utiliza los mismos filtros aplicados, sin paginación.
  */
 export function PaginaReportes() {
   useTituloDocumento(MODULO.titulo)
@@ -71,6 +72,7 @@ export function PaginaReportes() {
         titulo={MODULO.titulo}
         descripcion={MODULO.descripcion}
         icono={<MODULO.icono strokeWidth={1.75} />}
+        acciones={<BotonExportar filtros={filtros} />}
       />
 
       <div className={estilos.selector}>

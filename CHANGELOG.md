@@ -4,6 +4,52 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Añadido — Exportación de los reportes a PDF y Excel (issue 08, RF-48, 2026-12-13)
+
+Los tres reportes se descargan en PDF y en Excel desde un **único botón «Exportar»** en la
+cabecera de la pantalla, con las dos opciones y una nota de qué se lleva: «Incluye todos los
+registros con los filtros aplicados».
+
+- **Se exporta el reporte, no la página.** La descarga vuelve a consultar sin paginación, así
+  que un filtro que devuelve 300 filas exporta 300, aunque en pantalla se vean 20.
+- **PDF** con encabezado de SIRA, fecha y hora de generación con su zona horaria, los filtros
+  aplicados escritos en palabras («Categoría: Herramientas (n.º 3) | Desde: 01/12/2026
+  (incluido)») y una tabla que repite el encabezado en cada página, con pie y numeración. En
+  apaisado, y en A3 cuando el reporte tiene más de diez columnas.
+- **Excel** con las mismas cinco líneas de cabecera, encabezados fijos (`A8` congelada),
+  autofiltro, anchos por columna y **formato numérico de verdad**: importes con dos decimales,
+  costos y cantidades con cuatro, porcentajes con signo y fechas como fechas, de modo que la
+  hoja se puede ordenar y sumar sin reescribir nada. Un dato ausente es `N/D`, nunca un cero.
+- Todo texto que venga de un proveedor o un producto se escribe como texto, nunca como
+  fórmula.
+- Un reporte sin filas se exporta igual: documento válido, con encabezados y la frase «No se
+  encontraron registros con los filtros aplicados».
+
+**Nuevas rutas de API:** `GET /reportes/inventario/exportar`, `GET /reportes/facturas/exportar`
+y `GET /reportes/variaciones-costo/exportar`, con `formato` (`pdf` o `xlsx`) y `zona_horaria`,
+además de los mismos filtros del reporte.
+
+**Dependencias nuevas:** `reportlab` (PDF con tablas multipágina) y `openpyxl` (Excel con
+formatos numéricos), exigidas por RF-48; `pypdf` solo para las pruebas.
+
+### Cambiado — El dashboard, más visual y sin texto de más (issue 08, 2026-12-13)
+
+A pedido de la dirección del proyecto:
+
+- **Reabastecimiento dibuja las barras de los productos por reabastecer.** La barra de un
+  agotado siempre mide cero y, con muchos agotados, desplazaba del gráfico justo a los
+  productos cuya barra dice algo. Los agotados se enumeran ahora como fichas con su nombre,
+  enlazadas a su ficha, encima del gráfico; el contador y el enlace al listado completo no
+  cambian.
+- **Añadida la «Inversión por proveedor»** (RF-04): cuánto suman las facturas confirmadas de
+  cada proveedor, hasta seis, de mayor a menor, con la barra medida contra el que más suma y el
+  importe al lado. Enlaza al reporte de facturas y cada proveedor a sus facturas.
+- **Retirada la «Evolución de costos»** del dashboard: era una pantalla de análisis dentro del
+  panel —con buscador, selector de producto y selector de tipo de costo— y el historial
+  completo sigue estando en la ficha de cada producto y en el reporte de variaciones.
+- **Menos texto:** se retiraron las descripciones de las tarjetas, los pies explicativos y el
+  selector de prioridad, que repetían lo que la propia tarjeta ya enseña.
+
 ### Añadido — Dashboard, puntos de reorden, alertas y reportes (issue 08, 2026-12-13)
 
 **Dashboard (`/dashboard`, RF-03 a RF-07).** Primera pantalla de la aplicación, ordenada por
@@ -20,6 +66,14 @@ corresponden al mismo instante de la base de datos.
 - **Existencias frente al punto de reorden:** un carril por producto, con la marca del umbral
   siempre en el mismo sitio, sus cifras («15 de 20 sco») y el enlace a su ficha. Es a la vez el
   listado de productos que requieren reabastecimiento.
+- **Facturas recientes:** bajo cada total, una regla proporcional a escala de la mayor de las
+  facturas listadas, para ver cuál fue la compra grande sin leer cifra por cifra. Un total que
+  no se pudo leer no dibuja regla.
+- **Variaciones de costo recientes:** un eje de cero —la línea de puntos es el costo sin
+  cambio— con lo que subió hacia la derecha y lo que bajó hacia la izquierda, a escala de la
+  mayor variación listada, con el porcentaje y la diferencia en dinero al lado. Sin costo
+  anterior no hay barra y el porcentaje es «N/D» (RN-13); una promoción se mide en tinta de
+  acción, no en rojo (RN-14).
 - Sin alertas lo dice con una frase; con el catálogo vacío invita a darlo de alta en lugar de
   mostrar ceros.
 
@@ -46,8 +100,8 @@ pantalla, con sus filtros guardados en la URL:
   proveedor, tipo de costo y período.
 
 Los tres son las consultas de sus módulos con los filtros del reporte, así que sus cifras son
-las de Productos, Facturas y el historial de costos por construcción. La exportación a Excel y
-PDF (RF-48) es complementaria y no está implementada.
+las de Productos, Facturas y el historial de costos por construcción. La exportación a PDF y
+Excel (RF-48) se añadió después, en esta misma rama; está descrita más arriba.
 
 **Nuevas rutas de API:** `GET /dashboard`, `GET /alertas`, `GET /reportes/inventario`,
 `GET /reportes/facturas` y `GET /reportes/variaciones-costo`, todas privadas y de solo lectura.

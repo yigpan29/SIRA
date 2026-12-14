@@ -372,7 +372,7 @@ def variaciones(
     *,
     filtros: FiltrosHistorial = SIN_FILTROS,
     pagina: int = 1,
-    por_pagina: int = 20,
+    por_pagina: int | None = 20,
 ) -> tuple[list[HistorialCosto], int]:
     """Variaciones de costo, de la más reciente a la más antigua (RF-43, RF-47).
 
@@ -397,7 +397,7 @@ def variaciones(
                 .selectinload(Entrada.factura),
             )
             .order_by(HistorialCosto.fecha.desc(), HistorialCosto.id.desc())
-            .offset((pagina - 1) * por_pagina)
+            .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
             .limit(por_pagina)
         )
     )

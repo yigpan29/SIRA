@@ -1,0 +1,161 @@
+/*
+ * Variaciones de costo sobre un eje de cero (RF-04, RF-43).
+ *
+ * El eje discontinuo del centro es el costo sin cambio, y es la misma línea de puntos que
+ * marca el punto de reorden en el gráfico de existencias: en este tablero una línea
+ * discontinua es siempre «el valor que hay que mirar». Las cifras acompañan siempre a la
+ * barra: el gráfico no es la única manera de leer el dato (PRD §11).
+ */
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.2fr) minmax(7rem, 1fr) auto;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  padding: var(--e-3) var(--e-2);
+}
+
+.fila + .fila {
+  border-top: 1px solid var(--linea-suave);
+}
+
+.producto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--grafito);
+  text-decoration: none;
+}
+
+.nombre {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.producto:hover .nombre {
+  color: var(--azul-calco-hundido);
+  text-decoration: underline;
+}
+
+.fecha {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.medida {
+  display: grid;
+  gap: var(--e-1);
+  min-width: 0;
+}
+
+.carril {
+  position: relative;
+  height: 0.75rem;
+  border-top: 1px solid var(--linea-suave);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+/* El costo que no se movió. */
+.eje {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 0;
+  border-left: 2px dashed var(--tinta);
+}
+
+.barra {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  transition: width var(--duracion);
+}
+
+.barra[data-hacia='derecha'] {
+  left: 50%;
+  border-radius: 0 1px 1px 0;
+}
+
+.barra[data-hacia='izquierda'] {
+  right: 50%;
+  border-radius: 1px 0 0 1px;
+}
+
+.barra[data-sentido='AUMENTO'] {
+  background: var(--rojo-sello);
+}
+
+.barra[data-sentido='DISMINUCION'] {
+  background: var(--verde-conforme);
+}
+
+/* Una promoción no sustituye al costo habitual (RN-14): se mide, pero en tinta de acción. */
+.barra[data-sentido='PROMOCIONAL'] {
+  background: var(--azul-calco);
+}
+
+.cifras {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito-suave);
+}
+
+.cifras[data-sentido='AUMENTO'] {
+  color: var(--rojo-sello);
+}
+
+.cifras[data-sentido='DISMINUCION'] {
+  color: var(--verde-conforme);
+}
+
+.diferencia {
+  font-weight: 400;
+}
+
+.costo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--e-1);
+  justify-self: end;
+}
+
+.costoNuevo {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+/* Estrecho: el producto y su costo arriba, el eje debajo a todo el ancho. */
+@media (max-width: 720px) {
+  .fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .producto {
+    grid-area: 1 / 1;
+  }
+
+  .costo {
+    grid-area: 1 / 2;
+  }
+
+  .medida {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}

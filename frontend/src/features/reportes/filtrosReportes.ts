@@ -1,3 +1,6 @@
+import type { FiltrosReporteInventario, FiltrosReporteFacturas, FiltrosReporteVariaciones } from '../../api/panel'
+import type { OrdenFacturas } from '../../types/facturas'
+import { inicioDelDiaLocal, finDelDiaLocal } from '../../lib/fechas'
 import type { OrdenTabla } from '../../components/ui/Tabla'
 import { leerOrden, leerPagina, leerPorPagina, textoOrden } from '../../lib/ordenListado'
 import type { TipoCosto } from '../../types/entradas'
@@ -175,4 +178,35 @@ export interface PropsReporte {
   /** Cambia de página sin tocar los filtros. */
   irA: (pagina: number) => void
   limpiar: () => void
+}
+
+export function consultaInventario(filtros: FiltrosUrlReportes): FiltrosReporteInventario {
+  return {
+    categoria_id: filtros.categoria ? Number(filtros.categoria) : undefined,
+    proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
+    estado_existencias: filtros.estadoExistencias || undefined,
+    orden: filtros.orden ? `${filtros.orden.descendente ? '-' : ''}${filtros.orden.campo}` : undefined,
+    pagina: filtros.pagina, por_pagina: filtros.porPagina,
+  }
+}
+
+export function consultaFacturas(filtros: FiltrosUrlReportes): FiltrosReporteFacturas {
+  return {
+    proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
+    producto_id: filtros.producto ? Number(filtros.producto) : undefined,
+    desde: filtros.desde || undefined, hasta: filtros.hasta || undefined,
+    orden: filtros.orden ? `${filtros.orden.descendente ? '-' : ''}${filtros.orden.campo}` as OrdenFacturas : undefined,
+    pagina: filtros.pagina, por_pagina: filtros.porPagina,
+  }
+}
+
+export function consultaVariaciones(filtros: FiltrosUrlReportes): FiltrosReporteVariaciones {
+  return {
+    producto_id: filtros.producto ? Number(filtros.producto) : undefined,
+    proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
+    tipo: filtros.tipoCosto || undefined,
+    desde: filtros.desde ? inicioDelDiaLocal(filtros.desde) : undefined,
+    hasta: filtros.hasta ? finDelDiaLocal(filtros.hasta) : undefined,
+    pagina: filtros.pagina, por_pagina: filtros.porPagina,
+  }
 }

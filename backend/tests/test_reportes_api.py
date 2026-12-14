@@ -360,6 +360,9 @@ def test_solo_existen_los_tres_reportes_del_prd(api: TestClient) -> None:
         "/api/v1/reportes/inventario",
         "/api/v1/reportes/facturas",
         "/api/v1/reportes/variaciones-costo",
+        "/api/v1/reportes/inventario/exportar",
+        "/api/v1/reportes/facturas/exportar",
+        "/api/v1/reportes/variaciones-costo/exportar",
     }
 
 

@@ -114,6 +114,7 @@ async function errorDeRespuesta(respuesta: Response): Promise<ErrorApi> {
 }
 
 interface OpcionesSolicitud {
+  aceptar?: string
   cuerpo?: unknown
   senal?: AbortSignal
   aceptarEstados?: number[]
@@ -123,7 +124,7 @@ interface OpcionesSolicitud {
 
 /** Hace la petición y devuelve la respuesta si es correcta (o aceptada); si no, lanza ErrorApi. */
 async function solicitar(metodo: MetodoHttp, ruta: string, opciones: OpcionesSolicitud): Promise<Response> {
-  const cabeceras: Record<string, string> = { Accept: 'application/json' }
+  const cabeceras: Record<string, string> = { Accept: opciones.aceptar ?? 'application/json' }
   // Con FormData no se fija Content-Type: el navegador añade el `boundary` del multiparte.
   if (opciones.cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json'
   // Token de la sesión con la que sale la petición: si cambia antes de la respuesta (se
@@ -206,4 +207,12 @@ export async function enviarArchivo<T>(
   formulario.append(campo, archivo, archivo.name)
   const respuesta = await solicitar('POST', ruta, { formulario, senal: opciones.senal })
   return leerJson<T>(respuesta)
+}
+
+export async function obtenerArchivo(ruta: string, senal?: AbortSignal): Promise<{ archivo: Blob; nombre: string | null }> {
+  const respuesta = await solicitar('GET', ruta, { senal, aceptar: 'application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const archivo = await respuesta.blob()
+  const disposicion = respuesta.headers.get('Content-Disposition') ?? ''
+  const nombre = disposicion.match(/filename="([a-zA-Z0-9._-]+)"/)?.[1] ?? null
+  return { archivo, nombre }
 }

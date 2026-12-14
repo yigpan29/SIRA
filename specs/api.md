@@ -448,13 +448,22 @@ instante de la base de datos. `DashboardSalida`:
   revertida no dejó inventario.
 - **`distribucion`** (RF-05): `[{estado, cantidad}]` de los tres estados activos, contados
   en la misma consulta que los indicadores.
-- **`atencion`** (RF-06 y RF-07): hasta 8 productos con alerta vigente, con la misma forma
-  que una alerta de la campana (`AlertaSalida`). Alimenta a la vez el gráfico comparativo de
-  existencias frente al punto de reorden y el listado de productos que requieren
-  reabastecimiento: son los mismos productos, y mostrarlos dos veces solo daría ocasión de
-  que un día no coincidan.
+- **`por_reabastecer`** (RF-06 y RF-07): hasta 8 productos con existencias por debajo de su
+  punto de reorden, con la misma forma que una alerta de la campana (`AlertaSalida`) y el
+  mismo orden de urgencia. Alimenta a la vez el gráfico comparativo de existencias frente al
+  punto de reorden y el listado de productos que requieren reabastecimiento: son los mismos
+  productos, y mostrarlos dos veces solo daría ocasión de que un día no coincidan.
+- **`agotados`** (RF-07): hasta 8 productos en cero, en la misma forma. Van **aparte** porque
+  su barra siempre mediría lo mismo y, cuando son muchos, desplazaban del gráfico a los
+  productos que sí tienen algo que mostrar (decisión de la dirección del proyecto,
+  2026-12-13).
 - **`total_alertas`, `criticas`, `advertencias`**: los contadores completos, que **no**
-  dependen del recorte de `atencion`.
+  dependen del recorte de las dos listas.
+- **`inversion_por_proveedor`** (RF-04): hasta 6 `{proveedor_id, nombre_comercial, total}`,
+  de mayor a menor. `total` es la suma de las facturas **confirmadas** de ese proveedor, con
+  dos decimales como texto; son las mismas facturas que cuenta `facturas_registradas`, de
+  modo que un total de aquí no puede discrepar del módulo de Facturas. Un proveedor sin
+  facturas confirmadas no aparece.
 - **`facturas_recientes`**: las 5 últimas `FacturaResumen` registradas, de la más reciente a
   la más antigua.
 - **`variaciones_recientes`**: las 5 últimas `CostoHistoricoSalida`, cada una con su
@@ -525,3 +534,25 @@ a un producto: aumentos, disminuciones y promociones (RF-47). Cada fila trae su 
 `desde` y `hasta` son **instantes con zona horaria** y el rango es semiabierto, con las
 mismas reglas y los mismos `422` que el historial de la ficha. `proveedores[]` son los que
 aparecen en todas las variaciones, no solo en la página o bajo el filtro.
+
+### Exportación de los reportes (RF-48)
+
+**`GET /reportes/inventario/exportar`**, **`GET /reportes/facturas/exportar`** y
+**`GET /reportes/variaciones-costo/exportar`** aceptan **los mismos filtros** que su reporte,
+más `formato` (`pdf` —por defecto— o `xlsx`) y `zona_horaria` (un nombre IANA; por defecto
+`America/Panama`). Un formato distinto o una zona que no existe son `422`.
+
+Cada ruta es la **misma función** que su reporte: comparten filtros, validaciones y
+consulta, y por eso un PDF nunca puede decir algo distinto de lo que se ve en pantalla. La
+única diferencia es que la exportación consulta **sin paginación**: `pagina` y `por_pagina`
+se ignoran y se exportan todas las filas que cumplen los filtros, no la página visible.
+
+Responden con el archivo (`application/pdf` o la hoja de cálculo de OOXML),
+`Content-Disposition: attachment` con el nombre `SIRA-<reporte>-<AAAAMMDD-HHMMSS>.<ext>`,
+`Cache-Control: no-store` y `X-Content-Type-Options: nosniff`. `401` sin sesión.
+
+El documento lo arma `services/exportaciones`: encabezado de SIRA, fecha de generación con
+su zona, los filtros aplicados escritos en palabras, la tabla con el encabezado repetido por
+página (PDF) o congelado y con autofiltro (Excel), y los formatos numéricos de cada columna.
+Un valor ausente es `N/D`, nunca un cero (RN-13), y todo texto del catálogo se escribe como
+texto, nunca como fórmula. Un reporte sin filas devuelve igualmente un documento válido.

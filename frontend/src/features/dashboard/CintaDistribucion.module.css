@@ -1,61 +1,6 @@
-/*
- * Cinta medidora de la distribución por estado (RF-05). Una sola barra continua, como la
- * regla de un medidor de almacén: se lee de un vistazo cuánto está en orden y cuánto no.
- * Los colores son los semánticos de los estados, los mismos de sus insignias; el texto y
- * el icono de la leyenda dicen lo mismo sin depender del color (PRD §11).
- */
-
 .distribucion {
   display: grid;
   gap: var(--e-4);
-}
-
-.cinta {
-  display: flex;
-  height: 2.5rem;
-  overflow: hidden;
-  border: 1px solid var(--linea-fuerte);
-  border-radius: var(--radio-tarjeta);
-  background: var(--papel-tenue);
-}
-
-.tramo {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  flex-basis: 0;
-  color: var(--papel);
-  text-decoration: none;
-  transition: filter var(--duracion-corta);
-}
-
-.tramo + .tramo {
-  border-left: 1px solid rgba(252, 252, 251, 0.5);
-}
-
-.tramo:hover {
-  filter: brightness(1.12);
-}
-
-.tramo[data-estado='AGOTADO'] {
-  background: var(--rojo-sello);
-}
-
-.tramo[data-estado='REABASTECER'] {
-  background: var(--ambar-borde);
-}
-
-.tramo[data-estado='DISPONIBLE'] {
-  background: var(--verde-conforme);
-}
-
-.cifraTramo {
-  overflow: hidden;
-  padding: 0 var(--e-1);
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .leyenda {
@@ -129,3 +74,15 @@
   color: var(--grafito-suave);
   font-size: var(--texto-s);
 }
+
+.anillo { width: min(100%, 246px); margin: 0 auto; }
+.anillo svg { display: block; width: 100%; overflow: visible; }
+.segmento { transition: stroke-width var(--duracion); stroke: var(--grafito-suave); }
+.segmento[data-estado='DISPONIBLE'] { stroke: var(--verde-conforme); }
+.segmento[data-estado='REABASTECER'] { stroke: var(--ambar-borde); }
+.segmento[data-estado='AGOTADO'] { stroke: var(--rojo-sello); }
+.total { font: 600 38px var(--fuente-rotulo); fill: var(--tinta); }
+.subtitulo { font: 12px var(--fuente-texto); fill: var(--grafito-suave); }
+.anillo text { pointer-events: none; }
+.anillo a:focus-visible { outline: none; }
+.anillo a:focus-visible circle { stroke-width: 34; filter: drop-shadow(0 0 2px var(--tinta)); }

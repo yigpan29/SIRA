@@ -15,23 +15,24 @@ un `/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros c
 FastAPI los valida y los documenta, en vez de aceptar cualquier combinación y comprobarla
 a mano (decisión técnica de la issue 08).
 
-La exportación a Excel y PDF (RF-48) es complementaria y no se implementa aquí.
+Las rutas de exportación reutilizan la consulta sin paginación (RF-48).
 """
 
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
-from app.api import presentacion
+from app.api import exportaciones, presentacion
 from app.api.errores import error_en_campo
 from app.db.session import obtener_sesion
 from app.models.enums import EstadoExistencias, EstadoFactura, TipoCosto
 from app.schemas.comunes import Pagina
 from app.schemas.costos import HistorialCostosSalida
 from app.schemas.errores import ErrorRespuesta
+from app.schemas.exportaciones import FormatoExportacion, zona_valida
 from app.schemas.facturas import FacturaResumen
 from app.schemas.productos import ProductoResumen
 from app.schemas.proveedores import ProveedorBreve
@@ -42,8 +43,19 @@ router = APIRouter(prefix="/reportes", tags=["reportes"])
 ERRORES = {422: {"model": ErrorRespuesta}}
 
 
+def zona_exportacion(zona_horaria: str = Query("America/Panama", max_length=100)) -> str:
+    try:
+        return zona_valida(zona_horaria)
+    except ValueError:
+        raise error_en_campo(status.HTTP_422_UNPROCESSABLE_CONTENT, "zona_horaria", "La zona horaria no es válida.") from None
+
+
+@router.get("/inventario/exportar", response_model=None)
 @router.get("/inventario", response_model=Pagina[ProductoResumen])
 def inventario(
+    request: Request,
+    formato: FormatoExportacion = Query("pdf"),
+    zona_horaria: str = Depends(zona_exportacion),
     categoria_id: int | None = Query(None, ge=1),
     proveedor_id: int | None = Query(None, ge=1),
     estado_existencias: EstadoExistencias | None = Query(
@@ -55,7 +67,7 @@ def inventario(
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(20, ge=1, le=100),
     bd: Session = Depends(obtener_sesion),
-) -> Pagina[ProductoResumen]:
+) -> Pagina[ProductoResumen] | Response:
     """Inventario y puntos de reorden (RF-45): existencias, punto de reorden y estado.
 
     Es la consulta de Productos con los filtros que pide el reporte —categoría, proveedor y
@@ -70,9 +82,12 @@ def inventario(
         activo=activo,
         estado_existencias=estado_existencias,
         orden=orden,
-        pagina=pagina,
-        por_pagina=por_pagina,
+        pagina=1 if request.url.path.endswith("/exportar") else pagina,
+        por_pagina=None if request.url.path.endswith("/exportar") else por_pagina,
     )
+    if request.url.path.endswith("/exportar"):
+        return exportaciones.respuesta(bd, request, "inventario",
+            exportaciones.inventario([presentacion.producto_resumen(p) for p in elementos]), formato, zona_horaria)
     return Pagina.de(
         [presentacion.producto_resumen(producto) for producto in elementos],
         total,
@@ -81,8 +96,12 @@ def inventario(
     )
 
 
+@router.get("/facturas/exportar", response_model=None)
 @router.get("/facturas", response_model=Pagina[FacturaResumen])
 def facturas_registradas(
+    request: Request,
+    formato: FormatoExportacion = Query("pdf"),
+    zona_horaria: str = Depends(zona_exportacion),
     proveedor_id: int | None = Query(None, ge=1),
     producto_id: int | None = Query(
         None, ge=1, description="Facturas que contienen alguna línea de este producto"
@@ -95,7 +114,7 @@ def facturas_registradas(
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(20, ge=1, le=100),
     bd: Session = Depends(obtener_sesion),
-) -> Pagina[FacturaResumen]:
+) -> Pagina[FacturaResumen] | Response:
     """Facturas registradas (RF-46), con los filtros por proveedor, producto y período.
 
     Es la consulta del módulo de Facturas: una factura aparece una sola vez aunque varias
@@ -117,9 +136,12 @@ def facturas_registradas(
         hasta=hasta,
         estado=estado,
         orden=orden,
-        pagina=pagina,
-        por_pagina=por_pagina,
+        pagina=1 if request.url.path.endswith("/exportar") else pagina,
+        por_pagina=None if request.url.path.endswith("/exportar") else por_pagina,
     )
+    if request.url.path.endswith("/exportar"):
+        return exportaciones.respuesta(bd, request, "facturas",
+            exportaciones.facturas([presentacion.factura_resumen(f) for f in elementos]), formato, zona_horaria)
     return Pagina.de(
         [presentacion.factura_resumen(resumen) for resumen in elementos],
         total,
@@ -128,8 +150,12 @@ def facturas_registradas(
     )
 
 
+@router.get("/variaciones-costo/exportar", response_model=None)
 @router.get("/variaciones-costo", response_model=HistorialCostosSalida, responses=ERRORES)
 def variaciones_de_costo(
+    request: Request,
+    formato: FormatoExportacion = Query("pdf"),
+    zona_horaria: str = Depends(zona_exportacion),
     producto_id: int | None = Query(None, ge=1),
     proveedor_id: int | None = Query(None, ge=1),
     tipo: TipoCosto | None = Query(None, description="NORMAL o PROMOCIONAL"),
@@ -144,7 +170,7 @@ def variaciones_de_costo(
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(20, ge=1, le=100),
     bd: Session = Depends(obtener_sesion),
-) -> HistorialCostosSalida:
+) -> HistorialCostosSalida | Response:
     """Variaciones de costos (RF-47): aumentos, disminuciones y promociones registradas.
 
     Es el historial de costos de la issue 07 sin acotar a un producto
@@ -177,8 +203,12 @@ def variaciones_de_costo(
         hasta=hasta,
     )
     filas, total = costos.variaciones(
-        bd, filtros=filtros, pagina=pagina, por_pagina=por_pagina
+        bd, filtros=filtros, pagina=1 if request.url.path.endswith("/exportar") else pagina,
+        por_pagina=None if request.url.path.endswith("/exportar") else por_pagina
     )
+    if request.url.path.endswith("/exportar"):
+        return exportaciones.respuesta(bd, request, "variaciones-costo",
+            exportaciones.variaciones([presentacion.costo_historico(f) for f in filas]), formato, zona_horaria)
     pagina_salida = Pagina.de(
         [presentacion.costo_historico(fila) for fila in filas], total, pagina, por_pagina
     )

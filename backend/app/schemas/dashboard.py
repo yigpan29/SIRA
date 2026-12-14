@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.models.enums import EstadoExistencias
 from app.schemas.alertas import AlertaSalida
+from app.schemas.comunes import ImporteSalida
 from app.schemas.costos import CostoHistoricoSalida
 from app.schemas.facturas import FacturaResumen
 
@@ -41,21 +42,38 @@ class PorcionEstadoSalida(BaseModel):
     cantidad: int
 
 
+class InversionProveedorSalida(BaseModel):
+    """Cuánto se le compró a un proveedor: la suma de sus facturas confirmadas (RF-04).
+
+    El importe viaja como texto decimal con dos decimales, igual que los totales del
+    módulo de Facturas: nunca como número de coma flotante (RN-18)."""
+
+    proveedor_id: int
+    nombre_comercial: str
+    total: ImporteSalida
+
+
 class DashboardSalida(BaseModel):
     """Una sola respuesta para toda la pantalla: así los indicadores, los gráficos y las
     listas corresponden al mismo instante de la base de datos (RF-03 a RF-07).
 
-    `atencion` sirve al gráfico comparativo de existencias y punto de reorden (RF-06) y al
-    listado de productos que requieren reabastecimiento (RF-07): son los mismos productos,
-    ordenados por urgencia, y la interfaz los muestra una sola vez. Viene recortada a las
-    primeras filas; `alertas.total` dice cuántas hay en total."""
+    `por_reabastecer` y `agotados` son las alertas vigentes separadas por nivel (RF-06,
+    RF-07): las primeras alimentan el gráfico comparativo de existencias frente al punto
+    de reorden —donde la barra dice cuánto falta— y las segundas se enumeran, porque su
+    barra siempre mediría cero. Las dos vienen ordenadas por urgencia y recortadas a las
+    primeras filas; `total_alertas` dice cuántas hay en total.
+
+    `inversion_por_proveedor` son los proveedores a los que más se les ha comprado, con la
+    suma de sus facturas confirmadas (RF-04)."""
 
     indicadores: IndicadoresSalida
     distribucion: list[PorcionEstadoSalida]
-    atencion: list[AlertaSalida]
+    por_reabastecer: list[AlertaSalida]
+    agotados: list[AlertaSalida]
     # Contador y desglose de la campana, para que el dashboard no tenga que pedirlos aparte.
     total_alertas: int
     criticas: int
     advertencias: int
+    inversion_por_proveedor: list[InversionProveedorSalida]
     facturas_recientes: list[FacturaResumen]
     variaciones_recientes: list[CostoHistoricoSalida]

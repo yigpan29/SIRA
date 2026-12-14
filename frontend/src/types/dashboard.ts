@@ -28,22 +28,32 @@ export interface PorcionEstado {
   cantidad: number
 }
 
+/** Cuánto se le compró a un proveedor: la suma de sus facturas confirmadas (RF-04). */
+export interface InversionProveedor {
+  proveedor_id: number
+  nombre_comercial: string
+  /** Importe con dos decimales, como texto (RN-18). */
+  total: string
+}
+
 /**
  * Todo el dashboard en una respuesta, para que los indicadores, los gráficos y las listas
  * correspondan al mismo instante de la base de datos.
  *
- * `atencion` alimenta a la vez el gráfico comparativo de existencias frente al punto de
- * reorden (RF-06) y el listado de productos que requieren reabastecimiento (RF-07): son
- * los mismos productos y la pantalla los muestra una sola vez. Viene recortada;
- * `total_alertas` dice cuántos hay.
+ * `por_reabastecer` alimenta el gráfico comparativo de existencias frente al punto de
+ * reorden (RF-06), donde la barra dice cuánto falta; `agotados` se enumera aparte, porque
+ * la barra de un producto en cero siempre mediría lo mismo (RF-07). Las dos vienen
+ * ordenadas por urgencia y recortadas; `total_alertas` dice cuántas hay.
  */
 export interface Dashboard {
   indicadores: IndicadoresInventario
   distribucion: PorcionEstado[]
-  atencion: AlertaExistencias[]
+  por_reabastecer: AlertaExistencias[]
+  agotados: AlertaExistencias[]
   total_alertas: number
   criticas: number
   advertencias: number
+  inversion_por_proveedor: InversionProveedor[]
   facturas_recientes: FacturaResumen[]
   variaciones_recientes: CostoHistorico[]
 }

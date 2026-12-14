@@ -337,11 +337,58 @@ la función única de reorden y la amplía con dos expresiones SQL.
   **anterior** antes de mutar existencias y lo devuelve en `ResultadoMovimiento`;
   `services/confirmacion` hace lo mismo por línea. La interfaz avisa con esos dos valores y no
   vuelve a comparar nada con el umbral (RN-25).
-- **Frontend:** `features/dashboard` (la pantalla, la cinta de distribución y el gráfico de
-  reorden), `features/alertas` (el proveedor de alertas que alimenta la campana, dentro de la
+- **Frontend:** `features/dashboard` (la pantalla, la cinta de distribución, el gráfico de
+  reorden, la columna de importes de las facturas recientes y el eje de las variaciones de
+  costo; las escalas de los gráficos viven en `escalaReorden.ts` y `escalaGraficos.ts`, que se
+  prueban solas), `features/alertas` (el proveedor de alertas que alimenta la campana, dentro de la
   ruta protegida porque `GET /alertas` es privado, y el texto del aviso de cambio de estado),
   `features/reportes` (una pantalla con las tres pestañas) y `features/costos`
   (`columnasVariacion`, las columnas de una variación de costo, compartidas por la ficha del
-  producto y el reporte). Los dos gráficos están hechos con CSS y aritmética en `BigInt`:
+  producto y el reporte). Los cuatro gráficos están hechos con CSS y aritmética en `BigInt`:
   **no se añadió biblioteca de gráficos**, porque elegirla es una decisión pendiente de la
-  dirección del proyecto (AGENTS §13.4) y no hacía falta para resolver RF-05 y RF-06.
+  dirección del proyecto (AGENTS §13.4) y no hacía falta para resolver RF-04, RF-05 y RF-06.
+  Ninguno de ellos consulta nada aparte: todos dibujan los datos que ya traía
+  `GET /dashboard`, de modo que las barras y las cifras son del mismo instante.
+
+
+### Dashboard visual — revisión del 13 de diciembre de 2026
+
+El bloque principal conserva `GET /dashboard` y sus servicios. Un bloque independiente reutiliza `GET /entradas/conteos`. Cada consulta conserva carga, error y reintento donde corresponde; Actualizar renueva dashboard, campana y gráficos. Son consultas independientes: no se afirma una instantánea transaccional compartida entre estos endpoints. SVG y escalas existentes con BigInt, sin biblioteca nueva; las proporciones solo dibujan geometría, nunca deciden estado o costo. La clasificación normal/promocional siempre viene del backend.
+
+### Segunda revisión del dashboard (2026-12-13), a pedido de la dirección
+
+- **Las alertas llegan separadas por nivel.** `services/alertas.vigentes` acepta ahora un
+  `estado`, que es un filtro de la **misma** consulta y el mismo orden, y `services/dashboard`
+  la llama dos veces: `por_reabastecer` y `agotados`. La barra de un agotado siempre mide cero
+  y, con muchos, desplazaba del gráfico a los productos cuya barra dice algo; la pantalla
+  dibuja las barras de los primeros y enumera los segundos como fichas. `contar` sigue
+  contando todas, así que los contadores no cambian.
+- **`inversion_por_proveedor`** (RF-04) es una consulta agregada nueva en
+  `repositories/indicadores`: la suma de `factura.total` de las facturas **confirmadas**,
+  agrupada por proveedor y recortada a seis. Son las mismas facturas que ya cuenta
+  `contar_facturas_registradas`, sumadas en vez de contadas, de modo que no hay dos versiones
+  de la misma cifra. No hay regla nueva: el servicio de dashboard sigue sin calcular nada.
+- **Retirada «Evolución de costos» del dashboard.** Era el único bloque de la pantalla que
+  consultaba `GET /productos/{id}/costos` y `GET /productos?busqueda=…`, con selector de
+  producto y de tipo de costo: una pantalla de análisis dentro del panel. El historial completo
+  sigue estando en la ficha del producto (RF-43) y en el reporte de variaciones (RF-47), que es
+  donde el PRD lo pide; el dashboard conserva el eje de variaciones recientes (RF-04).
+
+### Exportación de los reportes a PDF y Excel (RF-48)
+
+- **`services/exportaciones.py`** (nuevo) arma el documento y **no consulta nada**: recibe el
+  título, las columnas con su tipo, las filas ya presentadas y el texto de los filtros, y
+  devuelve los bytes del PDF (`reportlab`) o del Excel (`openpyxl`). Es el único sitio donde
+  se decide cómo se ve un reporte exportado, de modo que los tres salen iguales.
+- **`api/exportaciones.py`** (nuevo, capa de API) traduce las filas de cada reporte a celdas y
+  declara sus columnas. Está en `api/` y no en `services/` porque es presentación: usa los
+  mismos esquemas de salida que el reporte en pantalla (`api/presentacion`), y por eso un PDF
+  no puede decir de un registro algo distinto de su módulo.
+- **Las rutas no son nuevas funciones.** `api/v1/reportes.py` añade un segundo decorador
+  `@router.get(".../exportar")` a cada reporte: misma función, mismos filtros, mismas
+  validaciones, y la única diferencia es que la exportación consulta sin paginación
+  (`por_pagina=None`). Escribir tres rutas aparte habría duplicado los filtros de cada reporte,
+  que es justo lo que AGENTS §5 prohíbe.
+- **Dependencias:** `reportlab` y `openpyxl` en producción, exigidas por RF-48 (tablas
+  multipágina y formatos numéricos de hoja de cálculo); `pypdf` solo en las pruebas, para leer
+  el texto y las páginas del PDF generado y no dar por buena una descarga sin mirarla.

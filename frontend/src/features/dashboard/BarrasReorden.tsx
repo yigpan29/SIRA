@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { aEscalado, conUnidad, formatearCantidad } from '../../lib/cantidades'
 import { InsigniaExistencias } from '../productos/InsigniaEstado'
 import type { AlertaExistencias } from '../../types/alertas'
+import { DatoGrafico } from './DatoGrafico'
 import { anchoDeBarra, MARCA } from './escalaReorden'
 import estilos from './BarrasReorden.module.css'
 
@@ -39,7 +40,7 @@ export function BarrasReorden({ atencion }: PropsBarras) {
               <span className={estilos.codigo}>{alerta.codigo_interno}</span>
             </Link>
 
-            <div className={estilos.medida}>
+            <DatoGrafico className={estilos.medida} texto={`${alerta.nombre}. Existencias: ${conUnidad(alerta.existencias, unidad)}. Punto de reorden: ${conUnidad(alerta.punto_reorden, unidad)}. Faltante: ${conUnidad(alerta.faltante, unidad)}.`}>
               <div
                 className={estilos.carril}
                 data-estado={alerta.estado}
@@ -58,7 +59,7 @@ export function BarrasReorden({ atencion }: PropsBarras) {
                   de {formatearCantidad(alerta.punto_reorden)} {unidad}
                 </span>
               </span>
-            </div>
+            </DatoGrafico>
 
             <span className={estilos.estado}>
               <InsigniaExistencias estado={alerta.estado} />

@@ -84,7 +84,8 @@ def test_un_sistema_sin_datos_muestra_ceros_y_no_inventa_nada(api: TestClient) -
         "facturas_registradas": 0,
     }
     assert [p["cantidad"] for p in cuerpo["distribucion"]] == [0, 0, 0]
-    assert cuerpo["atencion"] == []
+    assert cuerpo["por_reabastecer"] == [] and cuerpo["agotados"] == []
+    assert cuerpo["inversion_por_proveedor"] == []
     assert cuerpo["facturas_recientes"] == []
     assert cuerpo["variaciones_recientes"] == []
     assert cuerpo["total_alertas"] == 0
@@ -183,7 +184,7 @@ def test_la_atencion_trae_existencias_punto_de_reorden_y_unidad_de_cada_producto
         existencias_iniciales="5", punto_reorden="20",
     )["id"]
 
-    (fila,) = dashboard(api)["atencion"]
+    (fila,) = dashboard(api)["por_reabastecer"]
 
     assert fila["producto_id"] == producto_id
     assert fila["nombre"] == "Cemento gris 42.5 kg"
@@ -195,8 +196,9 @@ def test_la_atencion_trae_existencias_punto_de_reorden_y_unidad_de_cada_producto
     assert (fila["estado"], fila["nivel"]) == ("REABASTECER", "ADVERTENCIA")
 
 
-def test_la_atencion_prioriza_los_agotados_y_el_mayor_deficit(api: TestClient) -> None:
-    """RF-06: primero los agotados, después el mayor déficit relativo."""
+def test_la_atencion_separa_los_agotados_y_ordena_por_mayor_deficit(api: TestClient) -> None:
+    """RF-06: el gráfico es de los que están por reabastecer, del mayor déficit relativo
+    al menor; los agotados van aparte porque su barra siempre mediría cero."""
     unidad = crear_unidad(api, "Unidad", "und")
     crear_producto(api, unidad, "Z-OK", existencias_iniciales="99", punto_reorden="10")
     agotado = crear_producto(api, unidad, "Z-AGO", existencias_iniciales="0", punto_reorden="10")["id"]
@@ -205,9 +207,26 @@ def test_la_atencion_prioriza_los_agotados_y_el_mayor_deficit(api: TestClient) -
 
     cuerpo = dashboard(api)
 
-    assert [f["producto_id"] for f in cuerpo["atencion"]] == [agotado, medio, casi]
+    assert [f["producto_id"] for f in cuerpo["por_reabastecer"]] == [medio, casi]
+    assert [f["producto_id"] for f in cuerpo["agotados"]] == [agotado]
+    assert all(f["estado"] == "REABASTECER" for f in cuerpo["por_reabastecer"])
     assert cuerpo["total_alertas"] == 3
     assert (cuerpo["criticas"], cuerpo["advertencias"]) == (1, 2)
+
+
+def test_muchos_agotados_no_desplazan_a_los_que_piden_reabastecerse(api: TestClient) -> None:
+    """Decisión de la dirección (2026-12-13): un catálogo lleno de agotados dejaba el
+    gráfico con barras en cero y sin los productos que sí tienen algo que mostrar."""
+    unidad = crear_unidad(api, "Unidad", "und")
+    for i in range(10):
+        crear_producto(api, unidad, f"AGO-{i:02d}", existencias_iniciales="0", punto_reorden="10")
+    bajo = crear_producto(api, unidad, "BAJO-01", existencias_iniciales="3", punto_reorden="10")["id"]
+
+    cuerpo = dashboard(api)
+
+    assert [f["producto_id"] for f in cuerpo["por_reabastecer"]] == [bajo]
+    assert len(cuerpo["agotados"]) == 8
+    assert cuerpo["total_alertas"] == 11
 
 
 def test_la_atencion_no_incluye_productos_desactivados(api: TestClient) -> None:
@@ -218,7 +237,7 @@ def test_la_atencion_no_incluye_productos_desactivados(api: TestClient) -> None:
 
     cuerpo = dashboard(api)
 
-    assert cuerpo["atencion"] == []
+    assert cuerpo["por_reabastecer"] == [] and cuerpo["agotados"] == []
     assert cuerpo["total_alertas"] == 0
 
 
@@ -231,7 +250,7 @@ def test_la_atencion_se_recorta_pero_el_contador_cuenta_todo(api: TestClient) ->
 
     cuerpo = dashboard(api)
 
-    assert len(cuerpo["atencion"]) == 8
+    assert len(cuerpo["agotados"]) == 8
     assert cuerpo["total_alertas"] == total
 
 
@@ -257,6 +276,54 @@ def test_las_facturas_recientes_llegan_de_la_mas_nueva_a_la_mas_vieja(
     primera = recientes[0]
     assert primera["proveedor"]["nombre_comercial"] == "Materiales del Istmo, S.A."
     assert primera["total"] is not None
+
+
+def test_la_inversion_suma_las_facturas_confirmadas_de_cada_proveedor(
+    api: TestClient,
+) -> None:
+    """RF-04: cuánto se le compró a cada proveedor, de mayor a menor. Una entrada sin
+    factura no suma a nadie, porque no hay documento ni proveedor que cobrar."""
+    unidad = crear_unidad(api, "Saco", "sco")
+    mucho = crear_proveedor(api, "Materiales del Istmo, S.A.")
+    poco = crear_proveedor(api, "Ferretería La Esquina")
+    producto_id = crear_producto(api, unidad, "INV-01", existencias_iniciales="500")["id"]
+    for numero in ("I-001", "I-002"):
+        compra(api, producto_id, proveedor_id=mucho, numero=numero)
+    compra(api, producto_id, proveedor_id=poco, numero="I-003")
+    compra(api, producto_id)  # entrada manual sin factura
+
+    inversion = dashboard(api)["inversion_por_proveedor"]
+
+    assert [f["nombre_comercial"] for f in inversion] == [
+        "Materiales del Istmo, S.A.",
+        "Ferretería La Esquina",
+    ]
+    # 40 sacos x 9.00 = 360.00 por factura, con el impuesto que calcula la entrada.
+    assert [f["total"] for f in inversion] == ["770.40", "385.20"]
+    assert inversion[0]["proveedor_id"] == mucho
+
+
+def test_la_inversion_no_cuenta_las_facturas_canceladas(api: TestClient) -> None:
+    """RF-39: una entrada cancelada no registró nada, así que no se invirtió nada."""
+    unidad = crear_unidad(api, "Saco", "sco")
+    proveedor_id = crear_proveedor(api, "Proveedor Ficticio S.A.")
+    producto_id = crear_producto(api, unidad, "INV-02", existencias_iniciales="500")["id"]
+    entrada = manual_ok(api, proveedor_id=proveedor_id, motivo="Compra")
+    entrada = agregar_linea_ok(api, entrada["id"], producto_id=producto_id, **LINEA_BASICA)
+    corregir_ok(api, entrada["id"], numero="C-001", fecha="2026-12-02")
+    cancelar(api, entrada["id"])
+
+    assert dashboard(api)["inversion_por_proveedor"] == []
+
+
+def test_la_inversion_muestra_a_lo_sumo_seis_proveedores(api: TestClient) -> None:
+    unidad = crear_unidad(api, "Saco", "sco")
+    producto_id = crear_producto(api, unidad, "INV-03", existencias_iniciales="900")["id"]
+    for i in range(8):
+        proveedor_id = crear_proveedor(api, f"Proveedor {i:02d} S.A.")
+        compra(api, producto_id, proveedor_id=proveedor_id, numero=f"S-{i:03d}")
+
+    assert len(dashboard(api)["inversion_por_proveedor"]) == 6
 
 
 def test_solo_se_muestran_las_cinco_facturas_mas_recientes(api: TestClient) -> None:

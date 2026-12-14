@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { PRESENTACION_ESTADO } from '../productos/presentacionEstado'
 import type { PorcionEstado } from '../../types/dashboard'
@@ -17,21 +18,9 @@ interface PropsCinta {
   distribucion: PorcionEstado[]
 }
 
-/**
- * Distribución de los productos activos por estado de existencias (RF-05).
- *
- * Es una **cinta medidora**, no un anillo: la pregunta que se hace al entrar no es «qué
- * porcentaje es cada estado», es «cuánto del almacén está en orden y cuánto no», y eso se
- * lee de un vistazo en una sola barra continua. Un anillo obligaría a comparar ángulos.
- *
- * Cada tramo es proporcional a su cantidad y lleva su cifra al lado, en la leyenda, con el
- * icono y el texto de su estado: la información no depende del color (PRD §11). Al pulsar
- * un tramo o su renglón se abre Productos con ese estado ya filtrado.
- *
- * Los valores no se calculan aquí: llegan contados por el backend con la misma regla que
- * los indicadores (RN-25).
- */
+/** Dona interactiva de los estados calculados por backend (RF-05, RN-25). */
 export function CintaDistribucion({ distribucion }: PropsCinta) {
+  const [seleccion, seleccionar] = useState<string | null>(null)
   const total = distribucion.reduce((suma, porcion) => suma + porcion.cantidad, 0)
 
   if (total === 0) {
@@ -47,23 +36,35 @@ export function CintaDistribucion({ distribucion }: PropsCinta) {
 
   return (
     <div className={estilos.distribucion}>
-      <div className={estilos.cinta} role="presentation">
-        {distribucion
-          .filter((porcion) => porcion.cantidad > 0)
-          .map((porcion) => (
-            <Link
-              key={porcion.estado}
-              to={DESTINO[porcion.estado]}
-              className={estilos.tramo}
-              data-estado={porcion.estado}
-              style={{ flexGrow: porcion.cantidad }}
-              title={`${PRESENTACION_ESTADO[porcion.estado].texto}: ${porcion.cantidad} de ${total}`}
-              aria-label={`${PRESENTACION_ESTADO[porcion.estado].texto}: ${porcion.cantidad} de ${total} productos activos`}
-            >
-              {/* La cifra se escribe dentro cuando el tramo da de sí; si no, queda en la leyenda. */}
-              <span className={estilos.cifraTramo}>{porcion.cantidad}</span>
-            </Link>
-          ))}
+      <div className={estilos.anillo}>
+        <svg viewBox="0 0 240 240" aria-label="Distribución del inventario">
+          <circle cx="120" cy="120" r="90" fill="none" stroke="var(--linea-suave)" strokeWidth="26" />
+          {distribucion.map((porcion, indice) => {
+            const proporcion = porcentaje(porcion.cantidad)
+            const anterior = distribucion.slice(0, indice).reduce((suma, p) => suma + porcentaje(p.cantidad), 0)
+            if (!porcion.cantidad) return null
+            const texto = `${PRESENTACION_ESTADO[porcion.estado].texto}: ${porcion.cantidad} de ${total} (${proporcion.toFixed(0)} %)`
+            return (
+              <Link key={porcion.estado} to={DESTINO[porcion.estado]} aria-label={texto}
+                onMouseEnter={() => seleccionar(porcion.estado)} onMouseLeave={() => seleccionar(null)}
+                onFocus={() => seleccionar(porcion.estado)} onBlur={() => seleccionar(null)}>
+                <circle cx="120" cy="120" r="90" pathLength="100" fill="none"
+                  strokeWidth={seleccion === porcion.estado ? 32 : 26}
+                  className={estilos.segmento} data-estado={porcion.estado}
+                  strokeDasharray={`${proporcion} ${100 - proporcion}`} strokeDashoffset={-anterior}
+                  transform="rotate(-90 120 120)">
+                  <title>{texto}</title>
+                </circle>
+              </Link>
+            )
+          })}
+          <text x="120" y="117" className={estilos.total} textAnchor="middle">
+            {seleccion ? distribucion.find(p => p.estado === seleccion)?.cantidad : total}
+          </text>
+          <text x="120" y="140" textAnchor="middle" className={estilos.subtitulo}>
+            {seleccion ? PRESENTACION_ESTADO[seleccion as EstadoExistencias].texto : 'Productos activos'}
+          </text>
+        </svg>
       </div>
 
       <ul className={estilos.leyenda}>
@@ -71,7 +72,9 @@ export function CintaDistribucion({ distribucion }: PropsCinta) {
           const presentacion = PRESENTACION_ESTADO[porcion.estado]
           return (
             <li key={porcion.estado}>
-              <Link to={DESTINO[porcion.estado]} className={estilos.renglon} data-estado={porcion.estado}>
+              <Link to={DESTINO[porcion.estado]} className={estilos.renglon} data-estado={porcion.estado}
+                onMouseEnter={() => seleccionar(porcion.estado)} onMouseLeave={() => seleccionar(null)}
+                onFocus={() => seleccionar(porcion.estado)} onBlur={() => seleccionar(null)}>
                 <span className={estilos.marca} aria-hidden="true">
                   {presentacion.icono}
                 </span>

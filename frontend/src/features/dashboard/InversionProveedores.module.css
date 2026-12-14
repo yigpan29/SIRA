@@ -1,0 +1,62 @@
+/*
+ * Inversión por proveedor (RF-04): una barra por proveedor, medida contra el que más
+ * suma de los mostrados, con su importe al lado.
+ */
+
+.lista {
+  display: grid;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: var(--e-2) 0;
+}
+
+.fila + .fila {
+  border-top: 1px solid var(--linea-suave);
+}
+
+.nombre {
+  overflow: hidden;
+  color: var(--grafito);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nombre:hover {
+  color: var(--azul-calco-hundido);
+  text-decoration: underline;
+}
+
+.importe {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-m);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.carril {
+  grid-column: 1 / -1;
+  display: block;
+  height: 0.75rem;
+  border-radius: 4px;
+  background: var(--papel-tenue);
+}
+
+.barra {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--azul-calco);
+  transition: width var(--duracion);
+}

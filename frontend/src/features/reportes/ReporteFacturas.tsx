@@ -14,8 +14,9 @@ import { formatearFechaSola } from '../../lib/fechas'
 import { siguienteOrden } from '../../lib/ordenListado'
 import { useCatalogosProducto, etiquetaOpcion } from '../productos/useCatalogosProducto'
 import { InsigniaEstadoFactura } from '../facturas/InsigniasFactura'
-import type { FacturaResumen, OrdenFacturas } from '../../types/facturas'
+import type { FacturaResumen } from '../../types/facturas'
 import {
+  consultaFacturas,
   hayFiltrosReportes,
   ORDEN_FACTURAS_POR_DEFECTO,
   type PropsReporte,
@@ -51,17 +52,7 @@ export function ReporteFacturas({ filtros, aplicar, irA, limpiar }: PropsReporte
   const consulta = useConsulta(
     (senal) =>
       reporteFacturas(
-        {
-          proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
-          producto_id: filtros.producto ? Number(filtros.producto) : undefined,
-          desde: filtros.desde || undefined,
-          hasta: filtros.hasta || undefined,
-          orden: filtros.orden
-            ? ((`${filtros.orden.descendente ? '-' : ''}${filtros.orden.campo}`) as OrdenFacturas)
-            : undefined,
-          pagina: filtros.pagina,
-          por_pagina: filtros.porPagina,
-        },
+        consultaFacturas(filtros),
         senal,
       ),
     [clave],

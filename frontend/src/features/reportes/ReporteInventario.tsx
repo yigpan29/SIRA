@@ -14,6 +14,7 @@ import { PRESENTACION_ESTADO } from '../productos/presentacionEstado'
 import { etiquetaOpcion, useCatalogosProducto } from '../productos/useCatalogosProducto'
 import type { EstadoExistencias, ProductoResumen } from '../../types/inventario'
 import {
+  consultaInventario,
   hayFiltrosReportes,
   ORDEN_INVENTARIO_POR_DEFECTO,
   type PropsReporte,
@@ -64,16 +65,7 @@ export function ReporteInventario({ filtros, aplicar, irA, limpiar }: PropsRepor
   const consulta = useConsulta(
     (senal) =>
       reporteInventario(
-        {
-          categoria_id: filtros.categoria ? Number(filtros.categoria) : undefined,
-          proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
-          estado_existencias: filtros.estadoExistencias || undefined,
-          orden: filtros.orden
-            ? `${filtros.orden.descendente ? '-' : ''}${filtros.orden.campo}`
-            : undefined,
-          pagina: filtros.pagina,
-          por_pagina: filtros.porPagina,
-        },
+        consultaInventario(filtros),
         senal,
       ),
     [clave],

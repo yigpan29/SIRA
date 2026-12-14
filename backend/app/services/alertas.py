@@ -99,7 +99,12 @@ def contar(bd: Session) -> Conteo:
     return Conteo(total=criticas + advertencias, criticas=criticas, advertencias=advertencias)
 
 
-def vigentes(bd: Session, *, limite: int | None = None) -> list[Alerta]:
+def vigentes(
+    bd: Session,
+    *,
+    estado: EstadoExistencias | None = None,
+    limite: int | None = None,
+) -> list[Alerta]:
     """Alertas vigentes, de la más urgente a la menos (RF-08).
 
     El orden es el de la campana y el del dashboard, que miran lo mismo: primero los
@@ -109,10 +114,18 @@ def vigentes(bd: Session, *, limite: int | None = None) -> list[Alerta]:
 
     `limite` recorta la lista para una vista que no muestra todo —el panel de la campana o
     el gráfico del dashboard—; el contador sigue saliendo de `contar`, de modo que recortar
-    lo que se ve no cambia cuántas hay."""
+    lo que se ve no cambia cuántas hay.
+
+    `estado` acota a un nivel cuando la vista presenta cada uno de otra forma: el dashboard
+    dibuja las barras de los que están por reabastecer —que es donde una barra dice algo— y
+    enumera aparte los agotados, cuya barra siempre mediría cero (decisión de la dirección
+    del proyecto, 2026-12-13). Es el mismo orden y la misma regla, solo que filtrada; sin
+    `estado` la lista es la de la campana, con los dos niveles."""
     consulta = (
         select(Producto)
-        .where(reorden.condicion_con_alerta())
+        .where(
+            reorden.condicion(estado) if estado is not None else reorden.condicion_con_alerta()
+        )
         .options(selectinload(Producto.unidad_base), selectinload(Producto.categoria))
         .order_by(
             reorden.orden_de_atencion(),

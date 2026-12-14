@@ -2,3 +2,6 @@
 -r requirements.txt
 pytest==9.2.0
 httpx==0.29.0
+
+# RF-48: verificar texto y paginación de los PDF generados.
+pypdf==7.3.1

@@ -9,10 +9,10 @@ import { Paginacion } from '../../components/ui/Paginacion'
 import { PestanasFiltro, type OpcionPestana } from '../../components/ui/PestanasFiltro'
 import { Tabla } from '../../components/ui/Tabla'
 import { useConsulta } from '../../hooks/useConsulta'
-import { finDelDiaLocal, formatearFechaSola, inicioDelDiaLocal } from '../../lib/fechas'
+import { formatearFechaSola } from '../../lib/fechas'
 import { columnasVariacion } from '../costos/columnasVariacion'
 import type { TipoCosto } from '../../types/entradas'
-import { hayFiltrosReportes, type PropsReporte } from './filtrosReportes'
+import { consultaVariaciones, hayFiltrosReportes, type PropsReporte } from './filtrosReportes'
 import { SelectorProducto } from './SelectorProducto'
 
 const NOMBRES = { singular: 'variación', plural: 'variaciones' }
@@ -50,15 +50,7 @@ export function ReporteVariaciones({ filtros, aplicar, irA, limpiar }: PropsRepo
   const consulta = useConsulta(
     (senal) =>
       reporteVariaciones(
-        {
-          producto_id: filtros.producto ? Number(filtros.producto) : undefined,
-          proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
-          tipo: filtros.tipoCosto || undefined,
-          desde: filtros.desde ? inicioDelDiaLocal(filtros.desde) : undefined,
-          hasta: filtros.hasta ? finDelDiaLocal(filtros.hasta) : undefined,
-          pagina: filtros.pagina,
-          por_pagina: filtros.porPagina,
-        },
+        consultaVariaciones(filtros),
         senal,
       ),
     [clave],

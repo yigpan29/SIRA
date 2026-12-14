@@ -91,13 +91,13 @@ def listar(
     *,
     orden: Sequence[ColumnElement[Any]],
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Factura], int]:
     total = bd.scalar(_aplicar(select(func.count()).select_from(Factura), filtros)) or 0
     consulta = (
         _con_relaciones(_aplicar(select(Factura), filtros))
         .order_by(*orden)
-        .offset((pagina - 1) * por_pagina)
+        .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
         .limit(por_pagina)
     )
     return list(bd.scalars(consulta)), total

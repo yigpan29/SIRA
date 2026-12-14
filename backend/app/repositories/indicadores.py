@@ -11,6 +11,7 @@ los indicadores y el gráfico de distribución ven la misma foto de la base, no 
 estado."""
 
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from typing import TypeVar
 
 from sqlalchemy import ColumnElement, func, select
@@ -44,6 +45,33 @@ def contar_proveedores_activos(bd: Session) -> int:
         bd.scalar(select(func.count()).select_from(Proveedor).where(Proveedor.activo.is_(True)))
         or 0
     )
+
+
+def inversion_por_proveedor(bd: Session, limite: int) -> list[tuple[int, str, Decimal]]:
+    """Cuánto suman las facturas confirmadas de cada proveedor, de mayor a menor.
+
+    Es lo que ya se compró y quedó registrado: las mismas facturas que cuenta
+    `contar_facturas_registradas`, sumadas por proveedor en lugar de contadas. Las
+    canceladas nunca registraron nada y las revertidas se deshicieron, así que ninguna de
+    las dos suma (RF-39).
+
+    Devuelve `(proveedor_id, nombre_comercial, total)`. El recorte es solo de la vista: el
+    reporte de facturas sigue teniendo todas (RF-46)."""
+    filas = bd.execute(
+        select(
+            Proveedor.id,
+            Proveedor.nombre_comercial,
+            func.coalesce(func.sum(Factura.total), 0),
+        )
+        .select_from(Factura)
+        .join(Proveedor, Factura.proveedor_id == Proveedor.id)
+        .where(Factura.estado == EstadoFactura.CONFIRMADA, Factura.total.is_not(None))
+        .group_by(Proveedor.id, Proveedor.nombre_comercial)
+        .having(func.coalesce(func.sum(Factura.total), 0) > 0)
+        .order_by(func.sum(Factura.total).desc(), Proveedor.nombre_comercial)
+        .limit(limite)
+    ).all()
+    return [(int(id_), nombre, Decimal(total)) for id_, nombre, total in filas]
 
 
 def contar_facturas_registradas(bd: Session) -> int:

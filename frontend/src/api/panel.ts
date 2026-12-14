@@ -14,7 +14,7 @@ import type {
   Pagina,
   ProductoResumen,
 } from '../types/inventario'
-import { obtenerJson } from './cliente'
+import { ErrorApi, obtenerArchivo, obtenerJson } from './cliente'
 import { consulta } from './inventario'
 
 export function consultarDashboard(senal?: AbortSignal): Promise<Dashboard> {
@@ -91,4 +91,20 @@ export function reporteVariaciones(
   return obtenerJson<HistorialCostos>(`/reportes/variaciones-costo${consulta({ ...filtros })}`, {
     senal,
   })
+}
+
+export type FormatoExportacion = 'pdf' | 'xlsx'
+
+export async function exportarReporte(
+  tipo: 'inventario' | 'facturas' | 'variaciones-costo',
+  filtros: FiltrosReporteInventario | FiltrosReporteFacturas | FiltrosReporteVariaciones,
+  formato: FormatoExportacion,
+  senal?: AbortSignal,
+) {
+  const parametros = consulta({ ...filtros, pagina: undefined, por_pagina: undefined,
+    formato, zona_horaria: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  const resultado = await obtenerArchivo(`/reportes/${tipo}/exportar${parametros}`, senal)
+  const mime = formato === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  if (resultado.archivo.type !== mime) throw new ErrorApi('El servidor no devolvió un archivo válido. Intenta exportar de nuevo.', 502)
+  return { ...resultado, nombre: resultado.nombre ?? `SIRA-${tipo}.${formato}` }
 }

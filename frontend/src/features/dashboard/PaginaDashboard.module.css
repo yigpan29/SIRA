@@ -1,338 +1,71 @@
-/*
- * Tablero del dashboard (RF-03 a RF-07).
- *
- * El orden es el de la urgencia: Reabastecimiento ocupa la columna ancha de la primera
- * fila, porque es lo único que exige hacer algo hoy; el recuento del inventario va a su
- * derecha como una hoja de renglones, y debajo la distribución y los dos registros
- * recientes. Sin fila de tarjetas de indicadores: la cifra grande con su etiqueta pequeña,
- * repetida cuatro veces, es el recurso que specs/interfaz.md ya descartó dos veces.
- *
- * Las tarjetas son las del sistema (borde de 1 px, sin sombra). Aquí no se inventa ninguna
- * superficie nueva.
- */
-
 .tablero {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
-  grid-template-areas:
-    'atencion recuento'
-    'atencion distribucion'
-    'facturas variaciones';
-  align-items: start;
-  gap: var(--e-4);
+  grid-template-columns: minmax(270px, .85fr) minmax(0, 1.65fr);
+  grid-template-areas: 'recuento recuento' 'distribucion atencion' 'entradas inversion' 'facturas variaciones';
+  gap: 22px;
+  align-items: stretch;
+}
+.tablero > section { min-width: 0; border-color: #dfe4ec; border-radius: 12px; }
+.tablero > section > header { padding: 19px 22px 15px; border-bottom: none; align-items: start; }
+.tablero > section > header h2 { font-family: var(--fuente-rotulo); font-size: 18px; font-weight: 600; color: var(--tinta); }
+.tablero > section > header p { font-size: 13px; line-height: 1.5; margin-top: 5px; }
+.tablero > section > header + div { padding: 4px 22px 22px; }
+.tablero > :nth-child(1) { grid-area: recuento; border-radius: 10px; border-top: 3px solid var(--azul-calco); background: #f6f8fc; }
+.tablero > :nth-child(1) > header { padding-bottom: 6px; }
+.tablero > :nth-child(1) > header h2 { font-size: 14px; }
+.tablero > :nth-child(1) > header p { display: none; }
+.tablero > :nth-child(1) > header + div { padding: 6px 12px 14px; }
+.tablero > :nth-child(2) { grid-area: distribucion; }
+.tablero > :nth-child(3) { grid-area: atencion; }
+.tablero > :nth-child(4) { grid-area: entradas; }
+.tablero > :nth-child(5) { grid-area: inversion; }
+.tablero > :nth-child(6) { grid-area: facturas; }
+.tablero > :nth-child(7) { grid-area: variaciones; }
+.recuento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; }
+.recuento li + li { border-left: 1px solid var(--linea); }
+.renglon { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 10px 14px; text-decoration: none; color: var(--grafito-suave); border-radius: 6px; height: 100%; }
+.renglon:hover { background: var(--azul-calco-tenue); }
+.etiquetaRenglon { grid-area: 2 / 1 / 3 / -1; font-size: 12px; line-height: 1.4; }
+.valorRenglon { grid-area: 1 / 1; font-family: var(--fuente-rotulo); font-size: clamp(26px, 2.5vw, 36px); font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.iconoRenglon { grid-area: 1 / 2; align-self: center; opacity: .7; }
+.iconoRenglon svg { width: 18px; height: 18px; }
+.renglon[data-tono='exito'] .valorRenglon { color: var(--verde-conforme); }
+.renglon[data-tono='advertencia'] .valorRenglon { color: var(--ambar); }
+.renglon[data-tono='critico'] .valorRenglon { color: var(--rojo-sello); }
+.contadorCritico { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 5px; background: var(--rojo-tenue); color: var(--rojo-sello); font-size: 12px; font-weight: 600; text-decoration: none; }
+.contadorCritico:hover { text-decoration: underline; }
+.leyendaReorden { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 18px; color: var(--grafito-suave); font-size: 12px; padding: 6px 0 12px; }
+.leyendaReorden span { display: flex; align-items: center; gap: 7px; }
+.leyendaReorden i { display: block; width: 12px; height: 8px; background: var(--ambar-borde); border-radius: 2px; }
+.leyendaReorden b { display: block; height: 12px; border-left: 2px dashed var(--tinta); }
+.conforme { display: flex; align-items: start; gap: 12px; padding: 32px 0; color: var(--verde-conforme); }
+.conforme svg { flex-shrink: 0; }
+.conforme p, .sinDatos { color: var(--grafito-suave); font-size: 14px; max-width: 60ch; line-height: 1.6; }
+.enlaceCabecera, .enlacePie { color: var(--azul-calco); font-size: 13px; font-weight: 600; text-decoration: none; }
+.enlaceCabecera:hover, .enlacePie:hover { text-decoration: underline; }
+.accionVacio { display: inline-flex; padding: 8px 16px; border-radius: 6px; background: var(--azul-calco); color: var(--papel); text-decoration: none; }
+@media (max-width: 1200px) {
+  .tablero { grid-template-columns: minmax(230px, .9fr) minmax(0, 1.4fr); gap: 16px; }
+  .recuento { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .recuento li:nth-child(4) { border-left: none; }
+}
+@media (max-width: 760px) {
+  .tablero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'recuento' 'distribucion' 'atencion' 'entradas' 'inversion' 'facturas' 'variaciones'; }
+  .tablero > section > header { padding: 16px; }
+  .tablero > section > header + div { padding: 4px 16px 18px; }
+  .renglon { padding: 8px; }
+}
+@media (max-width: 380px) {
+  .recuento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recuento li:nth-child(4) { border-left: 1px solid var(--linea); }
+  .recuento li:nth-child(odd) { border-left: none; }
 }
 
-/* Las tarjetas se colocan por su posición: no hace falta una clase por tarjeta. */
-.tablero > :nth-child(1) {
-  grid-area: atencion;
-}
+.ampliar { color: var(--azul-calco); background: none; border: none; padding: 10px 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ampliar:hover { text-decoration: underline; }
 
-.tablero > :nth-child(2) {
-  grid-area: recuento;
-}
-
-.tablero > :nth-child(3) {
-  grid-area: distribucion;
-}
-
-.tablero > :nth-child(4) {
-  grid-area: facturas;
-}
-
-.tablero > :nth-child(5) {
-  grid-area: variaciones;
-}
-
-/* Una sola columna: el orden de lectura es el del marcado, que ya es el de la urgencia. */
-@media (max-width: 1100px) {
-  .tablero {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'atencion'
-      'recuento'
-      'distribucion'
-      'facturas'
-      'variaciones';
-  }
-}
-
-/* --- Contadores de la cabecera de Reabastecimiento --- */
-
-.contadores {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--e-2) var(--e-3);
-}
-
-.contadorCritico,
-.contadorAdvertencia {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--e-1);
-  padding: var(--e-1) var(--e-2);
-  border: 1px solid;
-  border-radius: var(--radio-control);
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-s);
-  font-weight: 600;
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.contadorCritico {
-  border-color: var(--rojo-sello);
-  background: var(--rojo-tenue);
-  color: var(--rojo-sello);
-}
-
-.contadorAdvertencia {
-  border-color: var(--ambar-borde);
-  background: var(--amarillo-tenue);
-  color: var(--ambar);
-}
-
-.contadorCritico:hover,
-.contadorAdvertencia:hover {
-  text-decoration: underline;
-}
-
-/* Todo en orden: se dice con palabras, no con un hueco. */
-.conforme {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: var(--e-3);
-  color: var(--verde-conforme);
-}
-
-.conforme p {
-  max-width: 60ch;
-  color: var(--grafito-suave);
-  font-size: var(--texto-s);
-}
-
-/* --- Hoja de recuento --- */
-
-.recuento {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recuento li + li .renglon {
-  border-top: 1px solid var(--linea-suave);
-}
-
-.renglon {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--e-2) var(--e-3);
-  padding: var(--e-2) var(--e-2);
-  color: var(--grafito);
-  text-decoration: none;
-}
-
-.renglon:hover {
-  background: var(--papel-tenue);
-}
-
-.renglon:hover .etiquetaRenglon {
-  text-decoration: underline;
-}
-
-/* El desglose de los productos activos se escribe un paso adentro. */
-.renglon[data-sangrado] {
-  padding-left: var(--e-5);
-}
-
-.renglon[data-sangrado] .etiquetaRenglon {
-  color: var(--grafito-suave);
-  font-size: var(--texto-s);
-}
-
-.renglon[data-sangrado] .valorRenglon {
-  font-size: var(--texto-l);
-}
-
-.iconoRenglon {
-  display: grid;
-  place-items: center;
-  color: var(--grafito-suave);
-}
-
-.iconoRenglon svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.etiquetaRenglon {
-  grid-column: 2;
-}
-
-.valorRenglon {
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--tinta);
-}
-
-.renglon[data-tono='exito'] .valorRenglon {
-  color: var(--verde-conforme);
-}
-
-.renglon[data-tono='advertencia'] .valorRenglon {
-  color: var(--ambar);
-}
-
-.renglon[data-tono='critico'] .valorRenglon {
-  color: var(--rojo-sello);
-}
-
-/* --- Registros recientes (facturas y variaciones) --- */
-
-.registros {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.registros li + li .registro {
-  border-top: 1px solid var(--linea-suave);
-}
-
-.registro {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 var(--e-3);
-  padding: var(--e-3) var(--e-2);
-  color: var(--grafito);
-  text-decoration: none;
-}
-
-.registro:hover {
-  background: var(--papel-tenue);
-}
-
-.principal {
-  font-weight: 600;
-}
-
-.registro:hover .principal {
-  color: var(--azul-calco-hundido);
-  text-decoration: underline;
-}
-
-.secundario {
-  grid-column: 1;
-  color: var(--grafito-suave);
-  font-size: var(--texto-s);
-}
-
-.importe,
-.variacion {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: var(--e-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.importe {
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-l);
-  font-weight: 600;
-  color: var(--tinta);
-  white-space: nowrap;
-}
-
-.costoNuevo {
-  font-family: var(--fuente-rotulo);
-  font-size: var(--texto-l);
-  font-weight: 600;
-  color: var(--tinta);
-  white-space: nowrap;
-}
-
-.cambio {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--e-2);
-}
-
-.sube,
-.baja {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.sube {
-  color: var(--rojo-sello);
-}
-
-.baja {
-  color: var(--verde-conforme);
-}
-
-.tenue {
-  color: var(--grafito-suave);
-  font-size: var(--texto-s);
-  font-weight: 400;
-}
-
-/* --- Textos de apoyo --- */
-
-.sinDatos {
-  max-width: 60ch;
-  color: var(--grafito-suave);
-  font-size: var(--texto-s);
-}
-
-.enlaceCabecera,
-.enlacePie {
-  color: var(--azul-calco-hundido);
-  font-size: var(--texto-s);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.enlaceCabecera:hover,
-.enlacePie:hover {
-  text-decoration: underline;
-}
-
-.accionVacio {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--e-2) var(--e-4);
-  border-radius: var(--radio-control);
-  background: var(--azul-calco);
-  color: var(--papel);
-  font-family: var(--fuente-rotulo);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.accionVacio:hover {
-  background: var(--azul-calco-hundido);
-}
-
-/* Teléfono: el importe baja bajo su registro en lugar de estrecharlo. */
-@media (max-width: 600px) {
-  .registro {
-    grid-template-columns: 1fr;
-  }
-
-  .importe,
-  .variacion {
-    grid-column: 1;
-    grid-row: auto;
-    align-items: flex-start;
-  }
-}
+/* Los agotados: una ficha por producto, porque su barra siempre mediría cero. */
+.agotados { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 16px; padding: 0; }
+.agotados a { display: inline-flex; align-items: center; gap: 5px; max-width: 22ch; padding: 5px 9px; border: 1px solid #e8c6bf; border-radius: 999px; background: var(--rojo-tenue); color: var(--rojo-sello); font-size: 12px; font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agotados a:hover { text-decoration: underline; }
+.agotados svg { flex-shrink: 0; }
