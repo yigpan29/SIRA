@@ -2,6 +2,49 @@
 
 Registro del desarrollo asistido por IA (PRD §15, AGENTS §9 y §11). Cada entrada refleja lo que ocurrió realmente; no hay atribuciones ficticias. La evidencia detallada está en `specs/acceptance-criteria.md`.
 
+## 2026-12-13 — Issue 10: consolidación documental y preparación de entrega
+
+**Rama:** `issue-10-documentacion-entregables`. **Código base:** `9c95e8a`, mismo
+árbol funcional que `origin/main` (`dcac873`). **Revisión humana:** pendiente de la
+directora; cambios sin commit, push, PR ni merge por su instrucción expresa.
+
+**Herramientas y procedimiento:** skill `architecture-patterns`, Git y GitHub CLI,
+Docker Compose, Python, pytest, Vitest, TypeScript, oxlint, Vite y PostgreSQL.
+Esta entrada registra tareas y salidas comprobadas; las atribuciones históricas a
+Claude se conservan en las entradas originales, sin añadir contribuciones nominales
+no acreditadas ni aprobación de un agente sobre su propio trabajo.
+
+| Tarea ejecutada | Resultado y evidencia |
+|---|---|
+| Revisar PRD, Issue #10 y código de las issues anteriores | Alcance base/complementario delimitado; sin nuevas funcionalidades |
+| Revisar arquitectura con `architecture-patterns` | Capas con dependencia ORM explícita, puerto/adaptador de IA, aislamiento MCP y fronteras de consistencia documentados; sin refactorización |
+| Actualizar documentación | README, CHANGELOG, este registro, arquitectura, modelo, API y aceptación; añadidos outcome, business-rules y entrega |
+| Contrastar Git/GitHub | Issues 01–09 cerradas; 8 PR integrados; sin PR propio observado para issue 04 ni revisiones formales publicadas. [Consulta](specs/evidencias/issue-10/trazabilidad.json) |
+| Consolidar pruebas del árbol final | Backend **845 passed in 425.82s**, frontend **611 passed** en 55 archivos, MCP **26 passed in 19.14s**; tipado/lint/build correctos. [Salidas](specs/evidencias/issue-10/) |
+| Comprobar datos para demostración | 46 productos, 45 activos con fichas completas; 12 compras ficticias disponibles en el archivo versionado. No se volvieron a sembrar compras en la base actual |
+| Verificar respaldo y restauración | Corte coordinado de SQL/archivos, restauración en base y volumen aislados; 8 documentos idénticos por SHA-256 y 0 saldos sin conciliar. [Inspección](specs/evidencias/issue-10/inspeccion-local.json) |
+
+Los autores Git observados son Yini Pan / Yipan29 y los PR corresponden a `yigpan29`.
+No hay trailers de coautoría de agentes. Por eso se distingue la responsabilidad
+humana de los commits y la asistencia declarada en el historial, sin inferir autoría
+de cada línea. La revisión de issues cerradas no acredita por sí sola revisión humana.
+
+**Skills:** `architecture-patterns` aplicada en esta consolidación; `frontend-design`
+consta en las sesiones históricas y en `7117e73`. `skills/crear-migracion.md` es el
+procedimiento propio versionado. Inventario y decisiones finales en
+[specs/entrega.md](specs/entrega.md) y [specs/architecture.md](specs/architecture.md).
+
+**Límites y pendientes:** no se repitió una llamada real a OpenAI, no hay nueva
+verificación visual autenticada ni suite E2E de navegador, no se midió mejora de
+tiempo manual/asistido y no se arrancó una segunda instalación completa desde el
+respaldo. La revisión humana, acreditación del PR de issue 04 y evidencias de revisión
+de PR siguen pendientes. RF-35 no está implementado. No se despliega en internet ni
+se contratan servicios; issue #10 permanece abierta para decisión de dirección.
+
+Las entradas siguientes son historia de sus respectivas ejecuciones: sus fallos,
+pendientes y atribuciones no se reescriben como si hubieran ocurrido de otra forma.
+La matriz final de aceptación contiene los resultados nuevos del código consolidado.
+
 ## 2026-12-07 — Issue 01: Configuración inicial y base de datos
 
 **Rama:** `issue-01-configuracion-inicial` · **Dirección del proyecto:** responsable humana del repositorio.

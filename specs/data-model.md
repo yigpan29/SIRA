@@ -1,6 +1,18 @@
 # Modelo de datos — SIRA
 
-Estado: implementado en las migraciones `c22c215cf9d6` (issue 01), `b1f1d149bb63` (issue 03) y `4a33f3ae224e` (issue 04). Fuente: PRD §9. Los modelos SQLAlchemy están en `backend/app/models/` (uno por archivo). La prueba `test_modelos_y_migraciones_no_tienen_diferencias` impide que modelos y migraciones se desincronicen.
+Estado final: 15 tablas de aplicación, más `alembic_version`, con seis migraciones
+hasta `3e0d7a16c4b2`. Fuente: PRD §9 y modelos en `backend/app/models/`.
+`test_modelos_y_migraciones_no_tienen_diferencias` comprueba la correspondencia entre
+modelos y migraciones; PostgreSQL local tiene aplicada esa revisión.
+
+| Revisión | Cambio |
+|---|---|
+| `c22c215cf9d6` | Modelo inicial |
+| `b1f1d149bb63` | Sesiones e intentos de inicio de sesión |
+| `4a33f3ae224e` | Unicidad normalizada de categorías y unidades |
+| `719b4362ae1e` | Rastro de extracción en entrada |
+| `5771027b1f60` | Propuestas JSONB de proveedor y producto |
+| `3e0d7a16c4b2` | Disparador que impide UPDATE/DELETE de auditoría |
 
 ## Tipos y precisión
 
@@ -76,7 +88,8 @@ El servicio responde `409` antes de llegar a la base de datos. Los índices cubr
 `producto_id`, `proveedor_id`, `codigo_proveedor` y `factor_conversion` (nullable, `CHECK > 0`). **Único (`proveedor_id`, `codigo_proveedor`)**: un código de proveedor no apunta a dos productos (RF-11). Un producto admite códigos de distintos proveedores.
 
 - El código se guarda en mayúsculas (lo normaliza el servicio de productos).
-- Es la relación que usa el filtro `proveedor_id` de `GET /productos` (CP-17) en esta issue. Desde la issue 06, las entradas confirmadas también vincularán producto y proveedor.
+- Relación usada para reconocer códigos y filtrar productos por proveedor (CP-17).
+  Las entradas confirmadas también aportan trazabilidad por movimientos e historial.
 
 ### entrada
 | Campo | Notas |
@@ -87,7 +100,14 @@ El servicio responde `409` antes de llegar a la base de datos. Los índices cubr
 | `proveedor_id` | FK nullable |
 | `motivo` | Origen o motivo de una entrada manual sin factura (RF-31, RN-10) |
 
-Las transiciones de estado y la confirmación atómica e idempotente (RN-07) se implementan en la issue 06.
+Las transiciones y confirmación atómica e idempotente viven en `services/entradas.py`
+y `services/confirmacion.py`. `REVERTIDA` está previsto en el esquema; no hay operación
+de reversión implementada.
+
+Rastro de extracción: `extraccion` (JSONB), `extraccion_modelo` (varchar 100),
+`extraccion_fecha` (timestamptz), `extraccion_error` (varchar 500) y
+`extraccion_intentos` (integer, por omisión 0). Se guardan datos generales y
+advertencias; las líneas originales permanecen en `entrada_detalle.datos_originales`.
 
 ### factura
 | Campo | Notas |
@@ -158,6 +178,10 @@ Se guardan **todas** las compras confirmadas, cambie o no el costo: aquí consta
 ### auditoria
 `actor_id` (FK → cuenta_acceso, obligatorio), `accion`, `entidad`, `entidad_id`, `valores_anteriores` y `valores_posteriores` (JSONB) y `fecha`. Índices en `fecha`, `accion`, `actor_id` y (`entidad`, `entidad_id`) para los filtros de RF-51. Nunca contiene contraseñas, claves, cookies ni contenido de archivos.
 
+`trg_auditoria_solo_lectura` rechaza UPDATE/DELETE. No impide TRUNCATE/DROP ni cambios
+administrativos del esquema. La inmutabilidad no se extiende por ese disparador a
+las otras tablas de libro mayor.
+
 ## Relaciones
 
 ```mermaid
@@ -180,16 +204,28 @@ erDiagram
  ENTRADA_DETALLE o|--o{ HISTORIAL_COSTO : entrada_detalle_id
  PROVEEDOR o|--o{ HISTORIAL_COSTO : proveedor_id
  CUENTA_ACCESO ||--o{ AUDITORIA : actor_id
+ CUENTA_ACCESO ||--o{ SESION : cuenta_id
+ INTENTO_INICIO_SESION {
+  bigint id PK
+  varchar identificador_hash
+  varchar ip
+  boolean exitoso
+  timestamptz fecha
+ }
 ```
 
-Todas las claves foráneas usan el comportamiento por defecto (`NO ACTION`): no se eliminan registros referenciados; se desactivan (RN-08).
+Las relaciones de negocio conservan sus referencias; productos y proveedores se
+desactivan. Los intentos de sesión no tienen FK a cuenta: también registran accesos
+fallidos con identificadores inexistentes, sin guardarlos en claro.
 
-## Diferencias con el PRD que conviene validar
+## Adaptaciones del modelo respecto al PRD
 
 1. `factura.proveedor_id` es **nullable** mientras la factura está en borrador, aunque el diagrama del PRD lo muestra obligatorio. El motivo: RF-29 crea el proveedor nuevo al confirmar. Una factura registrada sí lo exige, mediante `CHECK`.
 2. `archivo_factura` se asocia a `entrada` (borrador) o a `factura` (PRD: "factura_id o borrador asociado"). El diagrama del PRD solo muestra la relación con factura.
 3. La unicidad de facturas incluye las `REVERTIDA`: una factura revertida no puede volver a registrarse con el mismo proveedor y número. Si la dirección prefiere permitirlo, basta una migración que limite el índice a `CONFIRMADA`.
-4. RF-29 (crear un producto o proveedor nuevo durante la revisión, que se materializa al confirmar): hoy el borrador solo puede dejar `producto_id` o `proveedor_id` en nulo. Dónde se guardan los datos del alta pendiente se resolverá con una migración en la issue 06.
+4. RF-29 está resuelto con `entrada.proveedor_nuevo` y `entrada_detalle.producto_nuevo`
+   (JSONB, migración `5771027b1f60`), descritos abajo. Los datos propuestos se
+   materializan al confirmar, sin crear altas definitivas al guardar el borrador.
 5. Columnas añadidas que el PRD no enumera, pero que se necesitan para cumplir requisitos: `entrada_detalle.orden` (orden estable de las líneas), `entrada_detalle.datos_originales` ("datos de línea original y corregidos"), `cuenta_acceso.activo` y las marcas de tiempo. En la issue 03 se añadieron las tablas `sesion` e `intento_inicio_sesion` (migración `b1f1d149bb63`), que el PRD §9 no enumera.
 
 ---

@@ -2,6 +2,82 @@
 
 Referencia global: casos CP-01 a CP-24 (PRD §14). Cada issue registra aquí sus criterios, cómo se verificaron y la evidencia real obtenida.
 
+## Consolidación final — Issue 10 (2026-12-13)
+
+Código probado: `9c95e8a`, sin cambios funcionales durante la consolidación.
+Los resultados de las secciones históricas describen sus cortes; la tabla siguiente
+es el resultado nuevo del árbol final, no una suma de ejecuciones anteriores.
+
+| Comprobación ejecutada | Resultado real | Salida conservada |
+|---|---|---|
+| Backend completo, PostgreSQL real, base `sira_entrega_test` | **845 passed in 425.82s** | [backend.txt](evidencias/issue-10/backend.txt) |
+| Frontend completo, un trabajador | **611 passed**, 55 archivos | [frontend.txt](evidencias/issue-10/frontend.txt) |
+| MCP, sin llamadas reales a OpenAI | **26 passed in 19.14s** | [mcp.txt](evidencias/issue-10/mcp.txt) |
+| TypeScript, oxlint y Vite build | Correctos; advertencia de paquete JS mayor a 500 kB | [frontend-estatico.txt](evidencias/issue-10/frontend-estatico.txt) |
+| Rutas expuestas | 51 operaciones OpenAPI, sin reversión | [rutas.txt](evidencias/issue-10/rutas.txt) |
+| Inventario y documentos actuales | 0 saldos sin conciliar; 8 hashes de documentos válidos | [inspección](evidencias/issue-10/inspeccion-local.json) |
+| Restauración conjunta en destinos aislados | 46 productos, 20 facturas, 8 archivos, 594 eventos; hashes restaurados idénticos | [inspección](evidencias/issue-10/inspeccion-local.json), procedimiento en [entrega](entrega.md) |
+
+Los dos fallos de espera observados en una corrida previa de frontend no aparecen
+en esta ejecución completa con un trabajador. No se modificaron sus pruebas.
+
+### Matriz global CP-01–CP-24
+
+Numeración conforme al PRD §14; los nombres de archivo son de `backend/tests/`.
+"Automatizado" significa API/reglas con PostgreSQL o interfaz de componentes, no E2E
+de navegador ni una llamada real al proveedor de IA.
+
+| CP | Cobertura disponible | Estado y límite |
+|---|---|---|
+| 01 | `test_autenticacion_api.py`, seguridad y reglas | Automatizado: sesión válida/inválida y revocación |
+| 02 | `test_entradas_api.py`, contrato y extractor MCP | Automatizado con doble; lectura real histórica en issue 05, sin repetir aquí |
+| 03 | `test_entradas_api.py`, suite MCP | Automatizado: errores, ilegibilidad y recuperación manual |
+| 04 | `test_confirmacion_api.py` | Automatizado: asociaciones y propuestas de altas al confirmar |
+| 05 | `test_confirmacion_api.py` | Automatizado: exclusión sin movimientos/costos |
+| 06 | `test_confirmacion_api.py` | Automatizado: idempotencia y concurrencia |
+| 07 | `test_confirmacion_api.py` | Automatizado: fallo y rollback de operaciones |
+| 08 | `test_costos.py`, confirmación | Automatizado: diferencia y variación normal |
+| 09 | `test_costos.py`, confirmación | Automatizado: promoción no reemplaza habitual |
+| 10 | `test_costos.py`, `test_historial_costos_api.py` | Automatizado: sin porcentaje inventado |
+| 11 | `test_costos.py`, confirmación | Automatizado: conversión a unidad base |
+| 12 | `test_reorden.py`, `test_alertas.py` | Automatizado: umbral y alerta |
+| 13 | `test_alertas.py`, inventario | Automatizado: agotado sin alerta duplicada |
+| 14 | `test_alertas.py`, dashboard | Automatizado: reposición resuelve alerta |
+| 15 | `test_inventario.py`, productos API | Automatizado: rechazo de salida superior al saldo |
+| 16 | `test_alertas.py`, `test_dashboard_api.py` | Automatizado: desactivado sin alerta |
+| 17 | `test_productos_api.py`, `test_facturas_api.py` | Automatizado: filtros por proveedor |
+| 18 | `test_facturas_api.py`, `test_entradas_api.py` | Automatizado: documento y sesión |
+| 19 | `test_reportes_api.py`, `test_dashboard_api.py` | Automatizado; conciliación SQL real adicional en este corte |
+| 20 | Evidencia manual histórica de issue 01; reinicio de backend/frontend en el respaldo actual | No se repitió down/up de todos los contenedores en issue 10 |
+| 21 | `test_confirmacion_api.py`, entradas API | Automatizado: cancelación sin efectos en inventario/costos |
+| 22 | `test_auditoria_api.py`, `test_inventario.py` | Automatizado: actor, motivo y antes/después |
+| 23 | Sin endpoint de reversión | No aplica: RF-35 complementario no implementado |
+| 24 | `test_exportaciones_api.py` y botón de exportación | Automatizado: PDF/Excel válidos y filtros |
+
+RF-01–34 y RF-36–51 tienen implementación y cobertura en las secciones por módulo.
+RF-35 es la exclusión complementaria declarada; RF-44 usa historial filtrable por
+proveedor y RF-48 exporta los tres reportes. RF-06 conserva la adaptación visual
+pedida por dirección (agotados separados del gráfico), documentada en [outcome](outcome.md).
+
+### Requisitos no funcionales y límites de aceptación
+
+| RNF | Evidencia / pendiente |
+|---|---|
+| 01 | Volúmenes y prueba histórica de persistencia; respaldo/restauración actual comprobados |
+| 02–04 | Suites de autenticación, CSRF, secretos por entorno y archivos validadas; no equivale a auditoría externa de seguridad |
+| 05 | Aviso de envío a OpenAI y logs sin documentos; política de retención para uso real pendiente de dirección |
+| 06 | Pruebas de restricciones, transacciones, concurrencia e idempotencia aprobadas |
+| 07 | Errores simulados de IA y registro manual probado; no se realizó desconexión física de internet |
+| 08 | Paginación implementada; objetivo menor a 2 s sin medición consolidada |
+| 09 | Componentes y validaciones en español; evidencia móvil histórica. Revisión visual autenticada final pendiente |
+| 10 | Tipado, pruebas de capas, migraciones y correspondencia de modelos aprobados |
+| 11 | Restauración SQL/documentos y hashes aprobados; segundo despliegue completo desde el respaldo pendiente |
+| 12–13 | Errores manejados, auditoría y pruebas de reintentos/lectura explícita; sin nueva llamada de pago en este corte |
+
+No existe suite E2E automatizada de navegador ni medición comparativa de tiempo
+manual/asistido. La revisión humana y la trazabilidad de PR pendientes impiden
+declarar toda la Definition of Done académica cumplida; ver [entrega](entrega.md).
+
 ## Issue 09 — Verificación de la consulta de auditoría (2026-12-13)
 
 - RF-49 a RF-51 / CP-22: `test_auditoria_reglas.py`, `test_auditoria_api.py` y
@@ -24,7 +100,9 @@ Referencia global: casos CP-01 a CP-24 (PRD §14). Cada issue registra aquí sus
 - Regresión completa del backend: **844 passed in 462.31s**, contra PostgreSQL
   en `sira_test`. La corrección final de búsqueda se verificó además en las
   **37 pruebas** del módulo y mediante la API local reconstruida.
-- La issue permanece abierta; esta evidencia no sustituye la revisión humana.
+- Estado al ejecutar aquella revisión: pendiente de cierre. En el corte de issue 10,
+  GitHub muestra la #9 cerrada y el PR #18 integrado; no constan revisiones formales
+  publicadas. Esa integración no sustituye evidencia de revisión humana.
 
 ## Issue 01 — Configuración inicial y base de datos
 

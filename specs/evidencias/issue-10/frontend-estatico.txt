@@ -1,0 +1,27 @@
+
+> sira-frontend@0.1.0 typecheck
+> tsc -b
+
+
+> sira-frontend@0.1.0 lint
+> oxlint
+
+
+> sira-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 2401 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.46 kB │ gzip:   0.30 kB
+dist/assets/index-54gcmZD5.css  105.87 kB │ gzip:  18.92 kB
+dist/assets/index-B0ndBmE8.js   539.55 kB │ gzip: 158.75 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.41s

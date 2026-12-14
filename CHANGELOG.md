@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Documentado — Preparación de entregables (issue 10, 2026-12-13)
+
+- README actualizado con estado real, instalación local, configuración, pruebas y
+  procedimiento de respaldo/restauración conjunta en un proyecto aislado.
+- Outcome y reglas de negocio añadidos; arquitectura revisada con `architecture-patterns`,
+  diagrama final con MCP y modelo de datos actualizado a las seis migraciones.
+- API contrastada con 51 operaciones OpenAPI. Matriz de aceptación global, inventario
+  de entregables, trazabilidad Git/GitHub y guion de demostración consolidados.
+- Evidencia conservada: backend **845**, frontend **611** y MCP **26** pruebas aprobadas;
+  tipado, lint y build correctos. Restauración aislada de SQL y ocho documentos verificada.
+- Sin nuevas funcionalidades, despliegue externo, commits ni operaciones de publicación.
+  Revisión humana, evidencia de revisión de PR y ensayo final de presentación pendientes.
+
 ### Corregido — Consulta de auditoría (issue 09)
 
 - Los campos modificados del listado y del detalle cuentan solo los valores anteriores
