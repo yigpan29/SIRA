@@ -97,7 +97,7 @@ def test_existencias_iniciales_generan_un_movimiento_inicial(api: TestClient, mo
     assert evento["entidad_id"] == producto["id"]
     assert evento["actor_id"] == id_actor(motor)
     assert evento["valores_anteriores"] == {"existencias": "0"}
-    assert evento["valores_posteriores"]["existencias"] == "12.5"
+    assert evento["valores_posteriores"]["existencias"] == "12.5000"
     assert evento["valores_posteriores"]["movimiento_id"] == movimiento["id"]
     reconciliar(motor, producto["id"])
 
@@ -151,7 +151,7 @@ def test_salida_actualiza_existencias_y_registra_motivo_movimiento_y_auditoria(
         "existencias": "19.5000",
         "movimiento_id": movimiento["id"],
         "tipo": "SALIDA",
-        "cantidad": "-1.5",
+        "cantidad": "-1.5000",
         "motivo": "Consumo en obra Las Lomas",
     }
     reconciliar(motor, producto["id"])

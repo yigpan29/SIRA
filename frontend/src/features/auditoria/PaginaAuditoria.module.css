@@ -1,0 +1,114 @@
+/* Registro de auditoría: un libro que solo se lee. */
+
+.busqueda {
+  max-width: 36rem;
+  margin-bottom: var(--e-4);
+}
+
+.fecha {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.entidad {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nombreEntidad {
+  font-weight: 600;
+}
+
+.tipoEntidad {
+  font-size: var(--texto-2xs);
+  color: var(--grafito-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.sinDato {
+  color: var(--grafito-suave);
+}
+
+/* --- Detalle del evento --- */
+
+.resumenEvento {
+  font-variant-numeric: tabular-nums;
+}
+
+.cambios {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-s);
+}
+
+.leyenda {
+  caption-side: top;
+  text-align: start;
+  padding-bottom: var(--e-2);
+  color: var(--grafito-suave);
+  font-size: var(--texto-2xs);
+}
+
+.cambios th,
+.cambios td {
+  text-align: start;
+  vertical-align: top;
+  padding: var(--e-2) var(--e-3);
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.cambios thead th {
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  color: var(--grafito-suave);
+  border-bottom: 1px solid var(--linea-fuerte);
+}
+
+.cambios tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Lo que cambió se marca en el margen, no solo con color (PRD §11). */
+.cambios tbody tr[data-cambio] {
+  background: var(--amarillo-tenue);
+}
+
+.cambios tbody tr[data-cambio] th {
+  box-shadow: inset 3px 0 0 var(--ambar-borde);
+}
+
+.marcaCambio {
+  display: block;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-2xs);
+  font-weight: 500;
+  color: var(--ambar);
+}
+
+.valorExtenso {
+  margin: 0;
+  max-width: 24rem;
+  max-height: 12rem;
+  overflow: auto;
+  font-size: var(--texto-2xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sinCambios,
+.notaProteccion {
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.notaProteccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+  margin-top: var(--e-4);
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--linea-suave);
+}

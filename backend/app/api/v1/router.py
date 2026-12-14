@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api.dependencias import requerir_sesion
 from app.api.v1 import (
     alertas,
+    auditoria,
     catalogos,
     dashboard,
     entradas,
@@ -31,4 +32,5 @@ privado.include_router(facturas.router)
 privado.include_router(dashboard.router)
 privado.include_router(alertas.router)
 privado.include_router(reportes.router)
+privado.include_router(auditoria.router)
 router.include_router(privado)

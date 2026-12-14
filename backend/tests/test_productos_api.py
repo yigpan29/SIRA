@@ -764,7 +764,8 @@ def test_auditoria_de_alta_y_edicion(api: TestClient, motor: Engine) -> None:  #
     assert posteriores["codigo_interno"] == "P-001"
     assert posteriores["nombre"] == "Cemento"
     assert posteriores["activo"] is True
-    assert posteriores["codigos_proveedor"] == [{"proveedor_id": proveedor, "codigo": "X-1", "factor_conversion": "12"}]
+    # Los decimales quedan en la escala de su columna, vengan de la base o de la petición.
+    assert posteriores["codigos_proveedor"] == [{"proveedor_id": proveedor, "codigo": "X-1", "factor_conversion": "12.000000"}]
     assert isinstance(posteriores["punto_reorden"], str)
     assert _sin_float(posteriores)
 

@@ -274,16 +274,22 @@ def test_el_documento_se_visualiza_y_se_descarga_con_sesion(
     entrada = procesar_ok(api, cargar_ok(api)["id"])
     proveedor = api.get("/api/v1/proveedores").json()["elementos"][0]["id"]
     corregir_ok(api, entrada["id"], proveedor_id=proveedor)
-    for linea, producto in zip(entrada["lineas"], (cemento, arena), strict=True):
-        api.patch(
+    # Las cantidades son las del documento (40 sacos a 9.00 = 360.00; 4 m3 a 30.00 =
+    # 120.00): una cantidad que no cuadra con el importe impreso detiene la confirmación
+    # por inconsistencia monetaria, que es otra prueba.
+    for linea, producto, cantidad in zip(
+        entrada["lineas"], (cemento, arena), ("40", "4"), strict=True
+    ):
+        respuesta = api.patch(
             f"/api/v1/entradas/{entrada['id']}/lineas/{linea['id']}",
             json={
                 "producto_id": producto["id"],
-                "cantidad": "10",
+                "cantidad": cantidad,
                 "factor_conversion": "1",
                 "tipo_costo": "NORMAL",
             },
         )
+        assert respuesta.status_code == 200, respuesta.text
     factura = confirmar_ok(api, entrada["id"])["entrada"]["factura"]
 
     detalle = api.get(f"{URL}/{factura['id']}").json()
