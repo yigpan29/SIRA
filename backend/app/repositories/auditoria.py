@@ -66,7 +66,7 @@ def _aplicar(consulta: Select, filtros: FiltrosAuditoria) -> Select:
         ]
         # Un número busca también la entidad afectada: así se sigue el rastro de un
         # producto o de una entrada concretos sin construir la URL a mano (RF-51).
-        if filtros.busqueda.strip().isdigit():
+        if filtros.busqueda.strip().isdecimal():
             coincidencias.append(Auditoria.entidad_id == int(filtros.busqueda.strip()))
         consulta = consulta.where(or_(*coincidencias))
     return consulta

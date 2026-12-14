@@ -556,3 +556,22 @@ su zona, los filtros aplicados escritos en palabras, la tabla con el encabezado 
 página (PDF) o congelado y con autofiltro (Excel), y los formatos numéricos de cada columna.
 Un valor ausente es `N/D`, nunca un cero (RN-13), y todo texto del catálogo se escribe como
 texto, nunca como fórmula. Un reporte sin filas devuelve igualmente un documento válido.
+
+## Auditoría — issue 09 (RF-49 a RF-51)
+
+- `GET /auditoria`: listado paginado, con filtros combinables `desde`, `hasta`,
+  `entidad`, `entidad_id`, `accion` y `busqueda`. Las fechas requieren zona horaria y
+  el rango es semiabierto (`desde <= fecha < hasta`). Orden `fecha` o `-fecha`;
+  por omisión, más reciente primero, con desempate por id.
+- `GET /auditoria/{evento_id}`: detalle con actor, fecha, acción, entidad y valores
+  anteriores y posteriores. Un evento inexistente responde `404`.
+- Ambas rutas requieren sesión (`401` sin sesión). Filtros desconocidos o rango
+  invertido responden `422`. No hay rutas para crear, editar ni eliminar eventos.
+- `cambios[].cambio` identifica un campo presente en los valores anteriores cuyo
+  valor posterior difiere. Los datos de un alta y los metadatos que solo aparecen
+  después (motivo, cantidad, tipo) se conservan visibles sin marcarlos como
+  modificaciones. Pasar de un valor anterior `null` a un valor sí es un cambio.
+  `campos_cambiados` cuenta esas mismas marcas en el listado y en el detalle.
+- Los eventos se escriben desde los servicios de negocio en su transacción.
+  PostgreSQL rechaza `UPDATE` y `DELETE` mediante el disparador de la migración
+  `3e0d7a16c4b2`.

@@ -2,6 +2,30 @@
 
 Referencia global: casos CP-01 a CP-24 (PRD §14). Cada issue registra aquí sus criterios, cómo se verificaron y la evidencia real obtenida.
 
+## Issue 09 — Verificación de la consulta de auditoría (2026-12-13)
+
+- RF-49 a RF-51 / CP-22: `test_auditoria_reglas.py`, `test_auditoria_api.py` y
+  `test_arquitectura.py`: **37 passed in 21.13s**, contra PostgreSQL en una base
+  separada `sira_auditoria_test`. Incluye filtros, detalle, sesión, rechazo de escritura
+  por API y rechazo de `UPDATE`/`DELETE` en PostgreSQL.
+- Frontend de auditoría: **13 pruebas aprobadas, 2 archivos**. El detalle destaca
+  existencias modificadas y mantiene el motivo visible sin marcarlo como cambio.
+  Tipado, lint y compilación correctos; Vite avisa del tamaño del paquete JavaScript.
+- API local reconstruida, con sesión: la salida del evento **776** conserva existencias
+  **40.0000 → 4.0000** y cuenta **1** campo modificado; motivo y cantidad no se marcan.
+  Un alta de producto cuenta **0** modificaciones. La búsqueda `²` responde **200**
+  con **0** resultados. Consulta directa a PostgreSQL confirma el disparador
+  `trg_auditoria_solo_lectura`.
+- Navegador sin sesión: `/auditoria` redirige a iniciar sesión. Revisión visual
+  autenticada y revisión humana: pendientes.
+- Regresión completa del frontend: **609 aprobadas, 2 fallidas de 611**; los fallos
+  esperan contenido en `PaginaEntradas.test.tsx` y `PaginaProductos.test.tsx`.
+  Reejecutados ambos archivos con un trabajador: **39 aprobadas**.
+- Regresión completa del backend: **844 passed in 462.31s**, contra PostgreSQL
+  en `sira_test`. La corrección final de búsqueda se verificó además en las
+  **37 pruebas** del módulo y mediante la API local reconstruida.
+- La issue permanece abierta; esta evidencia no sustituye la revisión humana.
+
 ## Issue 01 — Configuración inicial y base de datos
 
 Verificado el 2026-12-07 en Windows 11, Docker 29.6.1, Docker Compose v5.2.0.

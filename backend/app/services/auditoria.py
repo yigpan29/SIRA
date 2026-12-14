@@ -167,8 +167,11 @@ def criterios_de_orden(orden: "OrdenAuditoria | None") -> list[Any]:
 class Cambio:
     """Un campo del evento, con lo que valía antes y lo que vale después (RF-50).
 
-    `cambio` distingue lo que de verdad se movió de lo que solo acompaña al evento
-    (por ejemplo el motivo de una salida, que no tenía valor anterior)."""
+    `cambio` es cierto solo cuando el campo **ya existía** antes de la operación y su
+    valor es otro. Un campo que solo aparece en el estado posterior —el motivo de una
+    salida, el modelo que leyó la factura, los datos de un alta— es información de la
+    operación, no algo que se haya modificado: marcarlo como cambio dejaría el registro
+    lleno de marcas y escondería lo único que de verdad se movió."""
 
     campo: str
     anterior: Any | None
@@ -200,7 +203,9 @@ def comparar(
             campo=campo,
             anterior=antes.get(campo),
             posterior=despues.get(campo),
-            cambio=antes.get(campo) != despues.get(campo),
+            # `campo in antes` distingue "no tenía valor" de "no existía": un campo que
+            # pasó de vacío a tener valor en una modificación sí cambió.
+            cambio=campo in antes and antes[campo] != despues.get(campo),
         )
         for campo in campos
     ]

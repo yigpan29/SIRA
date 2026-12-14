@@ -21,8 +21,8 @@ export function eventoDetalle(cambios: Partial<EventoAuditoriaDetalle> = {}): Ev
     ...eventoAuditoria(),
     cambios: [
       { campo: 'existencias', anterior: '25.5000', posterior: '20.0000', cambio: true },
-      { campo: 'tipo', anterior: null, posterior: 'SALIDA', cambio: true },
-      { campo: 'motivo', anterior: null, posterior: 'Consumo en obra', cambio: true },
+      { campo: 'tipo', anterior: null, posterior: 'SALIDA', cambio: false },
+      { campo: 'motivo', anterior: null, posterior: 'Consumo en obra', cambio: false },
     ],
     ...cambios,
   }

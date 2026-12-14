@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Corregido — Consulta de auditoría (issue 09)
+
+- Los campos modificados del listado y del detalle cuentan solo los valores anteriores
+  que cambiaron. Los datos de un alta y los metadatos de una operación permanecen
+  visibles sin destacarse como modificaciones (RF-50).
+- La búsqueda admite caracteres numéricos no decimales, como `²`, sin intentar
+  convertirlos en identificadores ni provocar un error interno (RF-51).
+- Pruebas de regresión para las altas, las salidas y sus marcas de cambio en la interfaz.
+
 ### Cambiado — Facturas canceladas visibles, descuento en 0 y menos pasos en la revisión (issue 08, 2026-12-13)
 
 Tres ajustes pedidos por la dirección del proyecto sobre lo ya implementado.

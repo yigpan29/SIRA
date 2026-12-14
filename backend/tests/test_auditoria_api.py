@@ -105,7 +105,24 @@ def test_detalle_con_valores_anteriores_y_posteriores(api: TestClient, historia:
     assert cambios["existencias"]["posterior"] == "20.0000"
     assert cambios["existencias"]["cambio"] is True
     assert cambios["motivo"]["posterior"] == "Consumo en obra"
+    # El motivo y la cantidad describen la salida; no son valores que hayan cambiado.
+    assert cambios["motivo"]["cambio"] is False
     assert cambios["cantidad"]["posterior"] == "-5.5000"
+    assert cambios["cantidad"]["cambio"] is False
+    assert detalle["campos_cambiados"] == salida_registrada["campos_cambiados"] == 1
+
+
+def test_el_alta_conserva_sus_datos_sin_marcarlos_como_modificaciones(
+    api: TestClient, historia: dict[str, int]
+) -> None:
+    evento = listar(api, accion="PRODUCTO_CREADO")["elementos"][0]
+    detalle = api.get(f"{URL}/{evento['id']}").json()
+    assert evento["campos_cambiados"] == detalle["campos_cambiados"] == 0
+    assert detalle["cambios"]
+    assert all(not campo["cambio"] for campo in detalle["cambios"])
+    nombre = next(c for c in detalle["cambios"] if c["campo"] == "nombre")
+    assert nombre["anterior"] is None
+    assert nombre["posterior"] == "Producto P-001"
 
 
 def test_una_modificacion_distingue_el_campo_que_cambio(api: TestClient, historia: dict[str, int]) -> None:
@@ -179,6 +196,13 @@ def test_busqueda_por_texto_y_por_identificador(api: TestClient, historia: dict[
     assert set(acciones(listar(api, busqueda="proveedor"))) == {"PROVEEDOR_CREADO"}
     por_id = listar(api, busqueda=str(historia["producto"]), entidad="producto", por_pagina=100)
     assert por_id["total"] == 5
+
+
+def test_busqueda_con_digitos_no_decimales_no_provoca_un_error(api: TestClient) -> None:
+    # El superíndice es texto válido de búsqueda, pero int("²") no es un id válido.
+    pagina = listar(api, busqueda="²")
+    assert pagina["total"] == 0
+    assert pagina["elementos"] == []
 
 
 def test_entidad_o_accion_desconocidas_son_422(api: TestClient) -> None:
