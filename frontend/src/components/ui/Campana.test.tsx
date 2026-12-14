@@ -2,15 +2,47 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import type { AlertaExistencias } from '../../types/alertas'
+import type { AlertaExistencias, Alertas } from '../../types/alertas'
 import { Campana, MAXIMO_CONTADOR } from './Campana'
 
-const ALERTAS: AlertaExistencias[] = [
-  { id: 1, titulo: 'Cemento gris 42,5 kg', detalle: '0 und · punto de reorden 20 und', nivel: 'critica', enlace: '/productos/1' },
-  { id: 2, titulo: 'Arena fina', detalle: '15 und · punto de reorden 20 und', nivel: 'advertencia' },
-]
+const UNIDAD = { id: 1, nombre: 'unidad', abreviatura: 'und', activo: true }
 
-function renderizar(alertas: AlertaExistencias[] | null) {
+/** Alerta crítica: agotado. Los datos llegan del backend; aquí no se calcula el nivel. */
+const AGOTADO: AlertaExistencias = {
+  producto_id: 1,
+  codigo_interno: 'CEM-425',
+  nombre: 'Cemento gris 42,5 kg',
+  unidad_base: UNIDAD,
+  existencias: '0.0000',
+  punto_reorden: '20.0000',
+  faltante: '20.0000',
+  estado: 'AGOTADO',
+  nivel: 'CRITICA',
+}
+
+/** Alerta de advertencia: en el punto de reorden o por debajo, con existencias. */
+const POR_REABASTECER: AlertaExistencias = {
+  producto_id: 2,
+  codigo_interno: 'ARE-FIN',
+  nombre: 'Arena fina',
+  unidad_base: UNIDAD,
+  existencias: '15.0000',
+  punto_reorden: '20.0000',
+  faltante: '5.0000',
+  estado: 'REABASTECER',
+  nivel: 'ADVERTENCIA',
+}
+
+const ALERTAS: Alertas = {
+  total: 2,
+  criticas: 1,
+  advertencias: 1,
+  alertas: [AGOTADO, POR_REABASTECER],
+}
+
+const SIN_ALERTAS: Alertas = { total: 0, criticas: 0, advertencias: 0, alertas: [] }
+
+function renderizar(alertas: Alertas | null) {
   const usuario = userEvent.setup()
   const resultado = render(
     <MemoryRouter>
@@ -19,6 +51,16 @@ function renderizar(alertas: AlertaExistencias[] | null) {
     </MemoryRouter>,
   )
   return { usuario, ...resultado }
+}
+
+/** Muchas alertas del mismo nivel, para el contador: la lista viene recortada por el backend. */
+function muchas(cantidad: number, nivel: AlertaExistencias['nivel']): Alertas {
+  return {
+    total: cantidad,
+    criticas: nivel === 'CRITICA' ? cantidad : 0,
+    advertencias: nivel === 'ADVERTENCIA' ? cantidad : 0,
+    alertas: [nivel === 'CRITICA' ? AGOTADO : POR_REABASTECER],
+  }
 }
 
 function botonCampana() {
@@ -42,24 +84,28 @@ describe('Campana', () => {
 
     await usuario.click(boton)
     expect(panel()).toBeVisible()
-    expect(within(panel()).getByRole('heading', { name: 'Alertas de existencias' })).toBeInTheDocument()
-    expect(panel()).toHaveTextContent(/control de puntos de reorden/)
+    expect(
+      within(panel()).getByRole('heading', { name: 'Alertas de existencias' }),
+    ).toBeInTheDocument()
+    expect(panel()).toHaveTextContent(/No se pudieron consultar las alertas/)
     expect(within(panel()).queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('con lista vacía indica que ningún producto requiere atención', async () => {
-    const { usuario, container } = renderizar([])
+  it('sin alertas vigentes indica que ningún producto requiere atención', async () => {
+    const { usuario, container } = renderizar(SIN_ALERTAS)
     expect(botonCampana()).toHaveAccessibleName('Alertas de existencias')
     expect(container.querySelector('.contador')).toBeNull()
 
     await usuario.click(botonCampana())
     expect(
-      within(panel()).getByText('Ningún producto está agotado ni por debajo de su punto de reorden.'),
+      within(panel()).getByText(
+        'Ningún producto está agotado ni por debajo de su punto de reorden.',
+      ),
     ).toBeVisible()
     expect(within(panel()).queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('con alertas muestra el contador y la lista con su nivel', async () => {
+  it('con alertas muestra el contador y cada producto con su nivel y su faltante', async () => {
     const { usuario, container } = renderizar(ALERTAS)
     const boton = botonCampana()
     expect(boton).toHaveAccessibleName('Alertas de existencias: 2 vigentes')
@@ -71,36 +117,50 @@ describe('Campana', () => {
     const elementos = within(panel()).getAllByRole('listitem')
     expect(elementos).toHaveLength(2)
     expect(elementos[0]).toHaveTextContent('Cemento gris 42,5 kg')
-    expect(elementos[0]).toHaveTextContent('0 und · punto de reorden 20 und')
+    // Agotado: no se dice "0 und", se dice que no hay existencias.
+    expect(elementos[0]).toHaveTextContent('Sin existencias · punto de reorden 20 und')
     expect(within(elementos[0]).getByText('Crítica')).toBeInTheDocument()
+    expect(elementos[1]).toHaveTextContent('15 und · faltan 5 und para el punto de reorden')
     expect(within(elementos[1]).getByText('Advertencia')).toBeInTheDocument()
+  })
+
+  it('cada alerta enlaza con la ficha de su producto', async () => {
+    const { usuario } = renderizar(ALERTAS)
+    await usuario.click(botonCampana())
+    const elementos = within(panel()).getAllByRole('listitem')
     expect(within(elementos[0]).getByRole('link')).toHaveAttribute('href', '/productos/1')
-    expect(within(elementos[1]).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(elementos[1]).getByRole('link')).toHaveAttribute('href', '/productos/2')
+  })
+
+  it('el pie dice cuántas se muestran y lleva a los listados filtrados', async () => {
+    const { usuario } = renderizar({ ...ALERTAS, total: 7, criticas: 4, advertencias: 3 })
+    expect(botonCampana()).toHaveAccessibleName('Alertas de existencias: 7 vigentes')
+
+    await usuario.click(botonCampana())
+    expect(panel()).toHaveTextContent('Se muestran las 2 más urgentes de 7.')
+    expect(within(panel()).getByRole('link', { name: /los 4 agotados/ })).toHaveAttribute(
+      'href',
+      '/productos?existencias=AGOTADO',
+    )
+    expect(within(panel()).getByRole('link', { name: /los 3 por reabastecer/ })).toHaveAttribute(
+      'href',
+      '/productos?existencias=REABASTECER',
+    )
   })
 
   it('usa el singular con una sola alerta', () => {
-    renderizar([ALERTAS[0]])
+    renderizar({ total: 1, criticas: 1, advertencias: 0, alertas: [AGOTADO] })
     expect(botonCampana()).toHaveAccessibleName('Alertas de existencias: 1 vigente')
   })
 
   it(`limita el contador visible a ${MAXIMO_CONTADOR}+ pero anuncia la cantidad real`, () => {
-    const muchas: AlertaExistencias[] = Array.from({ length: 150 }, (_, i) => ({
-      id: i,
-      titulo: `Producto ${i}`,
-      nivel: 'advertencia',
-    }))
-    const { container } = renderizar(muchas)
+    const { container } = renderizar(muchas(150, 'ADVERTENCIA'))
     expect(container.querySelector('.contador')).toHaveTextContent('99+')
     expect(botonCampana()).toHaveAccessibleName('Alertas de existencias: 150 vigentes')
   })
 
   it('muestra exactamente 99 sin el signo +', () => {
-    const justas: AlertaExistencias[] = Array.from({ length: MAXIMO_CONTADOR }, (_, i) => ({
-      id: i,
-      titulo: `Producto ${i}`,
-      nivel: 'critica',
-    }))
-    const { container } = renderizar(justas)
+    const { container } = renderizar(muchas(MAXIMO_CONTADOR, 'CRITICA'))
     expect(container.querySelector('.contador')).toHaveTextContent(/^99$/)
   })
 
@@ -122,7 +182,7 @@ describe('Campana', () => {
     await usuario.click(boton)
     // El foco entra al panel (primer enlace de alerta) antes de pulsar Escape.
     await usuario.tab()
-    expect(within(panel()).getByRole('link')).toHaveFocus()
+    expect(within(panel()).getAllByRole('link')[0]).toHaveFocus()
 
     await usuario.keyboard('{Escape}')
     expect(boton).toHaveAttribute('aria-expanded', 'false')
@@ -148,7 +208,7 @@ describe('Campana', () => {
     await usuario.click(boton)
 
     await usuario.tab()
-    expect(within(panel()).getByRole('link')).toHaveFocus()
+    expect(within(panel()).getAllByRole('link')[0]).toHaveFocus()
     expect(boton).toHaveAttribute('aria-expanded', 'true')
 
     await usuario.tab({ shift: true })
@@ -160,10 +220,10 @@ describe('Campana', () => {
     expect(boton).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('elegir una alerta con enlace cierra el panel', async () => {
+  it('elegir una alerta cierra el panel', async () => {
     const { usuario } = renderizar(ALERTAS)
     await usuario.click(botonCampana())
-    await usuario.click(within(panel()).getByRole('link'))
+    await usuario.click(within(panel()).getAllByRole('link')[0])
     expect(botonCampana()).toHaveAttribute('aria-expanded', 'false')
   })
 })

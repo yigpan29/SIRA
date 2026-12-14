@@ -85,7 +85,7 @@ def listar(
     estado: EstadoFactura | None = None,
     orden: OrdenFacturas | None = None,
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[ResumenFactura], int]:
     filtros = FiltrosFactura(
         busqueda=(busqueda or "").strip() or None,

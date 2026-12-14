@@ -1197,3 +1197,191 @@ La dirección observó que el despliegue de una línea quedaba «muy largo» y p
 **Estado de los datos de prueba:** la entrada n.º 18 queda en `PENDIENTE_REVISION` con esta lectura, que todavía necesita corrección manual de las filas cruzadas.
 
 **Revisión humana:** pendiente. Sin commits.
+
+## 2026-12-13 — Issue 08: Dashboard, puntos de reorden, alertas y reportes
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Dirección del proyecto:** responsable humana del repositorio. · **Sin commit:** el trabajo queda en el árbol de trabajo para su revisión y commit manual.
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión lateral iniciada desde la sesión principal | Análisis | Lectura de `PRD_SIRA.md` (RF-03 a RF-08, RF-45 a RF-48, §6.3, §9, §10, §14), `AGENTS.md`, los documentos de `specs/` y la issue #8 de GitHub; revisión de lo implementado en las issues 03 a 07 para reutilizar en lugar de duplicar | Se confirmó que `services/reorden.py` ya existía (RN-25) y que `services/costos.py` ya tenía el historial: la issue se construyó encima de los dos | — |
+| 2 | Claude Code, misma sesión | Arquitectura | Decidir qué piezas nuevas hacían falta y cuáles no: sin migración, sin servicio de reportes, sin tabla de alertas, sin biblioteca de gráficos | `services/alertas.py`, `services/dashboard.py`, `repositories/indicadores.py` y tres routers; las traducciones compartidas se centralizaron en `api/presentacion.py` | Pendiente: revisión del PR |
+| 3 | Claude Code, misma sesión | Desarrollo | Backend (5 rutas nuevas, `estado_anterior` en movimientos y confirmación), frontend (dashboard, campana con alertas reales, pantalla de reportes con tres pestañas, aviso de cambio de estado) | Sin dependencias nuevas y sin migración | Pendiente: revisión del PR |
+| 4 | Claude Code, misma sesión | Pruebas / QA | 50 pruebas de backend nuevas, pruebas de frontend de la campana, el dashboard, los reportes, la escala del gráfico y el aviso de cambio de estado; suite completa, `tsc`, `oxlint` y `vite build`; verificación manual en el navegador contra PostgreSQL | `1 failed, 740 passed` en backend (el fallo es pre-existente, ver abajo) y `578 passed` en frontend | — |
+
+### Uso de las skills
+
+- **`architecture-patterns`** (obligatoria en el encargo): se aplicó la regla de dependencias que el proyecto ya tiene verificada por `tests/test_arquitectura.py`. Dos consecuencias concretas: `repositories/indicadores.py` **recibe** las condiciones de reorden como argumento en lugar de importar `app.services`, y las traducciones servicio→contrato viven en `api/presentacion.py`, la única capa que ve servicios y esquemas a la vez. El servicio de dashboard compone y no calcula: no hay una segunda versión de ninguna cifra.
+- **`frontend-design`** (obligatoria en el encargo): la pasada de revisión está en `specs/interfaz.md` («Novena pasada»). Lo que se descartó por genérico: la fila de cuatro tarjetas de indicadores (rasgo 4 del kit SaaS, ya rechazada dos veces en este sistema), el anillo de distribución, un gráfico y una lista separados con los mismos productos, y la biblioteca de gráficos. Lo que quedó: hoja de recuento, cinta medidora y carril con la marca del punto de reorden siempre en el mismo sitio.
+
+### Decisiones de criterio
+
+1. **Tres rutas de reportes** (`/reportes/inventario`, `/reportes/facturas`, `/reportes/variaciones-costo`) en lugar del `/reportes/{tipo}` que propone el PRD §10: así cada reporte declara sus filtros con su tipo y FastAPI los valida y los documenta. Una prueba compara el conjunto de rutas del OpenAPI para que no aparezca un cuarto reporte.
+2. **Sin servicio de reportes.** Un reporte es la consulta de su módulo con los filtros del PRD §5.9. Escribirla otra vez daría dos versiones de la misma cifra.
+3. **RF-06 y RF-07 en un solo bloque.** El gráfico comparativo y el listado de reabastecimiento son los mismos productos con los mismos números; separarlos solo daría ocasión de que un día no coincidan.
+4. **Sin biblioteca de gráficos.** Elegir una sigue siendo una decisión pendiente de la dirección (AGENTS §13.4) y los dos gráficos se resuelven con CSS y aritmética en `BigInt`, con la misma precisión que el resto de las cantidades (RN-18).
+5. **La campana se consulta dentro de la sesión.** `ProveedorAlertas` se montó dentro de la ruta protegida: `GET /alertas` es privado y consultarlo antes del inicio de sesión daría un 401 en cada carga.
+
+### Evidencia (salidas reales)
+
+- Backend, suite completa: `1 failed, 740 passed in 360.38s`. Antes de empezar la issue, sobre la misma rama recién creada: `1 failed, 690 passed` — el mismo fallo.
+- Frontend: `Test Files 50 passed (50)`, `Tests 578 passed (578)`; `npx tsc -b`, `oxlint` y `vite build` sin errores.
+- Dashboard frente a PostgreSQL (CP-19): 32 activos / 18 disponibles / 10 por reabastecer / 4 agotados / 3 proveedores activos / 4 facturas confirmadas en los dos lados.
+- Ciclo de alerta en el navegador sobre HER-001 (punto de reorden 5): salida de 10 und → aviso «está en su punto de reorden o por debajo» y campana 14 → 15; ajuste a 14 und → aviso «superó su punto de reorden» y campana 15 → 14. `movimiento_inventario` registró `SALIDA −10.0000` (14 → 4) y `AJUSTE +10.0000` (4 → 14).
+- Reporte de variaciones: 15 filas en pantalla; `historial_costo` tiene 16 filas y 15 cumplen la condición de variación.
+
+### Observaciones
+
+- **Defecto pre-existente reportado, no corregido:** `tests/test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion` falla con `422` desde el ayudante `confirmar_ok`, por la validación monetaria del commit `f994e57` (issue 06/07). Ya fallaba antes de los cambios de esta issue y se escala a la dirección del proyecto.
+- Corrección hecha durante la verificación en el navegador: en pantalla estrecha, la insignia de estado del gráfico de reorden se estiraba a todo el ancho del renglón; se colocó junto al nombre del producto.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró, conforme al encargo.
+
+## 2026-12-13 — Issue 08: más gráficos en el dashboard (skill `frontend-design`, décima pasada)
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «en el dashboard quiero ver más gráficos importantes; utiliza la skill de frontend design para mejorar ese aspecto».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión de la issue 08 | Análisis | Revisión del alcance: qué gráficos caben en RF-03 a RF-08 sin pedir datos nuevos al backend | Los dos bloques de registros recientes (RF-04) eran listas de texto; los demás ya tenían gráfico | — |
+| 2 | Claude Code, misma sesión | Diseño (skill `frontend-design`, décima pasada) | Plan de dos gráficos dentro de las tarjetas existentes, revisado contra los valores por defecto del skill | Tabla de la décima pasada en `specs/interfaz.md` | Pendiente |
+| 3 | Claude Code, misma sesión | Desarrollo | `FacturasRecientes`, `EjeVariaciones` y `escalaGraficos.ts` (aritmética en `BigInt`), con sus estilos; limpieza de los estilos de lista que dejaron de usarse | Sin cambios en el backend ni en la API | Pendiente |
+| 4 | Claude Code, misma sesión | Pruebas / QA | 6 pruebas de la escala y 2 del dashboard; suite completa del frontend, `tsc`, `oxlint` y `vite build`; verificación en el navegador contra PostgreSQL | `51 archivos, 587 pruebas` en verde; anchos verificados contra la base | — |
+
+### Decisiones de criterio
+
+- **No se añadieron gráficos fuera del PRD.** Compras por mes y valor del inventario son indicadores que el PRD no pide y exigirían consultas nuevas: ampliar el alcance es decisión de la dirección (AGENTS §1, §12). Se deja planteado, no implementado.
+- **Ninguna tarjeta nueva.** Los dos gráficos se dibujan dentro de «Facturas recientes» y «Variaciones de costo recientes», que ya existían: un tablero con más superficies deja de señalar lo urgente.
+- **Ningún dato nuevo.** Las dos series salen de `GET /dashboard` tal como ya venía; no hay endpoint, consulta ni cálculo de negocio nuevo, y los porcentajes siguen siendo los del backend (RN-13).
+- **La insignia que repetía la barra se quitó.** En las variaciones medibles, «Sube +20 %» decía lo mismo que «+20 %» junto a la barra; la insignia se reserva para «Primer costo», «Sin cambio» y «Promoción».
+
+### Evidencia real
+
+- `npx tsc -b`, `npm run lint` (oxlint) y `npm run build` sin errores (`✓ built in 1.39s`).
+- `npm test`: `Test Files 51 passed (51)`, `Tests 587 passed (587)`.
+- **Navegador (`http://127.0.0.1:8080/dashboard`) contra PostgreSQL:** las reglas de las facturas miden 5.684 %, 87.71 %, 35.736 % y 100 %, que son los totales 21.94, 338.51, 137.92 y 385.94 sobre 385.94; en `factura` esos son los cuatro `CONFIRMADA` y el borrador 0000039644 no aparece. El eje de variaciones dibuja −5.37 % a la izquierda al 50 % (la mayor de la serie), +4.92 % y +4.57 % a la derecha al 45.81 % y 42.551 %, y las dos filas de `historial_costo` sin costo anterior no dibujan barra y dicen «N/D».
+- Comprobado a 375 px: el eje pasa bajo el producto a todo el ancho y no hay desbordamiento horizontal (`scrollWidth` = `clientWidth` = 375).
+
+### Observaciones
+
+- Sigue pendiente de la dirección la elección de biblioteca de gráficos (AGENTS §13.4). Los cuatro gráficos del tablero son CSS y `BigInt`; no se añadió ninguna dependencia.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+
+## 2026-12-13 — Issue 08: rediseño visual del dashboard solicitado por dirección
+
+**Agente/herramientas:** Codex (sesión principal), skill `.agents/skills/frontend-design/SKILL.md`, PowerShell, React/TypeScript, SVG, Vitest, Docker Compose, PostgreSQL y navegador integrado. Sin subagentes.
+
+**Tarea y resultado:** distribución de KPI, dona enlazada, reorden con prioridad y expansión de cuatro a ocho alertas recibidas, barras de entradas y evolución de costos con búsqueda real de productos y filtro de tipo. Reutilización de endpoints y escalas exactas existentes; no se modificaron servicios de negocio ni esquema. Datos de producción local exclusivamente desde PostgreSQL; dobles solo en pruebas automatizadas. Sin nuevas dependencias.
+
+**Validación ejecutada:** `npm --prefix frontend test -- --maxWorkers=2`: 52 archivos y 594 pruebas aprobadas (44.99 s). `npm --prefix frontend run typecheck` y `npm --prefix frontend run lint`: salida correcta. `docker compose up -d --build --no-deps frontend`: compilación y recreación local correctas. Vite avisa de un bundle principal de 523.78 kB; no impide compilar. La primera ejecución amplia tuvo dos fallos: descripción del encabezado (corregida conservando el texto del módulo) y espera de Productos (pasó en la ejecución dirigida y en la suite final, sin modificar Productos).
+
+**Evidencia real:** consulta `psql` en el servicio db: 45 productos activos, 31 disponibles, 10 por reabastecer, 4 agotados, 4 proveedores activos y 5 facturas confirmadas; entradas: 7 confirmadas, 2 canceladas y 1 pendiente de revisión. Las cifras se observaron también en el dashboard. En navegador se buscó TUBO SDR51 DREN AJE 2X20 C/D y se seleccionó su curva normal: tres registros de $4.12, $4.10 y $3.88, último porcentaje −5.37 %. Se verificó filtro REABASTECER y captura de composición. Vista móvil solicitada al navegador con ancho 390: clientWidth=375, scrollWidth=375 (sin desbordamiento horizontal); luego se restauró el tamaño original. Sesión real existente, sin escribir inventario desde las pruebas manuales.
+
+**Revisión humana:** pendiente de la directora. El dashboard queda abierto en `http://127.0.0.1:8080/dashboard`. No se ejecutaron commits, push, PR ni merge en esta tarea, conforme a la instrucción recibida.
+
+## 2026-12-13 — Issue 08: exportación de los reportes (RF-48) y segundo ajuste del dashboard
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedidos de la dirección del proyecto:** (1) «Incorpora la exportación de los reportes de SIRA en formatos PDF y Excel… utiliza la skill `frontend-design` para mantener la consistencia visual»; (2) «En dashboard la sección de Reabastecimiento debería mostrar los por reabastecer ya que los agotados su gráfica es igual ya que están en 0 / quita lo de evolución de costos en el dashboard / coloca una gráfica de lo que se invirtió por proveedores / quiero que el dashboard sea más visual con poco texto».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Desarrollo | Exportación a PDF y Excel: `services/exportaciones`, `api/exportaciones`, `schemas/exportaciones`, segundas rutas `/exportar` sobre las mismas funciones de `api/v1/reportes.py`, y el botón único del frontend (`BotonExportar`) | Tres reportes exportables en los dos formatos, sin duplicar filtros ni consultas | Pendiente |
+| 2 | Claude Code, misma sesión | Pruebas / QA | `tests/test_exportaciones_api.py` (13 pruebas: paginación, filtros, nulos, documento vacío, validaciones y sesión) y `BotonExportar.test.tsx` (7) | En verde; `pypdf` y `openpyxl` leen los documentos generados, no se da por buena una descarga sin abrirla | — |
+| 3 | Claude Code, misma sesión | Desarrollo | Dashboard: alertas separadas por nivel (`alertas.vigentes(estado=…)`), `inversion_por_proveedor` en `repositories/indicadores`, retirada de «Evolución de costos» y limpieza de texto | Contrato de `GET /dashboard` actualizado; `services/dashboard` sigue sin calcular nada | Pendiente |
+| 4 | Claude Code, misma sesión | Pruebas / QA | Suite completa del backend y del frontend, `tsc`, `oxlint`, `vite build`, reconstrucción de contenedores y verificación en el navegador contra PostgreSQL | Cifras del dashboard y de los documentos exportados comprobadas contra la base | — |
+
+### Uso de las skills
+
+- **`frontend-design`** para el botón de exportación y el ajuste del dashboard. Se mantuvo la identidad existente («albarán de almacén», `tokens.css`) en lugar de proponer una nueva: el pedido era consistencia visual. Las decisiones se razonaron en `specs/interfaz.md` (segunda revisión del dashboard y el bloque de exportación).
+
+### Decisiones de criterio
+
+- **Un botón, no dos.** PDF y Excel son variantes de la misma acción; dos botones en la cabecera habrían competido entre sí. Sin diálogo de confirmación: descargar no destruye nada.
+- **Las rutas de exportación no son funciones nuevas.** Un segundo `@router.get(".../exportar")` sobre la misma función del reporte evita tener dos veces los filtros de cada reporte (AGENTS §5). La única diferencia es `por_pagina=None`.
+- **`api/exportaciones.py` está en la capa de API, no en servicios**, porque decide columnas y celdas a partir de los esquemas de salida; cómo se ve el documento lo decide `services/exportaciones`, una sola vez para los tres.
+- **Dos dependencias nuevas, justificadas por RF-48:** `reportlab` (tablas multipágina con encabezado repetido) y `openpyxl` (formatos numéricos de hoja de cálculo); `pypdf` solo para las pruebas. No se añadió biblioteca de gráficos: sigue siendo una decisión pendiente de la dirección (AGENTS §13.4).
+- **Las alertas se separan por nivel en el backend, no en la pantalla.** Filtrar en el frontend una lista ya recortada a 8 habría dejado el gráfico vacío en un catálogo con muchos agotados. `alertas.vigentes` acepta ahora un `estado`: misma consulta, mismo orden, un filtro más.
+- **La inversión por proveedor suma las facturas que ya se contaban.** Es `sum(factura.total)` sobre las confirmadas agrupadas por proveedor, no un cálculo nuevo: la cifra no puede discrepar del módulo de Facturas.
+- **«Evolución de costos» se retiró, no se escondió.** Era una pantalla de análisis dentro del panel, con tres controles antes de ver nada. El historial completo sigue en la ficha del producto (RF-43) y en el reporte de variaciones (RF-47).
+
+### Evidencia (salidas reales)
+
+- Backend, suite completa: **`1 failed, 757 passed in 351.55s`**, exit 0. El único fallo es el defecto pre-existente de la validación monetaria (`test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion`, commit `f994e57`, issue 06/07), ya declarado en `specs/acceptance-criteria.md` y **no corregido aquí**.
+- `tests/test_exportaciones_api.py` + `tests/test_arquitectura.py`: **`20 passed`**. `tests/test_dashboard_api.py`: **`18 passed`**.
+- Frontend: `npm test` → **`Test Files 53 passed (53)`, `Tests 598 passed (598)`**; `npm run typecheck`, `npm run lint` y `npm run build` sin errores.
+- **Navegador (`http://127.0.0.1:8080`, contenedores reconstruidos) contra PostgreSQL:**
+  - Dashboard: cuatro barras de reabastecimiento, todas con `data-estado="REABASTECER"` (1 de 9 und, 2 de 10 und, 4 de 10 sco, 35 de 50 und) y ninguna en cero; las cuatro fichas de agotados (Bombillo LED 9 W, Cinta métrica 5 m, Mortero seco 40 kg, Sellador acrílico); «Inversión por proveedor» con TUBOTEC, S.A. $884.31 al 100 % y Mayoreo Ferretero, S.A. $262.21 al 29.651 %. En la base: `sum(total)` de las facturas `CONFIRMADA` por proveedor da exactamente 884.31 y 262.21, y hay 4 agotados y 10 por reabastecer.
+  - Exportación: con la pestaña «Por reabastecer», la opción PDF pidió `GET /api/v1/reportes/inventario/exportar?estado_existencias=REABASTECER&formato=pdf&zona_horaria=America%2FPanama` → `200`, `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="SIRA-inventario-20261213-213748.pdf"`, `Cache-Control: no-store`. El PDF extraído trae el encabezado de SIRA, «Generado: 13/12/2026 21:37:48 (America/Panama)», «Filtros aplicados: Estado: Por reabastecer», «10 registros exportados» y sus 10 filas; el Excel, las cinco líneas de cabecera, `freeze_panes = A8`, autofiltro `A7:I17`, existencias numéricas con formato `#,##0.0000` y `N/D` donde no hay costo habitual.
+  - Paginación: el reporte de inventario muestra **20 de 46** en pantalla y el Excel descargado con los mismos parámetros trae **46 filas**.
+
+### Observaciones
+
+- La verificación se hizo con la sesión administrativa local y **no escribió nada**: las tres rutas de exportación y `GET /dashboard` son de solo lectura.
+- Los archivos descargados para comprobar el contenido quedaron en el directorio temporal de la sesión, fuera del repositorio.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+## 2026-12-13 — Issue 08: datos de demostración (fichas completas y variaciones de costo)
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «Quiero que me ayudes a llenar los datos como categorías, si no entran crea una nueva y arreglas si no entra en esa clasificación; todos los productos que hasta ahora tengo registrados deben tener sus datos completos, aunque sean ficticios. También inventa algunas variaciones de costos para tener más datos, pero que sean realistas, para que en el dashboard aparezcan más datos en Variaciones de costo recientes y en reportes también en la columna de variación».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Revisar qué faltaba en las 46 fichas y por dónde nace una variación de costo (`services/costos.registrar`) | 46 productos sin descripción, 20 sin categoría, 28 sin costo habitual; las variaciones solo nacen al confirmar una entrada | — |
+| 2 | Claude Code, misma sesión | Desarrollo | `app/sembrar_demostracion.py` y `app/datos/demostracion.json`: fichas, 4 categorías nuevas, 12 compras y las existencias declaradas | Sembrado que escribe con los servicios de la aplicación, no en la base | Pendiente |
+| 3 | Claude Code, misma sesión | Pruebas / QA | `tests/test_sembrar_demostracion.py` (57 pruebas, incluidas las 46 fichas del archivo real) y suites de catálogo, arquitectura, dashboard y reportes | En verde | — |
+| 4 | Claude Code, misma sesión | Pruebas / QA | Verificación en el navegador y en PostgreSQL de lo sembrado | Cifras de pantalla iguales a las de la base | — |
+
+### Decisiones de criterio
+
+- **Las compras se confirman; no se escribe el costo ni las existencias.** Habría sido más corto un `INSERT` en `historial_costo`, pero entonces las cifras de pantalla no demostrarían nada: lo que se ve sale de `confirmacion.confirmar`, igual que en producción (RN-02, RN-12). Una prueba lee el archivo del sembrador y falla si aparece `HistorialCosto(`, `costo_habitual =` o `producto.existencias =`.
+- **Las existencias vuelven a su cifra con una salida de almacén.** Las compras solo suman, y sumarlas habría borrado el cuadro de reabastecimiento del dashboard. La salida (RF-13) es cómo se descarga el inventario de verdad; el archivo declara el conteo que debe quedar.
+- **Cuatro categorías nuevas y tres reclasificaciones.** «Adhesivos y selladores», «Fijaciones», «Jardinería y riego» y «Seguridad»; el sellador acrílico y el pegamento de PVC salieron de «Pinturas» y «Herramientas», y los clavos, de «Herramientas». La categoría del archivo manda sobre la que el producto tenía: parte del pedido era arreglar lo mal clasificado.
+- **FON-005 (clavos) está desactivado y no se le compró nada.** Reactivar un producto es decisión de quien lleva el catálogo (RN-08), así que el sembrado lo enumera en su resumen en lugar de reactivarlo por su cuenta. Su ficha sí quedó completa.
+- **Tres compras por producto, repartidas de septiembre a diciembre.** La primera fija el costo habitual y las dos siguientes producen la variación; siete llegan en promoción, que queda en el historial sin sustituir el costo habitual (RN-14).
+- **La fecha de cada variación es la de su registro, no la de la factura.** `historial_costo.fecha` la pone el servidor al confirmar (`services/costos`), y el sembrado no la reescribe: en la base, las 135 compras sembradas se registraron el 13 de diciembre, aunque sus facturas van de septiembre a diciembre. Pendiente de la dirección si para la demostración interesa repartir también esas fechas.
+
+### Evidencia (salidas reales)
+
+- Sembrado: el primer intento se detuvo en la primera compra con `DatoNoValido: Ese producto no existe o está desactivado` (FON-005). Tras omitir los desactivados: **«12 compras confirmadas con 135 líneas (0 ya estaban registradas) y 45 salidas de almacén. Desactivados, así que no se les compró nada: FON-005»** (las 4 categorías y las 46 fichas las había escrito ya el intento anterior).
+- Idempotencia, ejecutado dentro del contenedor tras reconstruirlo: **«0 categorías creadas, 0 fichas completadas, 0 compras confirmadas con 0 líneas (12 ya estaban registradas) y 0 salidas de almacén»**.
+- PostgreSQL (`docker compose exec db psql`): `historial_costo` pasó de 29 a **164 filas**, de las cuales **162 son variaciones visibles** y **13 promociones**; **45 de 46 productos** con costo habitual (falta el desactivado); inversión por proveedor: TUBOTEC, S.A. 4139.77, Mayoreo Ferretero, S.A. 3441.85, Pinturas del Istmo (ficticio) 3128.11, Distribuidora Ficticia Andina 2446.98.
+- Navegador (`http://127.0.0.1:8080`, backend reconstruido): dashboard con 45 productos activos, 26 disponibles, 15 por reabastecer, 4 agotados, 4 proveedores y 17 facturas; «Inversión por proveedor» con los cuatro proveedores y las mismas cifras de la base; «Variaciones de costo recientes» con porcentajes y una promoción. Reporte de variaciones: **162 variaciones**, con su filtro de producto y de proveedor poblado. Reporte de inventario: los 46 productos con categoría y costo habitual, y el filtro de categoría con las nueve categorías.
+- Exportación con el volumen nuevo (RF-48, con la sesión administrativa por `curl`): `GET /reportes/variaciones-costo/exportar` devolvió `200` en los dos formatos; el Excel trae **162 filas de datos** y «Registros exportados: 162», y el PDF **8 páginas** con el encabezado repetido. Es la primera vez que la exportación se prueba con un reporte de varias páginas.
+- Pruebas: `tests/test_sembrar_demostracion.py` → **`57 passed in 9.84s`**; `test_sembrar_catalogo.py` + `test_arquitectura.py` + `test_dashboard_api.py` + `test_reportes_api.py` → **`47 passed in 45.90s`**.
+- Suite completa del backend: la primera corrida dio **`2 failed, 813 passed in 367.28s`**, con un fallo nuevo en `tests/test_inventario.py::test_reconciliacion_tras_una_secuencia_mixta` (línea 381, la aserción de que los movimientos se listan del más reciente al más antiguo). **No se reproduce**: ese test pasa solo (**`1 passed in 5.09s`**), con todo su archivo (**`40 passed in 28.12s`**) y dentro de la suite completa corrida sobre una base propia, `sira_side_test` (**`3 failed, 812 passed in 411.14s`**). No se tocó ni la prueba ni el servicio de inventario.
+- Dos corridas de pytest a la vez sobre la misma base **se pisan**: repetir la suite sobre `sira_test` mientras otra sesión la usaba dio **`7 failed, 760 passed, 48 errors in 391.79s`**, con `DeadlockDetected` y `duplicate key … uq_cuenta_acceso_identificador`. El `TRUNCATE … RESTART IDENTITY` de una corrida reinicia la secuencia de `movimiento_inventario` de la otra, que es justamente lo que dejaría los identificadores fuera de orden en esa aserción. Queda como la explicación más probable del fallo de la primera corrida, no comprobada sobre aquella ejecución.
+- De los 3 fallos de la corrida aislada, uno es el **defecto preexistente ya declarado** (`test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion`, validación monetaria del commit `f994e57`) y los otros dos (`test_entradas_api.py::test_quitar_el_producto_asociado_no_lo_vuelve_a_poner` y `test_reportes_api.py::test_el_reporte_de_facturas_no_lista_las_canceladas_salvo_que_se_pidan`) vienen de un cambio **en curso** sobre facturas canceladas y entradas que se estaba editando en el árbol de trabajo mientras corría la suite: la traza muestra el cuerpo nuevo de la prueba bajo el nombre antiguo. Ninguno procede del sembrado de demostración.
+
+### Observaciones
+
+- Los datos sembrados son **ficticios** y así lo dice el propio `app/datos/demostracion.json`. No provienen de facturas reales ni de un inventario real, y el README advierte de no ejecutar el sembrado sobre una instalación en uso.
+- El sembrado **sí escribe** en la base de datos de desarrollo: 12 facturas confirmadas, 135 movimientos de entrada, 45 salidas y sus registros de auditoría, firmados por la cuenta administrativa.
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.
+
+## 2026-12-13 — Issue 08: facturas canceladas, descuento en 0 y la asociación de productos reconocidos
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Pedido de la dirección del proyecto:** «En las entradas de inventario, cuando se detecta el producto que coincide con uno ya registrado, entonces no pongas "elegir": ya el sistema lo reconoce, no lo tiene que volver a confirmar el usuario; él lo podrá cambiar. Deben aparecer las facturas canceladas. Si no hay dato de descuento, colócalo en 0».
+
+| # | Agente / herramienta | Rol (AGENTS §11) | Tarea | Resultado | Revisión humana |
+|---|---|---|---|---|---|
+| 1 | Claude Code (Claude Opus 5), sesión principal | Análisis | Reproducir en la aplicación en qué caso una línea reconocida sigue pidiendo «Elegir» | Entrada n.º 19, línea 7: coincidencia `EXACTA` por código del proveedor sin asociar, porque el proveedor está solo sugerido | — |
+| 2 | Claude Code, misma sesión | Desarrollo | Unificar el proveedor con el que se buscan los códigos; listar las canceladas; mostrar 0 cuando no hay descuento | `entradas.proveedor_efectivo`, filtro de estado sin exclusión por omisión y tres pantallas con el descuento en 0 | Pendiente |
+| 3 | Claude Code, misma sesión | Pruebas / QA | Suites de entradas, facturas, confirmación, reportes y dashboard; pruebas del frontend de entradas y facturas | En verde salvo el fallo preexistente de `test_facturas_api.py` | — |
+
+### Decisiones de criterio
+
+- **Asociar al consultar la revisión se probó y se descartó.** Es lo que haría falta para que una entrada ya leída deje de pedir «Elegir», pero rompe seis pruebas que fijan lo contrario: quitar el producto de una línea (`producto_id: null`) y quitar el proveedor preseleccionado son decisiones que se respetan, y una escritura en cada consulta las deshacía. Así que la asociación se queda donde estaba —al leer el documento y al elegir el proveedor— y lo que se corrigió es el criterio con el que busca: ahora mira el mismo proveedor que la pantalla de revisión, incluido el sugerido por coincidencia exacta. Para que una entrada **ya leída** aplique lo que el catálogo reconoce hoy hace falta elegir su proveedor o volver a leer el documento; distinguir «nunca se tocó» de «lo quitaron a propósito» exigiría una columna nueva y una migración, y eso no se hizo por iniciativa propia.
+- **El descuento en 0 es de presentación, no del contrato de extracción.** Para la IA, un dato ausente sigue siendo `null` y nunca cero (PRD §8.1, AGENTS §5): lo que cambia es que la pantalla deja de decir «Sin dato» donde el cálculo del costo neto ya trataba la ausencia como 0 (RN-12).
+- **Las canceladas se listan en el módulo y en el reporte a la vez.** CP-19 exige que el reporte de facturas y el módulo den el mismo resultado, así que el cambio es uno solo, en `repositories/facturas`. Los importes del dashboard no cambian: `repositories/indicadores` suma únicamente facturas confirmadas.
+
+### Evidencia (salidas reales)
+
+- Reproducción del caso, con la sesión administrativa (`GET /api/v1/entradas/19`): línea 7 «PIQUETA TRUPER…» con `tipo: EXACTA`, `sugerido: GEN-019`, `motivo: código del proveedor` y `producto: None`; en la pantalla, el botón «Elegir el producto de la línea 7».
+- Intento de asociar al consultar la revisión: **`13 failed, 108 passed, 23 errors in 148.44s`**, incluidas `test_quitar_el_producto_asociado_no_lo_vuelve_a_poner` y `test_quitar_el_proveedor_preseleccionado_no_lo_vuelve_a_poner`. Se revirtió.
+- Tras revertirlo: `tests/test_entradas_api.py` + `tests/test_facturas_api.py` → **`1 failed, 82 passed in 76.75s`**, y el único fallo es el preexistente `test_el_documento_se_visualiza_y_se_descarga_con_sesion` (validación monetaria, commit `f994e57`, ya declarado en `specs/acceptance-criteria.md`).
+- `tests/test_reportes_api.py` + `tests/test_dashboard_api.py` → **`36 passed in 44.24s`**.
+- Frontend: `npx tsc --noEmit` sin salida y `npx vitest run src/features/facturas src/features/entradas` → **`Test Files 9 passed (9)`, `Tests 122 passed (122)`**.
+
+### Observaciones
+
+- No se hicieron commits, push, Pull Request ni merge, y la issue no se cerró.

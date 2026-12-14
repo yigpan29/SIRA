@@ -34,6 +34,7 @@ from app.models.entrada import Entrada
 from app.models.entrada_detalle import EntradaDetalle
 from app.models.enums import (
     EstadoEntrada,
+    EstadoExistencias,
     EstadoFactura,
     OrigenEntrada,
     TipoCosto,
@@ -257,6 +258,11 @@ class LineaAplicada:
     cantidad_base: Decimal
     existencias_anterior: Decimal
     existencias_posterior: Decimal
+    # Estado de existencias antes y después de la entrada, los dos de `services/reorden`.
+    # Si cambian, la confirmación acaba de resolver —o de cambiar de nivel— la alerta del
+    # producto, y la pantalla lo dice (RF-08, RN-22, RN-24, CP-14).
+    estado_anterior: EstadoExistencias
+    estado_posterior: EstadoExistencias
     costo_neto: Decimal
     tipo_costo: TipoCosto
     variacion: costos.Variacion
@@ -468,6 +474,8 @@ def _confirmar(bd: Session, entrada_id: int, actor_id: int) -> ResultadoConfirma
                 cantidad_base=cantidad_base,
                 existencias_anterior=movimiento.existencias_anterior,
                 existencias_posterior=movimiento.existencias_posterior,
+                estado_anterior=movimiento.estado_anterior,
+                estado_posterior=movimiento.estado_existencias,
                 costo_neto=costo_neto,
                 tipo_costo=detalle.tipo_costo,
                 variacion=costos.comparar(anterior, costo_neto, tipo=detalle.tipo_costo),

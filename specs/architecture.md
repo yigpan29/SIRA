@@ -297,3 +297,117 @@ La issue 07 **no añade capa ni módulo**: amplía el lado de consulta del servi
 - **`api/presentacion.variacion_salida(...)`** es la única traducción de una `Variacion` al contrato de la API. La consumen la revisión de una entrada, el comparador de un producto y el historial: tres pantallas, una aritmética (AGENTS §5). Vive en la capa de API y no en el contrato porque `app.schemas` no puede importar servicios ni `app.services` importar contratos; la API es la única capa que ve a las dos, y `tests/test_arquitectura.py` lo comprueba.
 - **`schemas/costos.py`** existe porque sus contratos mezclan producto, proveedor y factura y no caben en ninguno de los tres. Importa de `facturas`, que importa de `entradas`, que importa de `productos`: queda como hoja del grafo y no introduce un ciclo.
 - **Frontend:** `features/productos/HistorialCostos.tsx`, la sección «Variaciones de costo» de la ficha del producto. Reutiliza `InsigniaVariacion`, `InsigniaPromocion` y `presentacionCosto` de la revisión de entradas: la misma variación se lee igual en las dos pantallas. No recalcula nada; la variación y el porcentaje llegan del backend.
+
+### Dashboard, alertas y reportes (issue 08)
+
+La issue 08 es sobre todo **consulta**, y no añade ninguna regla de negocio nueva: reutiliza
+la función única de reorden y la amplía con dos expresiones SQL.
+
+- **Sin migración.** Las alertas no son registros: se calculan al consultar (PRD §9), y el
+  estado de reorden es una expresión sobre `producto.existencias` y `producto.punto_reorden`.
+  No hay tabla de alertas, ni columna de estado, ni tareas programadas.
+- **`services/reorden.py`** sigue siendo el único sitio donde se decide
+  AGOTADO / REABASTECER / DISPONIBLE / INACTIVO (RN-25). Gana `condicion_con_alerta()` —los
+  productos activos que requieren atención— y `deficit_relativo()` —cuánto falta para el
+  punto de reorden, en proporción—, que es lo que ordena las alertas por urgencia sin
+  comparar cantidades de productos distintos.
+- **`services/alertas.py`** (nuevo, solo lectura) traduce esa condición a alertas:
+  `contar(bd)` y `vigentes(bd, limite=…)`, con el nivel (`CRITICA` para agotado,
+  `ADVERTENCIA` para el punto de reorden o por debajo) y el faltante. No guarda nada, no
+  deduplica nada —la identidad de una alerta es su producto (RN-23)— y no «resuelve» nada: al
+  dejar de cumplirse la condición, la alerta desaparece (RN-24).
+- **`services/dashboard.py`** (nuevo) **compone y no calcula**: pide los conteos al
+  repositorio de indicadores, las alertas a `services/alertas`, las facturas a
+  `services/facturas` y las variaciones a `services/costos`. Si algún día una cifra del
+  dashboard no cuadrara con su módulo, sería un error, no una regla distinta.
+- **`repositories/indicadores.py`** (nuevo) agrega los conteos en **una sola** consulta
+  (`count() FILTER (WHERE …)`). Recibe las condiciones como argumento porque un repositorio
+  no puede importar servicios (regla de capas); quien las pasa es el servicio de dashboard,
+  con las de `services/reorden`.
+- **`api/presentacion.py`** crece con las traducciones compartidas que esta issue necesita en
+  más de un sitio: `producto_resumen`, `factura_resumen`, `costo_historico`, `alerta_salida` y
+  `alertas_salida`. Los routers de productos, facturas, dashboard y reportes las consumen, así
+  que el mismo registro se presenta igual en su módulo y en su reporte.
+- **Routers nuevos:** `api/v1/dashboard.py`, `api/v1/alertas.py` y `api/v1/reportes.py`. El de
+  reportes **no tiene servicio detrás**: cada reporte es la consulta de su módulo con los
+  filtros del PRD §5.9. Son tres rutas concretas en lugar de `/reportes/{tipo}` para que
+  FastAPI valide y documente los filtros de cada reporte; una prueba compara el conjunto de
+  rutas del OpenAPI para que no aparezca un cuarto reporte.
+- **Aviso de cambio de estado (RN-22):** `services/inventario.asentar` guarda el estado
+  **anterior** antes de mutar existencias y lo devuelve en `ResultadoMovimiento`;
+  `services/confirmacion` hace lo mismo por línea. La interfaz avisa con esos dos valores y no
+  vuelve a comparar nada con el umbral (RN-25).
+- **Frontend:** `features/dashboard` (la pantalla, la cinta de distribución, el gráfico de
+  reorden, la columna de importes de las facturas recientes y el eje de las variaciones de
+  costo; las escalas de los gráficos viven en `escalaReorden.ts` y `escalaGraficos.ts`, que se
+  prueban solas), `features/alertas` (el proveedor de alertas que alimenta la campana, dentro de la
+  ruta protegida porque `GET /alertas` es privado, y el texto del aviso de cambio de estado),
+  `features/reportes` (una pantalla con las tres pestañas) y `features/costos`
+  (`columnasVariacion`, las columnas de una variación de costo, compartidas por la ficha del
+  producto y el reporte). Los cuatro gráficos están hechos con CSS y aritmética en `BigInt`:
+  **no se añadió biblioteca de gráficos**, porque elegirla es una decisión pendiente de la
+  dirección del proyecto (AGENTS §13.4) y no hacía falta para resolver RF-04, RF-05 y RF-06.
+  Ninguno de ellos consulta nada aparte: todos dibujan los datos que ya traía
+  `GET /dashboard`, de modo que las barras y las cifras son del mismo instante.
+
+
+### Dashboard visual — revisión del 13 de diciembre de 2026
+
+El bloque principal conserva `GET /dashboard` y sus servicios. Un bloque independiente reutiliza `GET /entradas/conteos`. Cada consulta conserva carga, error y reintento donde corresponde; Actualizar renueva dashboard, campana y gráficos. Son consultas independientes: no se afirma una instantánea transaccional compartida entre estos endpoints. SVG y escalas existentes con BigInt, sin biblioteca nueva; las proporciones solo dibujan geometría, nunca deciden estado o costo. La clasificación normal/promocional siempre viene del backend.
+
+### Segunda revisión del dashboard (2026-12-13), a pedido de la dirección
+
+- **Las alertas llegan separadas por nivel.** `services/alertas.vigentes` acepta ahora un
+  `estado`, que es un filtro de la **misma** consulta y el mismo orden, y `services/dashboard`
+  la llama dos veces: `por_reabastecer` y `agotados`. La barra de un agotado siempre mide cero
+  y, con muchos, desplazaba del gráfico a los productos cuya barra dice algo; la pantalla
+  dibuja las barras de los primeros y enumera los segundos como fichas. `contar` sigue
+  contando todas, así que los contadores no cambian.
+- **`inversion_por_proveedor`** (RF-04) es una consulta agregada nueva en
+  `repositories/indicadores`: la suma de `factura.total` de las facturas **confirmadas**,
+  agrupada por proveedor y recortada a seis. Son las mismas facturas que ya cuenta
+  `contar_facturas_registradas`, sumadas en vez de contadas, de modo que no hay dos versiones
+  de la misma cifra. No hay regla nueva: el servicio de dashboard sigue sin calcular nada.
+- **Retirada «Evolución de costos» del dashboard.** Era el único bloque de la pantalla que
+  consultaba `GET /productos/{id}/costos` y `GET /productos?busqueda=…`, con selector de
+  producto y de tipo de costo: una pantalla de análisis dentro del panel. El historial completo
+  sigue estando en la ficha del producto (RF-43) y en el reporte de variaciones (RF-47), que es
+  donde el PRD lo pide; el dashboard conserva el eje de variaciones recientes (RF-04).
+
+### Exportación de los reportes a PDF y Excel (RF-48)
+
+- **`services/exportaciones.py`** (nuevo) arma el documento y **no consulta nada**: recibe el
+  título, las columnas con su tipo, las filas ya presentadas y el texto de los filtros, y
+  devuelve los bytes del PDF (`reportlab`) o del Excel (`openpyxl`). Es el único sitio donde
+  se decide cómo se ve un reporte exportado, de modo que los tres salen iguales.
+- **`api/exportaciones.py`** (nuevo, capa de API) traduce las filas de cada reporte a celdas y
+  declara sus columnas. Está en `api/` y no en `services/` porque es presentación: usa los
+  mismos esquemas de salida que el reporte en pantalla (`api/presentacion`), y por eso un PDF
+  no puede decir de un registro algo distinto de su módulo.
+- **Las rutas no son nuevas funciones.** `api/v1/reportes.py` añade un segundo decorador
+  `@router.get(".../exportar")` a cada reporte: misma función, mismos filtros, mismas
+  validaciones, y la única diferencia es que la exportación consulta sin paginación
+  (`por_pagina=None`). Escribir tres rutas aparte habría duplicado los filtros de cada reporte,
+  que es justo lo que AGENTS §5 prohíbe.
+- **Dependencias:** `reportlab` y `openpyxl` en producción, exigidas por RF-48 (tablas
+  multipágina y formatos numéricos de hoja de cálculo); `pypdf` solo en las pruebas, para leer
+  el texto y las páginas del PDF generado y no dar por buena una descarga sin mirarla.
+
+### Datos de demostración (`app/sembrar_demostracion.py`)
+
+- **Es un ejecutable de línea de órdenes, no una capa.** Como `sembrar_cuenta` y
+  `sembrar_catalogo`, vive en `app/` y **solo llama a servicios**: `catalogos.crear_categoria`,
+  `productos.actualizar`, `borradores.crear_manual`, `confirmacion.confirmar` e
+  `inventario.registrar_salida`. No escribe en `producto.existencias`, en `costo_habitual` ni
+  en `historial_costo`: esas tres cosas siguen teniendo un único autor (AGENTS §5), y una
+  prueba lee el propio archivo para comprobarlo.
+- **Las existencias y los costos que se ven en pantalla provienen de compras confirmadas.**
+  Las compras se registran como entradas manuales con factura (RF-31) y se confirman, que es
+  lo único que mueve inventario y escribe costos (RN-02, RN-12). La cifra final de existencias
+  se alcanza con una salida de almacén (RF-13), no forzando la columna.
+- **Idempotente por la regla del negocio, no por una marca propia:** una factura ya registrada
+  para ese proveedor se omite (RN-06). Un producto desactivado no se compra ni se reactiva
+  (RN-08): reactivarlo es una decisión de quien lleva el catálogo.
+- **Los datos son ficticios y el archivo lo dice** (`app/datos/demostracion.json`). Son datos
+  de demostración, no funcionalidad simulada: nada de lo que muestran las pantallas está
+  escrito a mano; lo calculan los servicios a partir de estas compras (PRD §16).

@@ -1,0 +1,10 @@
+.contenedor { position: relative; }
+.opciones { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(290px, 85vw); background: var(--papel); border: 1px solid var(--linea); border-radius: 9px; box-shadow: var(--sombra-flotante); padding: 6px; }
+.opciones > p { color: var(--tinta); font-family: var(--fuente-rotulo); font-size: 14px; font-weight: 600; margin: 0; padding: 10px 10px 8px; }
+.opciones > button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 10px; border: none; border-radius: 5px; background: transparent; color: var(--azul-calco); cursor: pointer; font: inherit; }
+.opciones > button:hover { background: var(--azul-calco-tenue); }
+.opciones strong { display: block; color: var(--tinta); font-size: 14px; font-weight: 600; }
+.opciones small { display: block; color: var(--grafito-suave); font-size: 12px; margin-top: 3px; }
+.alcance { display: block; padding: 10px; border-top: 1px solid var(--linea-suave); color: var(--grafito-suave); font-size: 12px; line-height: 1.5; }
+.estado { display: block; position: absolute; right: 0; top: calc(100% + 4px); font-size: 12px; color: var(--grafito-suave); white-space: nowrap; }
+@media (max-width: 480px) { .opciones { right: auto; left: 0; } .estado { right: auto; left: 0; } }

@@ -521,6 +521,36 @@ def totales_manual(entrada: Entrada) -> costos.Totales | None:
     )
 
 
+def proveedor_efectivo(
+    bd: Session,
+    entrada: Entrada,
+    coincidencia: coincidencias.CoincidenciaProveedor | None = None,
+) -> int | None:
+    """Con qué proveedor se buscan los códigos de producto de una entrada.
+
+    El proveedor elegido manda sobre el sugerido. Primero el de la entrada, que es la
+    decisión de la persona (RF-28): mientras la entrada es un borrador la factura todavía
+    no lo tiene —se le asigna al confirmar—, así que mirar solo ahí dejaba sin efecto
+    elegir el proveedor a mano, que es precisamente lo que hay que hacer cuando la IA leyó
+    mal el RUC. Si nadie ha elegido, vale la coincidencia exacta del catálogo.
+
+    Lo usan la revisión y la asociación de productos reconocidos, para que las dos miren
+    el mismo proveedor: con un criterio distinto, la pantalla encontraba por código un
+    producto que la asociación no asociaba, y volvía a pedir que lo eligieran."""
+    if entrada.proveedor_id is not None:
+        return entrada.proveedor_id
+    if entrada.factura is not None and entrada.factura.proveedor_id is not None:
+        return entrada.factura.proveedor_id
+    if coincidencia is None:
+        extraida = ExtraccionFactura.model_validate(
+            (entrada.extraccion or {}).get("datos") or {}
+        )
+        coincidencia = coincidencias.identificar_proveedor(bd, extraida)
+    if coincidencia.proveedor is not None:
+        return coincidencia.proveedor.id
+    return None
+
+
 def revisar(bd: Session, entrada: Entrada) -> Revision:
     """Construye la vista de revisión: coincidencias de catálogo, avisos y conciliación.
 
@@ -530,16 +560,7 @@ def revisar(bd: Session, entrada: Entrada) -> Revision:
     extraida = ExtraccionFactura.model_validate((entrada.extraccion or {}).get("datos") or {})
     proveedor = coincidencias.identificar_proveedor(bd, extraida)
     leido = extraida.proveedor
-    # El proveedor elegido manda sobre el sugerido al buscar los códigos de producto.
-    # Primero el de la entrada, que es la decisión de la persona (RF-28): mientras la
-    # entrada es un borrador la factura todavía no lo tiene —se le asigna al confirmar—,
-    # así que mirar solo ahí dejaba sin efecto elegir el proveedor a mano, que es
-    # precisamente lo que hay que hacer cuando la IA leyó mal el RUC.
-    proveedor_id = entrada.proveedor_id
-    if proveedor_id is None and factura is not None:
-        proveedor_id = factura.proveedor_id
-    if proveedor_id is None and proveedor.proveedor is not None:
-        proveedor_id = proveedor.proveedor.id
+    proveedor_id = proveedor_efectivo(bd, entrada, proveedor)
 
     previstos = codigos_previstos(bd, entrada) if entrada.estado in EDITABLES else {}
     lineas = [
@@ -1017,15 +1038,24 @@ def asociar_productos_reconocidos(
 
     Se llama al leer el documento y al elegir el proveedor a mano (`services/borradores`),
     que es justo cuando aparecen los códigos de ese proveedor; nunca al consultar la
-    revisión, porque entonces deshacer una asociación sería imposible.
+    revisión, porque entonces deshacer una asociación sería imposible: quitar el producto
+    de una línea es una decisión que se respeta (`producto_id: null`, RF-28).
 
     Devuelve cuántas líneas quedaron asociadas, para la auditoría de la lectura."""
     asociadas = 0
+    # Con una propuesta de proveedor nuevo, los códigos del proveedor que el catálogo
+    # sugiere no valen para asociar: la persona ya dijo que la factura es de otro. La
+    # revisión los sigue mostrando como pista, pero mostrar no es escribir.
+    proveedor_id = (
+        None
+        if entrada.proveedor_id is None and entrada.proveedor_nuevo is not None
+        else proveedor_efectivo(bd, entrada)
+    )
     for detalle in lineas:
         if detalle.producto_id is not None or detalle.producto_nuevo is not None:
             continue
         coincidencia = coincidencias.identificar_producto(
-            bd, _linea_de(detalle), entrada.proveedor_id
+            bd, _linea_de(detalle), proveedor_id
         )
         producto = coincidencia.producto
         if coincidencia.tipo is not coincidencias.TipoCoincidencia.EXACTA:

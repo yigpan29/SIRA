@@ -1,0 +1,13 @@
+.selector { width: 100%; min-height: 36px; padding: 7px 30px 7px 10px; border: 1px solid var(--linea-fuerte); border-radius: 6px; background: var(--papel); color: var(--tinta); font: inherit; font-size: 13px; }
+.barras { display: grid; gap: 10px; padding-top: 8px; }
+.filaEntrada { display: grid; grid-template-columns: minmax(95px, 1fr) minmax(50px, 1.7fr) 28px; align-items: center; gap: 12px; position: relative; color: var(--grafito); font-size: 13px; text-decoration: none; padding: 5px 0; }
+.filaEntrada strong { text-align: right; font-variant-numeric: tabular-nums; }
+.pista { height: 14px; border-radius: 3px; background: var(--papel-tenue); overflow: hidden; }
+.barraEntrada { height: 100%; display: block; background: var(--grafito-suave); border-radius: 3px; }
+.barraEntrada[data-estado='CONFIRMADA'] { background: var(--verde-conforme); }
+.barraEntrada[data-estado='PENDIENTE_REVISION'] { background: var(--ambar-borde); }
+.barraEntrada[data-estado='PROCESANDO'] { background: var(--azul-calco); }
+.filaEntrada a { color: inherit; text-decoration: none; }
+.filaEntrada a:hover { text-decoration: underline; color: var(--azul-calco); }
+.vacio { min-height: 160px; display: grid; align-content: center; color: var(--grafito-suave); font-size: 14px; max-width: 60ch; }
+@media (max-width: 480px) { .filaEntrada { gap: 8px; } }

@@ -59,7 +59,15 @@ class ResultadoMovimiento:
     cantidad: Decimal
     existencias_anterior: Decimal
     existencias_posterior: Decimal
+    # Estado antes y después del movimiento, los dos calculados por `services/reorden`.
+    # Si cambian, el movimiento acaba de generar o de resolver una alerta y la interfaz lo
+    # dice (RF-08, RN-22, RN-24); el frontend no compara existencias con el umbral (RN-25).
+    estado_anterior: EstadoExistencias
     estado_existencias: EstadoExistencias
+
+    @property
+    def cambio_de_estado(self) -> bool:
+        return self.estado_anterior is not self.estado_existencias
 
 
 def bloquear_producto(bd: Session, producto_id: int) -> Producto:
@@ -88,6 +96,9 @@ def asentar(
     El producto debe venir bloqueado por `bloquear_producto` (o recién creado en esta
     misma transacción, que es su primer movimiento)."""
     anterior: Decimal = producto.existencias
+    # El estado de antes se calcula antes de mover nada: después, `producto.existencias`
+    # ya es el nuevo saldo y no habría con qué comparar (RN-22).
+    estado_anterior = reorden.estado_de(anterior, producto.punto_reorden, producto.activo)
     posterior = anterior + cantidad
     if posterior < CERO:
         raise ExistenciasInsuficientes(anterior)
@@ -127,6 +138,7 @@ def asentar(
         cantidad=cantidad,
         existencias_anterior=anterior,
         existencias_posterior=posterior,
+        estado_anterior=estado_anterior,
         estado_existencias=reorden.estado_de_producto(producto),
     )
 

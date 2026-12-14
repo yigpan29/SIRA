@@ -295,3 +295,91 @@ Verificado el 2026-12-12 contra la pila completa en Docker (`db`, `backend`, `fr
 **Fuera de alcance, declarado:** la segunda frase de RN-19 —al revertir una entrada, recuperar el último costo normal no revertido— no está implementada, porque la reversión de una entrada confirmada (RF-35) es complementaria y no se pidió en esta issue. La columna `historial_costo.estado` ya tiene el valor `REVERTIDO` previsto para cuando se aborde; hoy todas las filas son `VIGENTE`.
 
 **Decisión de la dirección del proyecto (2026-12-12), resuelta.** Sobre «si el costo no cambia, evitar generar registros de variación innecesarios»: **se mantiene el registro de todas las compras** —forman parte del historial de entradas y de `historial_costo`, donde consta lo que se pagó de verdad (RF-43, RN-17)— **y el historial de variaciones lista únicamente los cambios de precio**, con costo anterior, costo nuevo, diferencia, fecha y proveedor. No se duplica nada: la lista se arma leyendo los registros de compra que ya existen, filtrados por `costo_anterior IS NULL OR costo_anterior <> costo_nuevo`. La primera compra sí aparece, porque es la que explica de dónde salió el costo habitual con el que se comparan todas las demás (RN-15).
+
+---
+
+## Issue 08 — Dashboard, puntos de reorden, alertas y reportes (RF-03 a RF-08, RF-45 a RF-47)
+
+**Rama:** `issue-08-dashboard-alertas-reportes` · **Verificado el 2026-12-13** contra la aplicación en `http://127.0.0.1:8080` (Docker Compose, imágenes reconstruidas) y la base `sira` en PostgreSQL 17.
+
+**Sin migración.** Las alertas y el estado de reorden se calculan en la consulta (PRD §9); no hay estructura nueva que versionar.
+
+| Criterio | Verificación y evidencia | Estado |
+|---|---|---|
+| El dashboard muestra indicadores generales correctos (RF-03) | **Navegador:** 32 productos activos (18 disponibles, 10 por reabastecer, 4 agotados), 3 proveedores activos, 4 facturas registradas. **PostgreSQL**, misma hora: `count(*) FILTER…` sobre `producto` → `activos 32 / disponibles 18 / reabastecer 10 / agotados 4 / inactivos 1`; `proveedor WHERE activo` → 3; `factura WHERE estado='CONFIRMADA'` → 4. Coinciden exactamente (CP-19) | Cumplido |
+| Facturas recientes y variaciones recientes en el dashboard (RF-04) | **Navegador:** las 4 facturas registradas (T-00981 $21.94, 0000435162 $338.51, 0000431195 $137.92, 0000429651 $385.94), cada una enlazada a su documento, y las 5 últimas variaciones con su producto, proveedor, costo y sentido («Baja −5.37 %», «Sube +4.92 %», «Primer costo») | Cumplido |
+| Gráficos de los registros recientes del dashboard (RF-04) | **Navegador + PostgreSQL:** las reglas de las facturas miden 5.684 %, 87.71 %, 35.736 % y 100 %, que son 21.94, 338.51, 137.92 y 385.94 sobre 385.94 (los cuatro totales de `factura` con estado `CONFIRMADA`; el borrador 0000039644 no entra). El eje de variaciones dibuja −5.37 % a la izquierda (50 %, la mayor de la serie), +4.92 % y +4.57 % a la derecha (45.81 % y 42.551 %), y las dos filas sin costo anterior en `historial_costo` no dibujan barra y dicen «N/D» | Cumplido |
+| Gráfico de distribución de productos según estado (RF-05) | **Navegador:** cinta con tres tramos proporcionales —18 / 10 / 4— y leyenda «Disponible 18 56 %», «Por reabastecer 10 31 %», «Agotado 4 13 %». Cada tramo abre Productos con ese estado filtrado | Cumplido |
+| Gráfico comparativo de existencias frente al punto de reorden (RF-06) | **Navegador:** un carril por producto con la marca del punto de reorden en el mismo sitio y las cifras al lado («0 de 40 und», «1 de 9 und», «35 de 50 und»). Las cifras y el estado acompañan siempre al gráfico | Cumplido |
+| Lista de productos que requieren reabastecimiento (RF-07) | **Navegador:** es el mismo bloque, ordenado por urgencia (los 4 agotados primero, luego los que están más lejos de su umbral), cada renglón enlazado a la ficha del producto, y «Ver los 14 productos que requieren atención» cuando hay más de los mostrados | Cumplido |
+| Navegación desde los indicadores con los filtros aplicados (RF-03, RF-04) | **Navegador:** cada renglón del recuento es un enlace (`/productos`, `/productos?existencias=DISPONIBLE`, `…=REABASTECER`, `…=AGOTADO`, `/proveedores`, `/facturas`); los contadores de la tarjeta de reabastecimiento llevan a los listados filtrados y «Ver el reporte» a `/reportes?tipo=variaciones` | Cumplido |
+| El estado se evalúa según el punto de reorden (RN-21, PRD §6.3) | **Pruebas:** `test_reorden.py` (22) incluye el ejemplo del PRD §6.3 y los límites; `test_alertas.py` (16) recorre el ciclo. **Navegador:** Martillo de uña con 14 und y punto 5 → Disponible; con 4 → Por reabastecer; con 0 → Agotado en los productos sembrados | Cumplido |
+| Alertas automáticas de reabastecimiento y críticas de agotados (RF-08, RN-21) | **Navegador:** la campana muestra «14 vigentes», con nivel **Crítica** para los 4 agotados y **Advertencia** para los 10 por reabastecer, cada uno con icono y texto. **PostgreSQL:** 4 + 10 = 14 | Cumplido |
+| Contador de la campana y acceso al producto desde la alerta | **Navegador:** el contador es el total vigente (no la longitud de la lista mostrada); el pie dice «Se muestran las N más urgentes de M» y cada alerta abre `/productos/{id}` | Cumplido |
+| Se notifica cuando una entrada, salida o ajuste cambia el estado (RN-22) | **Navegador, ciclo completo sobre HER-001 Martillo de uña (punto de reorden 5):** salida de 10 und → avisos «Salida registrada» y «**Martillo de uña 16 oz está en su punto de reorden o por debajo** — Requiere reabastecimiento: su alerta ya aparece en la campana», y la campana pasó de **14 a 15**. **PostgreSQL:** movimiento `SALIDA −10.0000`, `14.0000 → 4.0000` | Cumplido |
+| Las alertas se resuelven automáticamente al superar el punto de reorden (RN-24) | **Navegador, mismo ciclo:** ajuste por conteo a 14 und → avisos «Ajuste registrado» y «**Martillo de uña 16 oz superó su punto de reorden** — Su alerta de reabastecimiento se resolvió y sale de la campana», y la campana volvió a **14**. **PostgreSQL:** movimiento `AJUSTE +10.0000`, `4.0000 → 14.0000`, `producto.existencias = 14.0000` | Cumplido |
+| No se generan alertas duplicadas (RN-23) | Una alerta no es un registro: su identidad es el producto y la consulta devuelve una fila por producto. Prueba dedicada en `test_alertas.py`: dos salidas seguidas sobre el mismo producto dejan **una** alerta | Cumplido |
+| Los productos desactivados no generan alertas (RN-26, CP-16) | **Pruebas:** `test_alertas.py` y `test_dashboard_api.py` comprueban que un producto agotado y desactivado no aparece en `/alertas` ni en `atencion`, y que no entra en la distribución | Cumplido |
+| Reporte de inventario y puntos de reorden (RF-45) | **Navegador:** `/reportes` → 33 productos (32 activos + 1 inactivo), con código, producto, categoría, existencias, punto de reorden, costo habitual y estado. Pestaña «Agotados» → **4 productos**, los mismos cuatro del dashboard y de la campana. **PostgreSQL:** 33 filas en `producto` | Cumplido |
+| Reporte de facturas registradas por proveedor, producto y período (RF-46) | **Navegador:** filtros de proveedor, producto y rango aplicados desde la barra; con «Distribuidora Ficticia Andina» → «0 facturas» y el mensaje que explica qué revisar, consistente con que las 4 facturas son de TUBOTEC | Cumplido |
+| Reporte de variaciones de costos (RF-47) | **Navegador:** 15 variaciones con fecha, producto, proveedor, origen (factura enlazada), costo anterior, costo por unidad base y variación; «N/D» y «Primer costo» donde no hay costo anterior (RN-13). **PostgreSQL:** `historial_costo` tiene 16 filas y 15 cumplen `costo_anterior IS NULL OR costo_anterior <> costo_nuevo` | Cumplido |
+| Los reportes son consistentes con los registros del sistema | Por construcción: cada reporte es la consulta de su módulo (`services/productos`, `services/facturas`, `services/costos`) y el estado lo calcula `services/reorden` (RN-25). **Pruebas:** `test_reportes_api.py` compara el reporte con el módulo y con el dashboard fila a fila | Cumplido |
+| Solo existen los tres reportes del PRD §5.9 | Prueba dedicada: compara el conjunto de rutas de `/api/openapi.json` con las tres esperadas; `/reportes/proveedores` → `404` | Cumplido |
+| El estado de reorden se calcula una sola vez (RN-25) | No hay umbral en el frontend: el estado, el nivel y el faltante llegan del backend. `test_arquitectura.py` sigue en verde y el filtro, el orden, la campana, el dashboard y los reportes consumen las expresiones de `services/reorden` | Cumplido |
+| Sin datos simulados | Con el catálogo vacío el dashboard invita a registrar productos en lugar de mostrar ceros; sin alertas, la tarjeta lo dice con texto. Prueba dedicada en `PaginaDashboard.test.tsx` | Cumplido |
+| Es solo consulta | Ninguna de las cinco rutas nuevas escribe: no hay `POST`, `PATCH` ni `DELETE` en dashboard, alertas ni reportes, y ninguna llama a servicios de escritura | Cumplido |
+
+**CP cubiertos:** CP-12 (producto que baja al punto de reorden), CP-13 (producto agotado), CP-14 (alerta que se resuelve al reponer), CP-16 (producto desactivado sin alerta), CP-19 (indicadores que coinciden con la base de datos).
+
+**Evidencia de pruebas automatizadas (salidas reales del 2026-12-13):**
+
+- Backend, suite completa: **`1 failed, 740 passed in 360.38s`**. Las 50 pruebas nuevas de esta issue pasan: `test_alertas.py` 16, `test_dashboard_api.py` 14, `test_reportes_api.py` 18, más 2 añadidas a `test_reorden.py` (22 en total).
+- Frontend: **`Test Files 50 passed (50)`, `Tests 578 passed (578)`**; `npx tsc -b`, `oxlint` y `vite build` sin errores.
+
+**Defecto pre-existente, no introducido por esta issue y no corregido aquí:** `tests/test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion` falla con `422 {"detail":"Revisa el importe o descuento marcado en esta línea."}` desde el ayudante `confirmar_ok`. **Ya fallaba antes de tocar nada en esta rama** (ejecución inicial: `1 failed, 690 passed`): viene de la validación monetaria del commit `f994e57` (issue 06/07). Se escala a la dirección del proyecto para que se corrija donde corresponde.
+
+**Fuera de alcance, declarado:** no se añadieron predicciones de demanda, órdenes de compra automáticas ni notificaciones externas, por restricción expresa de la issue. **La exportación de reportes (RF-48) se declaró fuera de alcance en esta tabla y se implementó después, a pedido de la dirección del proyecto, en esta misma rama**; sus criterios y su evidencia están más abajo.
+
+
+### Exportación de los reportes a PDF y Excel (RF-48) — verificación del 13 de diciembre de 2026
+
+**A pedido de la dirección del proyecto**, después de haberse declarado fuera de alcance arriba. Verificado contra la aplicación en `http://127.0.0.1:8080` (Docker Compose, imágenes reconstruidas) y la base `sira` en PostgreSQL 17. **Sin migración.**
+
+| Criterio | Verificación y evidencia | Estado |
+|---|---|---|
+| Los reportes se exportan a PDF y a Excel (RF-48) | **Navegador:** en `/reportes` el botón «Exportar» abre un menú con «PDF — Documento listo para compartir» y «Excel — Hoja de cálculo con formato». Con la pestaña «Por reabastecer» activa, la opción PDF pidió `GET /api/v1/reportes/inventario/exportar?estado_existencias=REABASTECER&formato=pdf&zona_horaria=America%2FPanama` → `200 OK`, con `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="SIRA-inventario-20261213-213748.pdf"` y `Cache-Control: no-store` | Cumplido |
+| Se exportan todos los registros del filtro, no la página visible | **Navegador + API:** el reporte de inventario sin filtros muestra **20 de 46** en pantalla; el Excel descargado con los mismos parámetros (`pagina=1&por_pagina=20`) trae **46 filas de datos** y su cabecera dice «Registros exportados: 46» | Cumplido |
+| Se respetan los filtros seleccionados | **Navegador + PostgreSQL:** con `estado_existencias=REABASTECER` el PDF y el Excel traen **10 filas**, las mismas 10 de la pestaña y las mismas que `count(*)` sobre `producto` para ese estado. El PDF escribe el filtro en palabras: «Filtros aplicados: Estado: Por reabastecer» | Cumplido |
+| El PDF tiene diseño profesional, encabezado, fecha y tablas legibles | **Texto extraído del PDF generado:** encabezado «SIRA · Sistema de Inventario y Registro Automatizado» con «Generado: 13/12/2026 21:37:48 (America/Panama)», título del reporte, filtros, «10 registros exportados», la fila de encabezados («Código, Producto, Categoría, Existencias, Unidad, Costo habitual, Moneda, Punto de reorden, Estado») y el pie «SIRA \| Inventario y puntos de reorden \| 10 registros — Página 1». En apaisado; A3 cuando el reporte pasa de diez columnas. El encabezado se repite en cada página (`repeatRows=1`), comprobado en la prueba de 103 registros | Cumplido |
+| El Excel tiene encabezados, formatos numéricos y columnas organizadas | **Libro descargado:** `A1`–`A5` llevan SIRA, el título, la generación con su zona, los filtros y el recuento; la fila 7 son los encabezados, con `freeze_panes = A8` y autofiltro `A7:I17`. Las existencias son **números** con formato `#,##0.0000` (4, 8, 35), los importes `#,##0.00`, los porcentajes `+0.00%;-0.00%;0.00%` y las fechas `dd/mm/yyyy`. Anchos por columna y ajuste de texto | Cumplido |
+| Un dato ausente no se inventa (RN-13) | **Libro descargado:** los diez productos sin costo habitual escriben `N/D` en esa celda, nunca `0` | Cumplido |
+| El texto del catálogo no se convierte en fórmula | Prueba dedicada: un producto llamado `=SUM(1,2)` llega a la celda como **texto** (`data_type == 's'`) y conserva su nombre | Cumplido |
+| Un reporte sin filas sigue siendo un documento válido | Prueba dedicada sobre los tres reportes y los dos formatos: encabezados presentes y la frase «No se encontraron registros con los filtros aplicados» | Cumplido |
+| Los parámetros se validan y la descarga exige sesión | Prueba dedicada: `formato=csv` → `422`; `zona_horaria=NoExiste/Zona` → `422`; rangos invertidos → `422`; sin sesión, las tres rutas → `401` | Cumplido |
+| La exportación no inventa cifras distintas del reporte | Por construcción: cada ruta de exportación es **la misma función** del reporte, con los mismos filtros y las mismas traducciones (`api/presentacion`); solo cambia que consulta sin paginación | Cumplido |
+
+**Evidencia de pruebas automatizadas (salidas reales del 2026-12-13, posteriores a estos cambios):**
+
+- Backend, suite completa: **`1 failed, 757 passed in 351.55s`** (exit 0). Las 13 pruebas nuevas de `test_exportaciones_api.py` pasan, y `test_dashboard_api.py` pasa a 18 con las 4 nuevas del reabastecimiento separado y de la inversión por proveedor.
+- Frontend: **`Test Files 53 passed (53)`, `Tests 598 passed (598)`**; `tsc -b`, `oxlint` y `vite build` sin errores.
+- **El único fallo es el defecto pre-existente ya declarado arriba** (`test_facturas_api.py::test_el_documento_se_visualiza_y_se_descarga_con_sesion`, `422` de la validación monetaria del commit `f994e57`): ya fallaba antes de esta rama y sigue sin corregirse aquí.
+
+
+### Dashboard: lo reconocido se enseña como se puede medir (2026-12-13, decisión de la dirección)
+
+| Criterio | Verificación y evidencia | Estado |
+|---|---|---|
+| El gráfico de reabastecimiento dibuja los productos por reabastecer | **Navegador (`/dashboard`):** las cuatro barras visibles son las de TUBOTEC SCH40 C/C 4X20 NSF (1 de 9 und), Llave de paso 1/2 pulgada (2 de 10 und), Cemento blanco 40 kg (4 de 10 sco) y Codo PVC 1/2 pulgada (35 de 50 und); las cuatro con `data-estado="REABASTECER"`. Ninguna barra en cero | Cumplido |
+| Los agotados siguen estando, enumerados | **Navegador:** la lista «Productos agotados» trae las cuatro fichas —Bombillo LED 9 W, Cinta métrica 5 m, Mortero seco 40 kg, Sellador acrílico—, cada una enlazada a su ficha, más el contador «4 agotados» y el pie «Ver los 14 productos que requieren atención». **PostgreSQL:** 4 agotados y 10 por reabastecer | Cumplido |
+| Inversión por proveedor (RF-04) | **Navegador:** «TUBOTEC, S.A. $884.31» con barra al **100 %** y «Mayoreo Ferretero, S.A. $262.21» al **29.651 %** (262.21 / 884.31). **PostgreSQL**, misma hora: `sum(total)` de `factura` con estado `CONFIRMADA` agrupado por proveedor → `TUBOTEC, S.A. 884.31` y `Mayoreo Ferretero, S.A. 262.21`. Coinciden exactamente | Cumplido |
+| La «Evolución de costos» ya no está en el dashboard | **Navegador:** la tarjeta no aparece; el historial completo sigue en la ficha del producto (RF-43) y en `/reportes?tipo=variaciones` (RF-47). El dashboard conserva el eje de variaciones recientes (RF-04) | Cumplido |
+
+
+### Rediseño visual del dashboard — validación del 13 de diciembre de 2026
+
+- RF-03 a RF-08: se conservan origen de indicadores, estados, orden de atención, enlaces a detalle y actualización de campana. Dona con leyenda y enlaces; reorden con filtro local sobre los estados ya recibidos y cuatro alertas iniciales expandibles.
+- RF-04/RF-43: facturas y variaciones siguen visibles. Gráfico de evolución por producto/tipo, consulta del historial existente (hasta 30 registros con variación; no presenta las compras normales sin cambio como serie completa). Búsqueda del catálogo para explorar otros productos; N/D y cero diferenciados; moneda y unidad visibles.
+- Pruebas: `npm --prefix frontend test -- --maxWorkers=2` → **594 aprobadas, 52 archivos**; TypeScript y lint correctos. Incluye pruebas nuevas de filtros/enlaces de entradas, selección de tipo, búsqueda y conservación del producto elegido, N/D sin curva inventada, reintento de histórico, actualización de conteos y tooltip descartable con Escape.
+- Compilación/revisión manual: `docker compose up -d --build --no-deps frontend` correcto. Navegador con sesión real, curva normal del producto 45 ($4.12 → $4.10 → $3.88), filtro de reabastecimiento y móvil de 390 px sin desbordamiento. El tamaño de navegador se restauró al finalizar.
+- Reconciliación SQL real: activos 45 = disponibles 31 + reabastecer 10 + agotados 4; proveedores activos 4; facturas confirmadas 5. Entradas: confirmadas 7, canceladas 2, pendientes de revisión 1; coincide con lo observado en el navegador.
+- Sin migraciones ni cambios de reglas en backend. No se ejecutó suite backend en este rediseño de frontend. Revisión humana pendiente; sin commits ni operaciones remotas de Git.

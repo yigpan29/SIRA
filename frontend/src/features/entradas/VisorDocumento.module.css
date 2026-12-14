@@ -4,6 +4,8 @@
 
 .visor {
   display: grid;
+  min-width: 0;
+  margin: 0;
   border: 1px solid var(--linea);
   border-radius: var(--radio-tarjeta);
   background: var(--papel);
@@ -13,11 +15,13 @@
 .lamina {
   display: grid;
   place-items: center;
-  height: min(62vh, 34rem);
-  padding: var(--e-3);
+  height: clamp(25rem, 76vh, 52rem);
+  padding: 0;
   background: var(--cemento);
   /* El papel real nunca llega al borde del escritorio. */
   border-bottom: 1px solid var(--linea);
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* La hoja se ajusta al ancho y se recorre hacia abajo: cuanto más alto el recuadro, más
@@ -28,11 +32,136 @@
 }
 
 .imagen {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  display: block;
+  max-width: none;
+  height: auto;
+  flex: none;
   background: var(--papel);
   box-shadow: var(--sombra-flotante);
+}
+
+.visorImagen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-3);
+  padding: var(--e-2) var(--e-3);
+  border-bottom: 1px solid var(--linea);
+  background: var(--papel);
+}
+
+.controlZoom,
+.ajustes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+}
+
+.controlZoom {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+  padding: 2px;
+  background: var(--papel-tenue);
+}
+
+.controlZoom output {
+  min-width: 3.5rem;
+  text-align: center;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-s);
+  font-variant-numeric: tabular-nums;
+  color: var(--grafito);
+}
+
+.herramientas button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2);
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: var(--e-1) var(--e-2);
+  border: 1px solid transparent;
+  border-radius: var(--radio-control);
+  background: transparent;
+  color: var(--grafito-suave);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--duracion-corta), color var(--duracion-corta);
+}
+
+.herramientas button:hover:not(:disabled) {
+  background: var(--azul-calco-tenue);
+  color: var(--azul-calco-hundido);
+}
+
+.herramientas button:active:not(:disabled) {
+  background: var(--azul-calco-borde);
+}
+
+.herramientas button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.areaImagen {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--borde-control) var(--cemento);
+  cursor: grab;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+
+.areaImagen:focus-visible {
+  outline: 2px solid var(--azul-calco);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.mesaImagen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: var(--e-4);
+}
+
+.arrastrando {
+  cursor: grabbing;
+}
+
+.ayudaImagen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  padding: var(--e-2) var(--e-3);
+  border-top: 1px solid var(--linea);
+  background: var(--papel-tenue);
+  color: var(--grafito-suave);
+  font-size: var(--texto-2xs);
+}
+
+.ayudaImagen span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
 }
 
 .pdf {
@@ -65,6 +194,7 @@
   display: grid;
   gap: 1px;
   min-width: 0;
+  flex: 1 1 8rem;
 }
 
 .nombre {
@@ -93,8 +223,23 @@
   color: var(--azul-calco);
   font-size: var(--texto-s);
   font-weight: 600;
+  text-decoration: none;
 }
 
 .enlace:hover {
   color: var(--azul-calco-hundido);
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .lamina { height: 66vh; min-height: 22rem; }
+  .herramientas { gap: var(--e-1); padding: var(--e-2); }
+  .herramientas button { min-width: 2.5rem; min-height: 2.5rem; }
+  .ajustes button { gap: var(--e-1); padding-inline: var(--e-1); }
+  .controlZoom output { min-width: 3rem; }
+  .pie { padding: var(--e-3); }
+}
+
+@media (pointer: coarse) {
+  .ayudaImagen .ayudaRueda { display: none; }
 }

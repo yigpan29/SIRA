@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from app.models.enums import EstadoCosto, TipoCosto
 from app.schemas.comunes import Pagina
-from app.schemas.entradas import VariacionSalida
+from app.schemas.entradas import ProductoCandidato, VariacionSalida
 from app.schemas.facturas import FacturaBreve
 from app.schemas.proveedores import ProveedorBreve
 
@@ -37,6 +37,9 @@ class CostoHistoricoSalida(BaseModel):
     tipo: TipoCosto
     estado: EstadoCosto
     moneda: str
+    # Qué producto cambió de costo. En el historial de un producto es el de la pantalla;
+    # en el reporte de variaciones (RF-47) es lo que distingue una fila de otra.
+    producto: ProductoCandidato | None
     proveedor: ProveedorBreve | None
     factura: FacturaBreve | None
     entrada_id: int | None

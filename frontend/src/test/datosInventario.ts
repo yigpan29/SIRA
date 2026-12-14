@@ -13,6 +13,7 @@ import type {
   ResultadoMovimiento,
   UnidadMedida,
 } from '../types/inventario'
+import type { ProductoCandidato } from '../types/entradas'
 
 export const CATEGORIA_CEMENTOS: Categoria = { id: 1, nombre: 'Cementos', activo: true }
 export const CATEGORIA_PINTURAS: Categoria = { id: 2, nombre: 'Pinturas', activo: true }
@@ -87,7 +88,25 @@ export function resultadoMovimiento(cambios: Partial<ResultadoMovimiento> = {}):
     cantidad: '-1.5000',
     existencias_anterior: '21.0000',
     existencias_posterior: '19.5000',
+    estado_anterior: 'DISPONIBLE',
     estado_existencias: 'DISPONIBLE',
+    ...cambios,
+  }
+}
+
+/**
+ * Producto tal como lo lleva una variación de costo o una línea de entrada
+ * (`ProductoCandidato`): lo justo para nombrarlo y enlazarlo.
+ */
+export function productoCandidato(cambios: Partial<ProductoCandidato> = {}): ProductoCandidato {
+  return {
+    id: 5,
+    codigo_interno: 'CEM-425',
+    nombre: 'Cemento gris 42,5 kg',
+    categoria: CATEGORIA_CEMENTOS,
+    unidad_base: UNIDAD_SACO,
+    existencias: '21.0000',
+    activo: true,
     ...cambios,
   }
 }
@@ -105,6 +124,8 @@ export function costoHistorico(cambios: Partial<CostoHistorico> = {}): CostoHist
   return {
     id: 1,
     fecha: '2026-12-05T15:00:00Z',
+    // Solo lo trae el reporte de variaciones, donde cada fila es de un producto distinto.
+    producto: null,
     tipo: 'NORMAL',
     estado: 'VIGENTE',
     moneda: 'USD',

@@ -413,7 +413,7 @@ Privadas. Solo lectura: una factura nace al confirmar una entrada, no por esta A
 
 ### `GET /facturas?busqueda=&proveedor_id=&producto_id=&desde=&hasta=&estado=&orden=&pagina=&por_pagina=`
 
-Sin `estado` no se listan las `CANCELADA`, para que una carga hecha por error no llene el historial; con `estado=CANCELADA` se consultan.
+Sin `estado` se listan los tres estados visibles (`CONFIRMADA`, `REVERTIDA`, `CANCELADA`): una cancelación se ve en el módulo donde se la busca (decisión de la dirección del proyecto, 2026-12-13). `estado=CANCELADA` las aísla y `estado=CONFIRMADA` las deja fuera. Un borrador no es todavía una factura y no aparece aquí.
 
 `Pagina[FacturaResumen]` con los filtros de RF-39 combinables. `busqueda` mira el número y el nombre del proveedor; `producto_id` encuentra las facturas que contienen ese producto, y cada factura aparece una sola vez aunque coincidan varias de sus líneas. `orden`: `fecha`, `numero` o `total`, con «-» delante para descendente.
 
@@ -424,3 +424,135 @@ Sin `estado` no se listan las `CANCELADA`, para que una carga hecha por error no
 ### `GET /facturas/{id}/archivo?descargar=`
 
 El documento original, con las mismas cabeceras y la misma privacidad que el de la entrada (RNF-04, CP-18). `404` si la factura se registró a mano, sin documento.
+
+---
+
+## Dashboard, alertas y reportes — issue 08 (RF-03 a RF-08, RF-45 a RF-47)
+
+Privadas y **solo lectura**: ninguna de estas rutas escribe nada, ni auditoría. No hay tabla
+de alertas ni tareas programadas: el estado de reorden y las alertas se calculan en la
+consulta (PRD §9) con la única función que los decide, `services/reorden` (RN-25). Por eso
+una cifra del dashboard, una fila del reporte de inventario y el contador de la campana no
+pueden discrepar: salen de la misma expresión SQL.
+
+### `GET /dashboard` — todo el tablero en una respuesta (RF-03 a RF-07)
+
+Una sola llamada para que los indicadores, los gráficos y las listas correspondan al mismo
+instante de la base de datos. `DashboardSalida`:
+
+- **`indicadores`** (RF-03): `productos_activos`, `productos_disponibles`,
+  `productos_por_reabastecer`, `productos_agotados`, `productos_inactivos`,
+  `proveedores_activos` y `facturas_registradas`. Cada producto activo cuenta en **un solo**
+  estado, así que disponibles + por reabastecer + agotados = activos. `facturas_registradas`
+  cuenta solo las `CONFIRMADA`: un borrador todavía no registró nada, y una cancelada o
+  revertida no dejó inventario.
+- **`distribucion`** (RF-05): `[{estado, cantidad}]` de los tres estados activos, contados
+  en la misma consulta que los indicadores.
+- **`por_reabastecer`** (RF-06 y RF-07): hasta 8 productos con existencias por debajo de su
+  punto de reorden, con la misma forma que una alerta de la campana (`AlertaSalida`) y el
+  mismo orden de urgencia. Alimenta a la vez el gráfico comparativo de existencias frente al
+  punto de reorden y el listado de productos que requieren reabastecimiento: son los mismos
+  productos, y mostrarlos dos veces solo daría ocasión de que un día no coincidan.
+- **`agotados`** (RF-07): hasta 8 productos en cero, en la misma forma. Van **aparte** porque
+  su barra siempre mediría lo mismo y, cuando son muchos, desplazaban del gráfico a los
+  productos que sí tienen algo que mostrar (decisión de la dirección del proyecto,
+  2026-12-13).
+- **`total_alertas`, `criticas`, `advertencias`**: los contadores completos, que **no**
+  dependen del recorte de las dos listas.
+- **`inversion_por_proveedor`** (RF-04): hasta 6 `{proveedor_id, nombre_comercial, total}`,
+  de mayor a menor. `total` es la suma de las facturas **confirmadas** de ese proveedor, con
+  dos decimales como texto; son las mismas facturas que cuenta `facturas_registradas`, de
+  modo que un total de aquí no puede discrepar del módulo de Facturas. Un proveedor sin
+  facturas confirmadas no aparece.
+- **`facturas_recientes`**: las 5 últimas `FacturaResumen` registradas, de la más reciente a
+  la más antigua.
+- **`variaciones_recientes`**: las 5 últimas `CostoHistoricoSalida`, cada una con su
+  `producto` (el mismo `ProductoCandidato` de la revisión de entradas) para poder nombrarla y
+  enlazarla.
+
+`401` sin sesión. Sin registros devuelve ceros y listas vacías; nunca datos de muestra.
+
+### `GET /alertas?limite=` — alertas vigentes y su contador (RF-08)
+
+`AlertasSalida`: `total`, `criticas`, `advertencias` y `alertas[]`.
+
+- **Qué es una alerta:** un producto **activo** cuyo estado es `AGOTADO` (nivel `CRITICA`) o
+  `REABASTECER` (nivel `ADVERTENCIA`), según RN-21 y la tabla del PRD §6.3. Los desactivados
+  quedan fuera (RN-26, CP-16).
+- **Nunca hay duplicados** (RN-23): la identidad de una alerta es su producto, porque no es
+  un registro guardado sino el estado del producto en el momento de la consulta. Por lo mismo
+  **se resuelve sola** en cuanto un movimiento sube las existencias por encima del punto de
+  reorden (RN-24): deja de cumplir la condición y desaparece.
+- **Orden:** primero las críticas, y dentro de cada nivel el mayor déficit relativo
+  (`(punto_reorden - existencias) / punto_reorden`), luego nombre e id. Lo más urgente arriba,
+  y el orden no depende de unidades distintas entre productos.
+- **`AlertaSalida`:** `producto_id`, `codigo_interno`, `nombre`, `unidad_base`,
+  `existencias`, `punto_reorden`, `faltante` (cuánto falta para el punto de reorden, en la
+  unidad base), `estado` y `nivel`. No lleva `id` propio ni texto redactado: el mensaje lo
+  escribe la interfaz.
+- **`limite`** (1 a 100, por omisión 20) recorta solo la lista; `total` sigue siendo el
+  número real de alertas vigentes. Fuera de rango, `422`.
+- **No hay `POST` ni `DELETE`:** una alerta no se crea, no se marca como leída y no se
+  descarta. Se resuelve reponiendo existencias o cambiando el punto de reorden.
+
+### Aviso de cambio de estado en las operaciones (RF-08, RN-22)
+
+Para que la interfaz pueda avisar de que una operación cruzó el punto de reorden sin volver
+a aplicar la regla, las respuestas que mueven existencias dicen de dónde venía el producto:
+
+- `ResultadoMovimientoSalida` (`POST /productos/{id}/movimientos`) añade **`estado_anterior`**
+  junto al `estado_existencias` que ya devolvía.
+- `LineaAplicadaSalida` (`POST /entradas/{id}/confirmar`) añade **`estado_anterior`** y
+  **`estado_posterior`** por línea.
+
+Los dos los calcula `services/reorden` dentro de la misma transacción de la operación, antes
+y después de actualizar existencias.
+
+### Reportes (RF-45 a RF-47)
+
+Son **tres**, los del PRD §5.9, y cada uno tiene su propia ruta en lugar de un
+`/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros con su tipo y
+FastAPI los valida y los documenta (decisión técnica de la issue 08). **No hay servicio de
+reportes**: cada ruta llama al servicio del módulo correspondiente y presenta sus filas con
+las mismas traducciones (`api/presentacion`), de modo que un reporte no puede decir de un
+registro algo distinto de su módulo (AGENTS §5). No hay reporte por proveedor ni por
+categoría: el proveedor y la categoría son **filtros**.
+
+**`GET /reportes/inventario?categoria_id=&proveedor_id=&estado_existencias=&activo=&busqueda=&orden=&pagina=&por_pagina=`**
+→ `Pagina[ProductoResumen]`, la consulta de `GET /productos`. `estado_existencias` admite
+también `INACTIVO`, que es el estado de un producto desactivado. `orden`: `codigo`, `nombre`,
+`estado`, `existencias`, `punto_reorden`, con «-» para descendente.
+
+**`GET /reportes/facturas?proveedor_id=&producto_id=&desde=&hasta=&estado=&busqueda=&orden=&pagina=&por_pagina=`**
+→ `Pagina[FacturaResumen]`, la consulta de `GET /facturas` con los filtros de RF-46. `desde`
+y `hasta` son **fechas** (la impresa en el documento) e inclusivas; `desde > hasta` es un
+`422` en `hasta`. Sin `estado` se listan todos los estados visibles, canceladas incluidas, igual que en el módulo (decisión de la dirección del proyecto, 2026-12-13).
+
+**`GET /reportes/variaciones-costo?producto_id=&proveedor_id=&tipo=&desde=&hasta=&pagina=&por_pagina=`**
+→ `HistorialCostosSalida`, el mismo contrato que `GET /productos/{id}/costos` pero sin acotar
+a un producto: aumentos, disminuciones y promociones (RF-47). Cada fila trae su `producto`.
+`desde` y `hasta` son **instantes con zona horaria** y el rango es semiabierto, con las
+mismas reglas y los mismos `422` que el historial de la ficha. `proveedores[]` son los que
+aparecen en todas las variaciones, no solo en la página o bajo el filtro.
+
+### Exportación de los reportes (RF-48)
+
+**`GET /reportes/inventario/exportar`**, **`GET /reportes/facturas/exportar`** y
+**`GET /reportes/variaciones-costo/exportar`** aceptan **los mismos filtros** que su reporte,
+más `formato` (`pdf` —por defecto— o `xlsx`) y `zona_horaria` (un nombre IANA; por defecto
+`America/Panama`). Un formato distinto o una zona que no existe son `422`.
+
+Cada ruta es la **misma función** que su reporte: comparten filtros, validaciones y
+consulta, y por eso un PDF nunca puede decir algo distinto de lo que se ve en pantalla. La
+única diferencia es que la exportación consulta **sin paginación**: `pagina` y `por_pagina`
+se ignoran y se exportan todas las filas que cumplen los filtros, no la página visible.
+
+Responden con el archivo (`application/pdf` o la hoja de cálculo de OOXML),
+`Content-Disposition: attachment` con el nombre `SIRA-<reporte>-<AAAAMMDD-HHMMSS>.<ext>`,
+`Cache-Control: no-store` y `X-Content-Type-Options: nosniff`. `401` sin sesión.
+
+El documento lo arma `services/exportaciones`: encabezado de SIRA, fecha de generación con
+su zona, los filtros aplicados escritos en palabras, la tabla con el encabezado repetido por
+página (PDF) o congelado y con autofiltro (Excel), y los formatos numéricos de cada columna.
+Un valor ausente es `N/D`, nunca un cero (RN-13), y todo texto del catálogo se escribe como
+texto, nunca como fórmula. Un reporte sin filas devuelve igualmente un documento válido.

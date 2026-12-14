@@ -55,6 +55,14 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
 
    Se puede repetir sin miedo: lo que ya existe se deja como está. No crea existencias ni costos —eso solo ocurre al confirmar una entrada— y sirve para que la lectura con IA reconozca el producto por el código del proveedor (RF-23) en lugar de proponerlo todo como nuevo. Para otro negocio, edite ese archivo y vuelva a ejecutarlo.
 
+5. **Opcional — datos de demostración.** Completa la ficha de cada producto ya registrado (descripción, categoría y punto de reorden) y registra un historial de compras ficticias, para que el dashboard y los reportes tengan datos que mostrar:
+
+   ```powershell
+   docker compose exec backend python -m app.sembrar_demostracion
+   ```
+
+   Los datos están en `backend/app/datos/demostracion.json` y son inventados: no provienen de facturas ni de un inventario reales. Las compras se registran como entradas manuales y se confirman, así que las existencias, los costos habituales y las variaciones las calculan los mismos servicios que usa la aplicación. Se puede repetir: una factura ya registrada para ese proveedor se omite. **No lo ejecute sobre una instalación en uso**: escribiría compras y salidas ficticias en el inventario real.
+
 Otros accesos:
 
 - Documentación OpenAPI: <http://127.0.0.1:8000/api/docs> (solo por el puerto 8000: la política de seguridad de contenido de nginx, en el 8080, bloquea los recursos externos de Swagger UI)

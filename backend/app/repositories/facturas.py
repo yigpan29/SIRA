@@ -44,10 +44,6 @@ def _aplicar(consulta: Select, filtros: FiltrosFactura) -> Select:
     consulta = consulta.where(Factura.estado.in_(ESTADOS_VISIBLES))
     if filtros.estado is not None:
         consulta = consulta.where(Factura.estado == filtros.estado)
-    else:
-        # Una carga hecha por error y cancelada no debe llenar el historial; se sigue
-        # encontrando al filtrar por «Cancelada».
-        consulta = consulta.where(Factura.estado != EstadoFactura.CANCELADA)
     if filtros.proveedor_id is not None:
         consulta = consulta.where(Factura.proveedor_id == filtros.proveedor_id)
     if filtros.desde is not None:
@@ -91,13 +87,13 @@ def listar(
     *,
     orden: Sequence[ColumnElement[Any]],
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Factura], int]:
     total = bd.scalar(_aplicar(select(func.count()).select_from(Factura), filtros)) or 0
     consulta = (
         _con_relaciones(_aplicar(select(Factura), filtros))
         .order_by(*orden)
-        .offset((pagina - 1) * por_pagina)
+        .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
         .limit(por_pagina)
     )
     return list(bd.scalars(consulta)), total

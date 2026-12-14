@@ -35,7 +35,17 @@ function enlacesActivos() {
 }
 
 /** Módulos implementados (issue 04): ya no muestran la página provisional. */
-const IMPLEMENTADOS = new Set(['/productos', '/proveedores', '/entradas', '/facturas'])
+const IMPLEMENTADOS = new Set([
+  '/dashboard',
+  '/productos',
+  '/proveedores',
+  '/entradas',
+  '/facturas',
+  '/reportes',
+])
+
+/** Módulos implementados que no son un listado: el dashboard son indicadores y gráficos. */
+const SIN_TABLA = new Set(['/dashboard'])
 
 describe('Navegación de la aplicación', () => {
   beforeEach(() => {
@@ -101,7 +111,12 @@ describe('Navegación de la aplicación', () => {
       expect(within(principal).getByText(modulo.descripcion)).toBeInTheDocument()
       expect(within(principal).queryByText('Este módulo todavía no está disponible')).not.toBeInTheDocument()
       // Listado real: la tabla consulta el backend (aquí, sin registros).
-      expect(await within(principal).findByRole('table')).toBeInTheDocument()
+      if (!SIN_TABLA.has(modulo.ruta)) {
+        expect(await within(principal).findByRole('table')).toBeInTheDocument()
+      } else {
+        // El dashboard sin registros no inventa cifras: invita a dar de alta el catálogo.
+        expect(await within(principal).findByText('Todavía no hay nada que mostrar')).toBeVisible()
+      }
       expect(document.title).toBe(`${modulo.titulo} | SIRA`)
       expect(enlacesActivos()[0]).toHaveAttribute('href', modulo.ruta)
     },

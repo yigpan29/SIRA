@@ -489,3 +489,177 @@ Una sección **Variaciones de costo** entre los códigos de proveedor y el libro
 - **Promoción:** insignia junto al costo que califica, no en una columna aparte, porque es una propiedad de esa cifra.
 - **Filtros:** pestañas Todos / Costos normales / Promociones sobre la tabla, y encima el proveedor y el rango de fechas, que se aplican solos. El día elegido en «Desde» y «Hasta» se envía como el instante en que ese día empieza en la zona del navegador (`lib/fechas.ts`), no como fecha suelta: la columna guarda marcas de tiempo en UTC. El selector de proveedor ofrece **solo a quien vendió este producto**, no el catálogo entero, y no se vacía al filtrar. Los filtros aplicados se muestran como marcas que se quitan de una en una. Viven en el estado de la sección, no en la URL: la ficha del producto ya usa la URL para volver al listado como se dejó.
 - **Sin variaciones:** «Sin variaciones de costo. El costo habitual se establece con la primera compra normal que confirmes. A partir de ahí, cada compra que cambie el costo aparece aquí…». Sin filtros ni pestañas que no filtrarían nada. Es la misma idea que la ficha de kárdex, donde el costo habitual dice «Pendiente de la primera compra normal».
+
+---
+
+## Dashboard, alertas y reportes — issue 08 (RF-03 a RF-08, RF-45 a RF-47)
+
+### Dashboard (`/dashboard`)
+
+**El orden de la pantalla es el de la urgencia, no el del PRD.** Quien entra por la mañana no
+viene a leer totales: viene a ver qué falta. Primero **Reabastecimiento**, después el
+**Recuento del inventario** y la **Distribución por estado**, y abajo lo que pasó
+últimamente (facturas y variaciones recientes). Cinco tarjetas en una rejilla de áreas
+declaradas, que se apila en una columna por debajo de 1100 px.
+
+- **Reabastecimiento** resuelve RF-06 **y** RF-07 en un solo bloque. Cada renglón es el
+  producto (nombre y código, enlace a su ficha), su carril y sus cifras: «15 de 20 sco». El
+  carril se lee como una **varilla de medir**: la línea de puntos es el punto de reorden del
+  producto y está siempre en el mismo sitio del carril, así que de un vistazo se ve quién
+  está más lejos de alcanzarlo. Lo que se compara entre renglones es la distancia al umbral
+  **propio** de cada producto, no las cantidades, que están en unidades distintas (no se
+  comparan sacos con varillas). El gráfico y el listado serían los mismos productos con los
+  mismos números: tenerlos dos veces solo daría ocasión de que un día no coincidan.
+- **Recuento del inventario** es una **hoja de recuento**, un renglón por cifra, con los
+  desgloses (disponibles, por reabastecer, agotados) escritos un paso adentro, bajo
+  «Productos activos». Cada renglón es un enlace a su módulo **con el filtro ya aplicado**,
+  que es lo que se quiere hacer después de leer la cifra (RF-03, RF-04).
+- **Distribución por estado** (RF-05) es una **cinta medidora**: una sola barra continua con
+  un tramo proporcional por estado y una leyenda con icono, texto, cantidad y porcentaje. La
+  pregunta al entrar no es «qué porcentaje es cada estado», es «cuánto del almacén está en
+  orden y cuánto no», y eso se lee en una barra; un anillo obligaría a comparar ángulos. Cada
+  tramo y cada renglón de la leyenda abren Productos con ese estado filtrado.
+- **Facturas recientes** (RF-04) es la **columna de importes de un albarán, medida**: bajo
+  cada total se dibuja una regla proporcional, desde el margen derecho hacia dentro, a escala
+  de la mayor de las facturas listadas. Así «cuál fue la compra grande de estos días» se
+  contesta sin leer cinco cifras seguidas, y la columna de totales se sigue leyendo como
+  siempre. La escala es la de esas filas, no la del histórico: son las últimas registradas, no
+  un total del mes. Un total que no se pudo leer **no dibuja regla** —no vale cero— y lo dice
+  con palabras (RF-26).
+- **Variaciones de costo recientes** (RF-04, RF-43) se dibujan sobre un **eje de cero**: la
+  línea de puntos del centro es el costo que no se movió, lo que subió crece hacia la derecha
+  en rojo y lo que bajó hacia la izquierda en verde, a escala de la mayor variación listada.
+  Es la misma línea discontinua que marca el punto de reorden en el bloque de arriba: en este
+  tablero una línea de puntos significa siempre «el valor que hay que mirar». Bajo la barra
+  van el porcentaje con su signo y la diferencia en dinero, de modo que el dato se lee también
+  sin el gráfico (PRD §11); sin costo anterior con el que comparar no hay barra y el
+  porcentaje es **N/D**, nunca un 0 % inventado (RN-13), y una promoción se mide en tinta de
+  acción, no en rojo, porque no sustituye al costo habitual (RN-14). La insignia de la
+  variación se reserva para lo que la barra no puede decir —«Primer costo», «Sin cambio»,
+  «Promoción»—: repetir «Sube +20 %» junto a «+20 %» sería la misma frase dos veces.
+- **Sin alertas** la tarjeta lo dice con una frase y una marca de conforme, no con un hueco:
+  «Todas las existencias están por encima de su punto de reorden. Las alertas aparecen aquí y
+  en la campana en cuanto un movimiento las haga bajar.»
+- **Con el catálogo vacío** no se muestran ceros: la pantalla invita a dar de alta el
+  catálogo (AGENTS §1.3).
+- **Una sola consulta** (`GET /dashboard`) y un botón «Actualizar» que recarga el tablero y la
+  campana juntos: las dos miran las mismas existencias.
+
+### Campana de alertas (RF-08)
+
+La campana de la barra superior, que desde la issue 03 existía sin fuente, ya muestra las
+alertas reales. El contador es el **total** de alertas vigentes (hasta «99+»), no la longitud
+de la lista: el panel enseña las más urgentes y el pie dice «Se muestran las N más urgentes de
+M» con enlaces a los listados filtrados. Cada alerta lleva el nombre del producto, su
+situación redactada —«Sin existencias · punto de reorden 20 sco» o «15 sco · faltan 5 sco para
+el punto de reorden»— y su insignia **Crítica** o **Advertencia**, con icono y texto: el nivel
+nunca depende solo del color. Al pulsarla se abre la ficha del producto, que es donde se
+registra la reposición. Si la consulta falla no hay contador y el panel lo dice; nunca se
+muestra un 0 que parecería «todo en orden».
+
+**Aviso de cambio de estado (RN-22).** Una salida, un ajuste o una entrada confirmada que
+cruce el punto de reorden lo dice en un aviso aparte del de la operación: «Cemento gris quedó
+agotado — Tiene una alerta crítica en la campana hasta que vuelva a haber existencias», o «…
+superó su punto de reorden — Su alerta de reabastecimiento se resolvió y sale de la campana».
+Una confirmación que cambie varios productos **resume en un aviso** en lugar de apilar uno por
+línea, que es la forma segura de que no se lea ninguno. Los dos estados los devuelve el
+backend: la interfaz no compara existencias con el umbral (RN-25).
+
+### Reportes (`/reportes`)
+
+**Los tres del PRD §5.9 en una sola pantalla**, en las mismas pestañas de archivador que
+separan vistas en Productos y en Facturas: son tres vistas de los mismos registros, no tres
+módulos, y el menú lateral tiene una sola entrada «Reportes» (PRD §11). Bajo las pestañas, una
+línea dice qué registros entran en el reporte que se está viendo; un reporte que no dice qué
+cuenta se interpreta mal. Los filtros viven en la URL, así que un reporte filtrado se puede
+guardar, enviar o reabrir con Atrás, y es así como llega el enlace del dashboard
+(`/reportes?tipo=variaciones`). Cambiar de pestaña **no arrastra** los filtros de la anterior:
+la categoría del inventario no significa nada en el de facturas.
+
+- **Inventario y reorden** (RF-45): código, producto, categoría, existencias, punto de reorden,
+  costo habitual y estado. Pestañas por estado —la pregunta con la que se abre el reporte es
+  «qué hay que comprar»— y filtros de categoría y proveedor que se aplican solos. Sin costo
+  habitual se escribe «Sin registrar», nunca un 0 (RN-15).
+- **Facturas registradas** (RF-46): la misma tabla del módulo, con los filtros de proveedor,
+  producto y período. El período es la fecha **impresa** en el documento, que es la que se busca
+  al cuadrar un mes con el proveedor.
+- **Variaciones de costo** (RF-47): las columnas de la ficha del producto, escritas una sola
+  vez en `features/costos`, más la columna del producto, porque aquí cada fila es de uno
+  distinto. Pestañas Todas / Costos normales / Promociones y filtros de producto, proveedor y
+  período.
+- Las fechas se **aplican al pulsar**, no en cada tecla: un rango a medio escribir («desde» sin
+  «hasta») devolvería un reporte que nadie pidió. Un rango invertido se avisa junto al campo y
+  no se consulta.
+- **Exportar a PDF o a Excel (RF-48):** un solo botón «Exportar» en la cabecera, con las dos
+  opciones en un menú y una línea que dice qué se lleva: «Incluye todos los registros con los
+  filtros aplicados». Es **un botón y no dos** porque el formato es una variante de la misma
+  acción, no dos acciones distintas; y no hay diálogo de confirmación, porque descargar un
+  archivo no destruye nada. Mientras se prepara, el botón lo dice («Preparando PDF…») y no
+  admite un segundo clic: un reporte de miles de filas tarda, y dos descargas iguales no
+  ayudan a nadie. El menú se cierra con Escape, con un clic fuera o al salir el foco, y el foco
+  vuelve al botón. Un fallo se dice en un aviso, en español, y se puede reintentar sin recargar
+  la pantalla.
+- **Lo que se exporta es el reporte, no la página.** La descarga vuelve a consultar sin
+  paginación: un filtro que da 300 filas exporta 300 aunque en pantalla se vean 20. El PDF
+  lleva el encabezado de SIRA, la fecha de generación con su zona y los filtros escritos en
+  palabras; el Excel, las mismas cabeceras, el encabezado congelado, autofiltro y formatos
+  numéricos de verdad, para poder ordenar y sumar sin reescribir nada.
+
+### Segunda revisión del dashboard (2026-12-13), a pedido de la dirección
+
+- **Reabastecimiento dibuja lo que se puede medir.** Las barras son las de los productos por
+  reabastecer, donde la distancia al punto de reorden dice cuánto falta; los agotados están en
+  cero y su barra siempre mediría lo mismo, así que se enumeran como fichas con su nombre,
+  encima del gráfico y enlazadas a su ficha. El contador «N agotados» y el enlace al listado
+  completo no cambian, de modo que nada desaparece de la pantalla: cambia la forma de leerlo.
+- **Inversión por proveedor** (RF-04), en el sitio que dejó la evolución de costos: una barra
+  por proveedor con lo que suman sus facturas confirmadas, medida contra el que más suma, con
+  el importe al lado y enlace a sus facturas. Es la pregunta «a quién le estamos comprando»,
+  que antes solo se podía contestar sumando a mano en el reporte de facturas.
+- **Fuera «Evolución de costos».** Tenía buscador, selector de producto y selector de tipo de
+  costo: tres controles y una serie que había que elegir antes de ver nada, es decir, una
+  pantalla de análisis dentro del panel. El historial completo sigue en la ficha del producto y
+  en el reporte de variaciones; el dashboard conserva el eje de variaciones recientes.
+- **Menos texto.** Se retiraron las descripciones de las tarjetas, los pies explicativos
+  («Mostrando 4 de 12 alertas…», «Conteo de registros · Todos los períodos») y el selector de
+  prioridad. El título de la tarjeta y el propio gráfico ya dicen lo que decía el párrafo; lo
+  que no se puede deducir mirando —qué es la línea de puntos— se queda, porque eso sí hace
+  falta.
+
+### Revisión del plan frente a los valores por defecto (skill `frontend-design`)
+
+Novena pasada (dashboard y reportes, issue 08):
+
+| Primera idea | Por qué era genérica | Decisión final |
+|---|---|---|
+| Fila de cuatro tarjetas de indicadores arriba del dashboard (número grande, etiqueta pequeña) | Rasgo 4 y el héroe por defecto; ya se rechazó dos veces en este sistema (ficha de kárdex, pestañas de archivador) | **Hoja de recuento**: un renglón por cifra, los desgloses sangrados, cada renglón enlazado a su módulo con el filtro aplicado |
+| Anillo (dónut) para la distribución por estado | Es el gráfico que sale en cualquier panel; obliga a comparar ángulos | **Cinta medidora**: una barra continua con tramos proporcionales y leyenda con cifra y porcentaje |
+| Barras de existencias con la escala de cada producto | Comparar sacos con varillas no significa nada | Carril con la **marca del punto de reorden siempre en el mismo sitio**: se compara la distancia al umbral propio |
+| Un gráfico de reorden y, debajo, la lista de productos a reabastecer | Los mismos productos y los mismos números dos veces en la misma pantalla | Un solo bloque: producto, carril, cifras e insignia en cada renglón |
+| Instalar una biblioteca de gráficos (Recharts, Chart.js) | Dependencia nueva para dos gráficos sencillos, y la elección está pendiente de la dirección (AGENTS §13.4) | CSS y aritmética en `BigInt`, con la misma precisión que el resto de las cantidades (RN-18) |
+| Un reporte por proveedor y otro por categoría, además de los tres | Amplía el alcance del PRD §5.9 | Proveedor y categoría son **filtros** de los tres reportes; una prueba comprueba que el OpenAPI no tiene un cuarto |
+| Una pantalla por reporte en el menú lateral | Inventa módulos que el PRD §11 no tiene | Una pantalla con pestañas de archivador, el patrón que ya usan Productos y Facturas |
+| Alertas con una «X» para descartarlas y un «marcar como leídas» | Sugiere que una alerta es un registro que se gestiona | Las alertas se calculan en consulta y se resuelven reponiendo existencias (RN-23, RN-24): no hay nada que descartar |
+
+Décima pasada (más gráficos en el dashboard, a petición de la dirección del proyecto):
+
+| Primera idea | Por qué era genérica | Decisión final |
+|---|---|---|
+| Añadir un gráfico de compras por mes y otro de valor del inventario | Son indicadores que el PRD no pide (RF-03 a RF-07) y exigirían consultas nuevas: ampliar el alcance por iniciativa propia (AGENTS §1, §12) | Se queda **fuera**; se escala a la dirección del proyecto como decisión de alcance |
+| Barras verticales y un donut más para llenar la pantalla | Un tablero se satura cuando cada bloque pide la misma atención; lo urgente deja de destacar | Los dos gráficos nuevos van **dentro de las tarjetas que ya existían**, sin crear superficies nuevas, y se dibujan discretos: lo urgente sigue siendo Reabastecimiento |
+| Una paleta de colores por serie para las variaciones | El color por serie no significa nada aquí: lo que importa es si subió o bajó | **Rojo sello / verde conforme** por sentido, azul calco para las promociones, y siempre con el porcentaje con signo al lado |
+| Reutilizar el carril del reorden tal cual para las variaciones | La escala del reorden empieza en cero; una variación tiene dos lados | **Eje de cero** en el centro, con la misma línea de puntos del reorden: un solo vocabulario gráfico en todo el tablero |
+# Rediseño visual del dashboard — 13 de diciembre de 2026
+
+Solicitud de dirección: priorizar gráficos interactivos y redistribuir indicadores sin cambiar reglas (RF-03 a RF-08, RF-43). Sustituye las decisiones anteriores del dashboard sobre ausencia de KPI y cinta en vez de dona.
+
+Plan visual revisado con `frontend-design`: azul tinta #14234a para jerarquía, azul calco #2952c4 para actividad, verde #2b6b3c para disponible, ámbar #b58a12 para reorden, rojo #b0301e para agotados y papel #fcfcfb. Se conserva Bahnschrift para títulos/cifras y Segoe UI para lectura. Evitar una cuadrícula de tarjetas idénticas: un recuento horizontal compacto precede una composición asimétrica con dona y barras de atención; actividad y evolución quedan debajo. Alineación izquierda, cifras tabulares y leyendas siempre visibles.
+
+```
+Indicadores enlazados: catálogo / estados / proveedores / facturas
+Dona de estados       | Barras de existencias y punto de reorden
+Entradas por estado   | Evolución de costos por producto
+Facturas recientes    | Variaciones recientes
+```
+
+Interacción: segmentos y leyendas enlazan a filtros; barras muestran detalle al enfocar o pasar el puntero; filtro de prioridad en reorden; selector de producto y tipo en evolución. Los datos provienen de los endpoints existentes, con PostgreSQL como origen: `/dashboard`, `/entradas/conteos`, `/productos` (búsqueda) y `/productos/{id}/costos`. El histórico muestra hasta 30 registros recientes del historial de variaciones del producto elegido (incluye primer costo y promociones; omite compras normales sin cambio), con moneda y unidad, sin unir tipos ni monedas distintas. Los porcentajes nulos siguen siendo N/D y las promociones no sustituyen costos habituales. No se añaden dependencias, datos de demostración ni escrituras de inventario.

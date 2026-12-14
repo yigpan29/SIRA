@@ -67,7 +67,7 @@ def listar(
     *,
     orden: Sequence[ColumnElement[Any]],
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Producto], int]:
     """Página de productos y total de coincidencias, en el orden que decide el servicio.
     Carga categoría y unidad en la misma consulta para no repetir consultas por fila."""
@@ -76,7 +76,7 @@ def listar(
         _aplicar(select(Producto), filtros)
         .options(selectinload(Producto.categoria), selectinload(Producto.unidad_base))
         .order_by(*orden)
-        .offset((pagina - 1) * por_pagina)
+        .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
         .limit(por_pagina)
     )
     return list(bd.scalars(consulta)), total

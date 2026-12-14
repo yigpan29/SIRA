@@ -2,6 +2,7 @@
 // lo que no está en la tabla responde 404. restoreMocks restaura fetch tras cada prueba.
 import { vi } from 'vitest'
 import type { SesionSalida } from '../types/sesion'
+import { alertas, dashboard } from './datosPanel'
 import { respuestaJson, SALUD_CORRECTA } from './simularSalud'
 
 export const SESION_VALIDA: SesionSalida = {
@@ -37,6 +38,10 @@ const TABLA_POR_DEFECTO: TablaApi = {
   'GET /api/v1/entradas/conteos': () => respuestaJson([]),
   'GET /api/v1/facturas': () => respuestaJson(PAGINA_VACIA),
   'GET /api/v1/unidades': () => respuestaJson([]),
+  // Issue 08: la campana consulta las alertas en cuanto hay sesión, y el dashboard es la
+  // pantalla de inicio; sin registros, ningún producto requiere atención.
+  'GET /api/v1/alertas': () => respuestaJson(alertas([])),
+  'GET /api/v1/dashboard': () => respuestaJson(dashboard()),
   'GET /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'POST /api/v1/sesion': () => respuestaJson(SESION_VALIDA),
   'DELETE /api/v1/sesion': () => new Response(null, { status: 204 }),

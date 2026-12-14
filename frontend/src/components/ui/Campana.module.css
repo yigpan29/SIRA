@@ -127,3 +127,31 @@ a.alerta:hover {
   grid-row: 1 / span 2;
   align-self: center;
 }
+
+/* Pie del panel: cuántas quedan fuera y los atajos al listado ya filtrado. */
+.pie {
+  display: grid;
+  gap: var(--e-2);
+  margin-top: var(--e-3);
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--linea-suave);
+}
+
+.resto {
+  color: var(--grafito-suave);
+  font-size: var(--texto-2xs);
+}
+
+.enlacePie {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  color: var(--azul-calco-hundido);
+  font-size: var(--texto-s);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.enlacePie:hover {
+  text-decoration: underline;
+}

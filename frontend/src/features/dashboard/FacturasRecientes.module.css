@@ -1,0 +1,108 @@
+/*
+ * Facturas recientes: la columna de importes de un albarán, medida (RF-04).
+ *
+ * La regla se dibuja bajo el importe y crece hacia dentro desde el margen derecho, donde
+ * están las cifras, así que la columna de totales se lee como siempre y además pesa. Es
+ * una hairline deliberadamente discreta: lo urgente de esta pantalla está arriba, en
+ * Reabastecimiento, y este bloque no compite con él.
+ */
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li + li .registro {
+  border-top: 1px solid var(--linea-suave);
+}
+
+.registro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto);
+  align-items: baseline;
+  gap: 0 var(--e-3);
+  padding: var(--e-3) var(--e-2);
+  color: var(--grafito);
+  text-decoration: none;
+}
+
+.registro:hover {
+  background: var(--papel-tenue);
+}
+
+.principal {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registro:hover .principal {
+  color: var(--azul-calco-hundido);
+  text-decoration: underline;
+}
+
+.secundario {
+  grid-area: 2 / 1;
+  color: var(--grafito-suave);
+  font-size: var(--texto-s);
+}
+
+.importe {
+  grid-area: 1 / 2;
+  justify-self: end;
+  font-family: var(--fuente-rotulo);
+  font-size: var(--texto-l);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+/* La regla: ocupa la columna del importe y se mide desde su margen derecho. */
+.regla {
+  grid-area: 2 / 2;
+  display: flex;
+  justify-content: flex-end;
+  align-self: center;
+  height: 6px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.barra {
+  height: 100%;
+  border-radius: 1px 0 0 1px;
+  background: var(--azul-calco-borde);
+  transition: width var(--duracion);
+}
+
+.tenue {
+  color: var(--grafito-suave);
+  font-family: var(--fuente-texto);
+  font-size: var(--texto-s);
+  font-weight: 400;
+}
+
+/* Teléfono: el importe y su regla bajan bajo el registro en lugar de estrecharlo. */
+@media (max-width: 600px) {
+  .registro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .importe {
+    grid-area: 3 / 1;
+    justify-self: start;
+  }
+
+  .regla {
+    grid-area: 4 / 1;
+    justify-content: flex-start;
+  }
+
+  .barra {
+    border-radius: 0 1px 1px 0;
+  }
+}

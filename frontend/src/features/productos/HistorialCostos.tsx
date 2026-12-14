@@ -1,19 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { FileText, PencilLine } from 'lucide-react'
 import { listarHistorialCostos } from '../../api/inventario'
 import { Boton } from '../../components/ui/Boton'
 import { Campo, EntradaTexto, Selector } from '../../components/ui/Campo'
 import { FiltrosAplicados, type FiltroAplicado } from '../../components/ui/FiltrosAplicados'
 import { Paginacion } from '../../components/ui/Paginacion'
 import { PestanasFiltro, type OpcionPestana } from '../../components/ui/PestanasFiltro'
-import { Tabla, type ColumnaTabla } from '../../components/ui/Tabla'
+import { Tabla } from '../../components/ui/Tabla'
 import { useConsulta } from '../../hooks/useConsulta'
-import { formatearImporte } from '../../lib/cantidades'
-import { finDelDiaLocal, formatearFechaHora, formatearFechaSola, inicioDelDiaLocal } from '../../lib/fechas'
-import { InsigniaPromocion, InsigniaVariacion } from '../entradas/InsigniasEntrada'
-import { textoDiferencia } from '../entradas/presentacionCosto'
-import type { CostoHistorico } from '../../types/inventario'
+import { finDelDiaLocal, formatearFechaSola, inicioDelDiaLocal } from '../../lib/fechas'
+import { columnasVariacion } from '../costos/columnasVariacion'
 import estilos from './HistorialCostos.module.css'
 
 /** Qué tipos de costo muestra cada pestaña. La primera es la vista de consulta habitual. */
@@ -93,66 +88,7 @@ export function HistorialCostos({ productoId, unidadBase }: { productoId: number
     aplicados.push({ clave: 'hasta', nombre: 'Hasta', valor: formatearFechaSola(filtros.hasta), alQuitar: () => aplicar({ hasta: '' }) })
   }
 
-  const columnas: ColumnaTabla<CostoHistorico>[] = [
-    {
-      clave: 'fecha',
-      encabezado: 'Fecha',
-      celda: (c) => <span className={estilos.fecha}>{formatearFechaHora(c.fecha)}</span>,
-    },
-    {
-      clave: 'proveedor',
-      encabezado: 'Proveedor',
-      celda: (c) =>
-        c.proveedor ? (
-          <>
-            {c.proveedor.nombre_comercial}
-            {!c.proveedor.activo && <span className={estilos.tenue}> (inactivo)</span>}
-          </>
-        ) : (
-          <span className={estilos.tenue}>Sin proveedor</span>
-        ),
-    },
-    { clave: 'origen', encabezado: 'Origen', celda: (c) => <Origen costo={c} /> },
-    {
-      clave: 'anterior',
-      encabezado: 'Costo anterior',
-      alineacion: 'fin',
-      celda: (c) =>
-        c.variacion.costo_anterior ? (
-          <span className={estilos.cifra}>{formatearImporte(c.variacion.costo_anterior)}</span>
-        ) : (
-          <span className={estilos.tenue}>N/D</span>
-        ),
-    },
-    {
-      clave: 'nuevo',
-      encabezado: `Costo por ${unidadBase}`,
-      alineacion: 'fin',
-      celda: (c) => (
-        <div className={estilos.costo}>
-          <span className={estilos.cifraFuerte}>{formatearImporte(c.variacion.costo_nuevo)}</span>
-          {c.tipo === 'PROMOCIONAL' && <InsigniaPromocion />}
-        </div>
-      ),
-    },
-    {
-      clave: 'variacion',
-      encabezado: 'Variación',
-      alineacion: 'fin',
-      celda: (c) => {
-        if (c.tipo === 'PROMOCIONAL') return <span className={estilos.tenue}>—</span>
-        const diferencia = textoDiferencia(c.variacion)
-        return (
-          <div className={estilos.variacion}>
-            {diferencia && (
-              <span className={c.variacion.sentido === 'AUMENTO' ? estilos.sube : estilos.baja}>{diferencia}</span>
-            )}
-            <InsigniaVariacion variacion={c.variacion} />
-          </div>
-        )
-      },
-    },
-  ]
+  const columnas = columnasVariacion({ unidadBase })
 
   const sinVariaciones = datos !== null && datos.total === 0 && !conFiltros
 
@@ -256,32 +192,4 @@ export function HistorialCostos({ productoId, unidadBase }: { productoId: number
       />
     </section>
   )
-}
-
-/**
- * De dónde salió el costo: la factura, si la compra tenía documento, o la entrada manual.
- * Es el enlace que permite verificar una variación extraña contra el papel (RF-43).
- */
-function Origen({ costo }: { costo: CostoHistorico }) {
-  if (costo.factura) {
-    const numero = costo.factura.numero_original ?? `Factura n.º ${costo.factura.id}`
-    return (
-      <Link to={`/facturas/${costo.factura.id}`} className={estilos.origen}>
-        <FileText aria-hidden="true" size={14} />
-        <span>
-          {numero}
-          {costo.factura.fecha && <span className={estilos.tenue}> · {formatearFechaSola(costo.factura.fecha)}</span>}
-        </span>
-      </Link>
-    )
-  }
-  if (costo.entrada_id !== null) {
-    return (
-      <Link to={`/entradas/${costo.entrada_id}`} className={estilos.origen}>
-        <PencilLine aria-hidden="true" size={14} />
-        Entrada manual
-      </Link>
-    )
-  }
-  return <span className={estilos.tenue}>Sin origen registrado</span>
 }

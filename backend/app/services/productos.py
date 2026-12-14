@@ -258,7 +258,7 @@ def listar(
     estado_existencias: EstadoExistencias | None = None,
     orden: OrdenProductos | None = None,
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Producto], int]:
     """Listado con los filtros de RF-16 combinados. El filtro y el orden por estado de
     existencias usan las expresiones de `services/reorden`, no una copia de la regla."""

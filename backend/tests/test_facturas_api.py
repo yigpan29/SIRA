@@ -173,9 +173,12 @@ def test_el_listado_se_ordena_y_se_pagina(api: TestClient) -> None:
     assert (pagina["total"], pagina["total_paginas"]) == (3, 2)
 
 
-def test_una_factura_cancelada_no_llena_el_listado_pero_se_puede_buscar(api: TestClient) -> None:
-    """Un documento cancelado se conserva, pero solo aparece al pedir ese estado: una
-    carga hecha por error no debe quedarse en el historial (RF-34)."""
+def test_una_factura_cancelada_se_lista_y_se_puede_filtrar(api: TestClient) -> None:
+    """Un documento cancelado se conserva y se lista como tal (RF-34).
+
+    Decisión de la dirección del proyecto (2026-12-13): el listado muestra también las
+    canceladas. Antes se escondían salvo al filtrar por ese estado, y una cancelación
+    quedaba invisible en el módulo donde se la busca."""
     proveedor = crear_proveedor(api, "Materiales del Istmo")
     unidad = crear_unidad(api, "Saco", "sco")
     producto = crear_producto(api, unidad, "CEM-42")
@@ -184,7 +187,7 @@ def test_una_factura_cancelada_no_llena_el_listado_pero_se_puede_buscar(api: Tes
     entrada = corregir_ok(api, entrada["id"], numero="A-00123", fecha="2026-12-02")
     api.post(f"/api/v1/entradas/{entrada['id']}/cancelar", json={"motivo": "No llegó"})
 
-    assert numeros(listar(api)) == []
+    assert numeros(listar(api)) == ["A-00123"]
     assert numeros(listar(api, estado="CONFIRMADA")) == []
     pagina = listar(api, estado="CANCELADA")
     assert [(f["numero_original"], f["estado"]) for f in pagina["elementos"]] == [

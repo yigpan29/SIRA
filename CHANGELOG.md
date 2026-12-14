@@ -4,6 +4,163 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Facturas canceladas visibles, descuento en 0 y menos pasos en la revisión (issue 08, 2026-12-13)
+
+Tres ajustes pedidos por la dirección del proyecto sobre lo ya implementado.
+
+- **El listado y el reporte de facturas muestran también las canceladas.** Antes se
+  escondían salvo que se filtrara por ese estado, así que una cancelación desaparecía del
+  módulo donde se la busca. El filtro de estado sigue ahí para aislarlas o excluirlas, y la
+  fila cancelada se dibuja atenuada (RF-34, RF-39). Los importes del dashboard no cambian:
+  solo suman facturas confirmadas.
+- **Un descuento que la factura no trae se muestra como 0**, no como «Sin dato», en la
+  revisión de la entrada, en los datos generales y en el detalle de la factura. Es lo que
+  ya hacía el cálculo del costo neto (RN-12). El contrato de extracción no cambia: para la
+  IA, ausente sigue siendo `null`, nunca cero (PRD §8.1).
+- **La asociación automática de productos reconocidos mira el mismo proveedor que la
+  pantalla de revisión.** Si el proveedor está solo sugerido por coincidencia exacta y
+  nadie lo ha elegido todavía, la revisión encontraba el producto por el código de ese
+  proveedor pero la asociación no lo asociaba, y la línea pedía «Elegir» algo que el
+  sistema ya reconocía (RF-23, RF-28). El criterio vive ahora una sola vez, en
+  `entradas.proveedor_efectivo`.
+
+
+### Añadido — Datos de demostración: fichas completas y compras con variaciones (issue 08, 2026-12-13)
+
+`python -m app.sembrar_demostracion` deja la instalación con volumen suficiente para
+enseñarla: cada producto registrado con su descripción, su categoría y su punto de reorden,
+y un historial de compras del que salen las variaciones de costo del dashboard y del
+reporte de variaciones.
+
+- **Escribe con los servicios de la aplicación, no en la base de datos.** Las compras se
+  registran como entradas manuales con factura y se **confirman**, que es lo único que mueve
+  existencias y escribe costos (RN-02, RN-12); las existencias se dejan en la cifra declarada
+  con una salida de almacén (RF-13). Ninguna cifra de pantalla está escrita a mano.
+- **Cuatro categorías nuevas** —Adhesivos y selladores, Fijaciones, Jardinería y riego y
+  Seguridad— y la reclasificación de lo que estaba donde no correspondía (el sellador
+  acrílico y el pegamento de PVC salieron de «Pinturas» y «Herramientas»).
+- **Doce compras a cuatro proveedores**, repartidas entre septiembre y diciembre de 2026, con
+  tres compras por producto: la primera fija el costo habitual y las siguientes producen la
+  variación. Siete llegan en promoción, que queda en el historial y **no** sustituye el costo
+  habitual (RN-14).
+- Es **idempotente**: una factura ya registrada para ese proveedor se omite (RN-06). Un
+  producto desactivado no se compra ni se reactiva: eso lo decide quien lleva el catálogo
+  (RN-08).
+- Los datos están en `backend/app/datos/demostracion.json` y son **ficticios**; el propio
+  archivo lo dice. Son datos de demostración, no funcionalidad simulada: las cifras las
+  siguen calculando los servicios de verdad.
+
+### Añadido — Exportación de los reportes a PDF y Excel (issue 08, RF-48, 2026-12-13)
+
+Los tres reportes se descargan en PDF y en Excel desde un **único botón «Exportar»** en la
+cabecera de la pantalla, con las dos opciones y una nota de qué se lleva: «Incluye todos los
+registros con los filtros aplicados».
+
+- **Se exporta el reporte, no la página.** La descarga vuelve a consultar sin paginación, así
+  que un filtro que devuelve 300 filas exporta 300, aunque en pantalla se vean 20.
+- **PDF** con encabezado de SIRA, fecha y hora de generación con su zona horaria, los filtros
+  aplicados escritos en palabras («Categoría: Herramientas (n.º 3) | Desde: 01/12/2026
+  (incluido)») y una tabla que repite el encabezado en cada página, con pie y numeración. En
+  apaisado, y en A3 cuando el reporte tiene más de diez columnas.
+- **Excel** con las mismas cinco líneas de cabecera, encabezados fijos (`A8` congelada),
+  autofiltro, anchos por columna y **formato numérico de verdad**: importes con dos decimales,
+  costos y cantidades con cuatro, porcentajes con signo y fechas como fechas, de modo que la
+  hoja se puede ordenar y sumar sin reescribir nada. Un dato ausente es `N/D`, nunca un cero.
+- Todo texto que venga de un proveedor o un producto se escribe como texto, nunca como
+  fórmula.
+- Un reporte sin filas se exporta igual: documento válido, con encabezados y la frase «No se
+  encontraron registros con los filtros aplicados».
+
+**Nuevas rutas de API:** `GET /reportes/inventario/exportar`, `GET /reportes/facturas/exportar`
+y `GET /reportes/variaciones-costo/exportar`, con `formato` (`pdf` o `xlsx`) y `zona_horaria`,
+además de los mismos filtros del reporte.
+
+**Dependencias nuevas:** `reportlab` (PDF con tablas multipágina) y `openpyxl` (Excel con
+formatos numéricos), exigidas por RF-48; `pypdf` solo para las pruebas.
+
+### Cambiado — El dashboard, más visual y sin texto de más (issue 08, 2026-12-13)
+
+A pedido de la dirección del proyecto:
+
+- **Reabastecimiento dibuja las barras de los productos por reabastecer.** La barra de un
+  agotado siempre mide cero y, con muchos agotados, desplazaba del gráfico justo a los
+  productos cuya barra dice algo. Los agotados se enumeran ahora como fichas con su nombre,
+  enlazadas a su ficha, encima del gráfico; el contador y el enlace al listado completo no
+  cambian.
+- **Añadida la «Inversión por proveedor»** (RF-04): cuánto suman las facturas confirmadas de
+  cada proveedor, hasta seis, de mayor a menor, con la barra medida contra el que más suma y el
+  importe al lado. Enlaza al reporte de facturas y cada proveedor a sus facturas.
+- **Retirada la «Evolución de costos»** del dashboard: era una pantalla de análisis dentro del
+  panel —con buscador, selector de producto y selector de tipo de costo— y el historial
+  completo sigue estando en la ficha de cada producto y en el reporte de variaciones.
+- **Menos texto:** se retiraron las descripciones de las tarjetas, los pies explicativos y el
+  selector de prioridad, que repetían lo que la propia tarjeta ya enseña.
+
+### Añadido — Dashboard, puntos de reorden, alertas y reportes (issue 08, 2026-12-13)
+
+**Dashboard (`/dashboard`, RF-03 a RF-07).** Primera pantalla de la aplicación, ordenada por
+urgencia y no por el orden del PRD: qué hay que reabastecer hoy, después el recuento del
+catálogo y la distribución por estado, y al final las facturas y las variaciones de costo
+recientes. Todo llega en **una sola consulta**, así que las cifras, los gráficos y las listas
+corresponden al mismo instante de la base de datos.
+
+- **Recuento del inventario:** productos activos con su desglose (disponibles, por reabastecer,
+  agotados), proveedores activos y facturas registradas. Cada renglón abre su módulo **con el
+  filtro ya aplicado**.
+- **Distribución por estado:** una cinta con un tramo proporcional por estado, con cifra y
+  porcentaje; cada tramo abre Productos con ese estado filtrado.
+- **Existencias frente al punto de reorden:** un carril por producto, con la marca del umbral
+  siempre en el mismo sitio, sus cifras («15 de 20 sco») y el enlace a su ficha. Es a la vez el
+  listado de productos que requieren reabastecimiento.
+- **Facturas recientes:** bajo cada total, una regla proporcional a escala de la mayor de las
+  facturas listadas, para ver cuál fue la compra grande sin leer cifra por cifra. Un total que
+  no se pudo leer no dibuja regla.
+- **Variaciones de costo recientes:** un eje de cero —la línea de puntos es el costo sin
+  cambio— con lo que subió hacia la derecha y lo que bajó hacia la izquierda, a escala de la
+  mayor variación listada, con el porcentaje y la diferencia en dinero al lado. Sin costo
+  anterior no hay barra y el porcentaje es «N/D» (RN-13); una promoción se mide en tinta de
+  acción, no en rojo (RN-14).
+- Sin alertas lo dice con una frase; con el catálogo vacío invita a darlo de alta en lugar de
+  mostrar ceros.
+
+**Alertas de existencias (RF-08).** La campana de la barra superior, que existía sin fuente
+desde la issue 03, ya muestra las alertas reales: contador con el total vigente, las más
+urgentes primero (críticas antes que advertencias y, dentro de cada nivel, lo que está más
+lejos de su punto de reorden), cada una con su situación redactada y su nivel con icono y
+texto, y enlace a la ficha del producto. Una alerta **no se crea ni se descarta**: se calcula
+al consultar, hay como máximo una por producto y desaparece sola cuando las existencias
+superan el punto de reorden. Los productos desactivados no generan alertas.
+
+- **Aviso de cambio de estado:** una salida, un ajuste o una entrada confirmada que cruce el
+  punto de reorden lo dice en un aviso propio, y la campana se actualiza en el momento. Una
+  confirmación que cambie varios productos resume en un aviso.
+
+**Reportes (`/reportes`, RF-45 a RF-47).** Los tres del PRD, en pestañas dentro de una sola
+pantalla, con sus filtros guardados en la URL:
+
+- **Inventario y puntos de reorden:** existencias, punto de reorden, costo habitual y estado,
+  con pestañas por estado y filtros de categoría y proveedor.
+- **Facturas registradas:** por proveedor, por producto y por período (la fecha impresa en el
+  documento).
+- **Variaciones de costos:** aumentos, disminuciones y promociones, con filtros de producto,
+  proveedor, tipo de costo y período.
+
+Los tres son las consultas de sus módulos con los filtros del reporte, así que sus cifras son
+las de Productos, Facturas y el historial de costos por construcción. La exportación a PDF y
+Excel (RF-48) se añadió después, en esta misma rama; está descrita más arriba.
+
+**Nuevas rutas de API:** `GET /dashboard`, `GET /alertas`, `GET /reportes/inventario`,
+`GET /reportes/facturas` y `GET /reportes/variaciones-costo`, todas privadas y de solo lectura.
+`POST /productos/{id}/movimientos` devuelve además `estado_anterior`, y
+`POST /entradas/{id}/confirmar` devuelve `estado_anterior` y `estado_posterior` por línea.
+
+**Sin migración y sin dependencias nuevas.** Las alertas y el estado de reorden se calculan en
+la consulta con la única función que los decide (`services/reorden`), que es la misma que usan
+el listado de productos, los filtros, la campana y los reportes; no hay tabla de alertas ni
+tareas programadas. Los dos gráficos están hechos con CSS y aritmética en `BigInt`: no se
+añadió biblioteca de gráficos, porque elegirla sigue siendo una decisión pendiente de la
+dirección del proyecto.
+
 ### Cambiado — Instrucciones de lectura de facturas escaneadas (issue 05, 2026-12-13)
 
 - **Las instrucciones del modelo distinguen las columnas de precio.** El costo unitario es el precio de una unidad antes del descuento de la fila y el importe es el de la línea entera, ya descontado y sin impuestos, nunca el precio de una unidad ni la columna de total que incluye el impuesto.

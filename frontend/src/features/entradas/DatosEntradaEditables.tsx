@@ -99,7 +99,7 @@ export function DatosEntradaEditables({
         <CampoRevision
           etiqueta="Descuento"
           ancho="ancho"
-          valor={factura?.descuento ? sinCerosSobrantes(factura.descuento) : null}
+          valor={factura?.descuento ? sinCerosSobrantes(factura.descuento) : '0'}
           deshabilitado={!editable}
           ausente="Sin descuento"
           validar={(texto) => errorCantidad(texto)}

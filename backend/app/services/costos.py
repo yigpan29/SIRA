@@ -25,7 +25,7 @@ que el movimiento de inventario, el costo y la auditoría queden juntos o no que
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -318,7 +318,12 @@ def registrar(
 
 @dataclass(frozen=True)
 class FiltrosHistorial:
-    """Filtros del historial de costos de un producto (RF-43, RF-44).
+    """Filtros del historial de variaciones de costo (RF-43, RF-44, RF-47).
+
+    `producto_id` acota el historial a un producto —la pestaña Costos de su ficha— y, sin
+    él, la consulta abarca todo el catálogo, que es el reporte de variaciones de costos de
+    la issue 08. Una sola consulta para las dos pantallas: la regla de qué cuenta como
+    variación (`COSTO_EN_HISTORIAL`) no se escribe dos veces (AGENTS §5).
 
     `desde` y `hasta` son **instantes**, no fechas: la columna `fecha` es `timestamptz` y
     el día que ve la persona depende de su zona horaria, así que es la interfaz la que
@@ -329,6 +334,7 @@ class FiltrosHistorial:
     ese instante no existe en una columna continua.
     """
 
+    producto_id: int | None = None
     tipo: TipoCosto | None = None
     proveedor_id: int | None = None
     desde: datetime | None = None
@@ -346,8 +352,10 @@ COSTO_EN_HISTORIAL = or_(
 )
 
 
-def _condiciones(producto_id: int, filtros: FiltrosHistorial) -> list[Any]:
-    condiciones: list[Any] = [HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL]
+def _condiciones(filtros: FiltrosHistorial) -> list[Any]:
+    condiciones: list[Any] = [COSTO_EN_HISTORIAL]
+    if filtros.producto_id is not None:
+        condiciones.append(HistorialCosto.producto_id == filtros.producto_id)
     if filtros.tipo is not None:
         condiciones.append(HistorialCosto.tipo == filtros.tipo)
     if filtros.proveedor_id is not None:
@@ -357,6 +365,43 @@ def _condiciones(producto_id: int, filtros: FiltrosHistorial) -> list[Any]:
     if filtros.hasta is not None:
         condiciones.append(HistorialCosto.fecha < filtros.hasta)
     return condiciones
+
+
+def variaciones(
+    bd: Session,
+    *,
+    filtros: FiltrosHistorial = SIN_FILTROS,
+    pagina: int = 1,
+    por_pagina: int | None = 20,
+) -> tuple[list[HistorialCosto], int]:
+    """Variaciones de costo, de la más reciente a la más antigua (RF-43, RF-47).
+
+    Sin `filtros.producto_id` recorre todo el catálogo: es el reporte de variaciones de
+    costos y la lista de variaciones recientes del dashboard (RF-04). Con él, el historial
+    de un producto, que es lo que hace `historial`.
+
+    Trae ya cargados el producto, el proveedor y —por la línea de origen— la entrada y su
+    factura, para que la pantalla pueda nombrarlos y enlazarlos sin una consulta por fila.
+    """
+    condiciones = _condiciones(filtros)
+    total = bd.scalar(select(func.count()).select_from(HistorialCosto).where(*condiciones)) or 0
+    filas = list(
+        bd.scalars(
+            select(HistorialCosto)
+            .where(*condiciones)
+            .options(
+                selectinload(HistorialCosto.producto).selectinload(Producto.unidad_base),
+                selectinload(HistorialCosto.proveedor),
+                selectinload(HistorialCosto.entrada_detalle)
+                .selectinload(EntradaDetalle.entrada)
+                .selectinload(Entrada.factura),
+            )
+            .order_by(HistorialCosto.fecha.desc(), HistorialCosto.id.desc())
+            .offset((pagina - 1) * por_pagina if por_pagina is not None else 0)
+            .limit(por_pagina)
+        )
+    )
+    return filas, total
 
 
 def historial(
@@ -381,41 +426,35 @@ def historial(
     mientras la reversión de una entrada confirmada (RF-35) no esté implementada. Cuando
     se implemente, **esta consulta tendrá que distinguir el estado** (RN-19), o un costo
     revertido se leerá aquí como si siguiera vigente.
+
+    Es `variaciones` acotado a un producto: la consulta y sus condiciones son las mismas.
     """
-    condiciones = _condiciones(producto_id, filtros)
-    total = (
-        bd.scalar(select(func.count()).select_from(HistorialCosto).where(*condiciones)) or 0
+    return variaciones(
+        bd,
+        filtros=replace(filtros, producto_id=producto_id),
+        pagina=pagina,
+        por_pagina=por_pagina,
     )
-    filas = list(
-        bd.scalars(
-            select(HistorialCosto)
-            .where(*condiciones)
-            .options(
-                selectinload(HistorialCosto.proveedor),
-                selectinload(HistorialCosto.entrada_detalle)
-                .selectinload(EntradaDetalle.entrada)
-                .selectinload(Entrada.factura),
-            )
-            .order_by(HistorialCosto.fecha.desc(), HistorialCosto.id.desc())
-            .offset((pagina - 1) * por_pagina)
-            .limit(por_pagina)
-        )
-    )
-    return filas, total
 
 
-def proveedores_del_historial(bd: Session, producto_id: int) -> list[Proveedor]:
+def proveedores_del_historial(bd: Session, producto_id: int | None = None) -> list[Proveedor]:
     """Proveedores que aparecen en las variaciones de este producto, por nombre.
+
+    Sin `producto_id`, los que aparecen en las variaciones de todo el catálogo: las
+    opciones del filtro del reporte de variaciones de costos (RF-47).
 
     Son las únicas opciones que tiene sentido ofrecer en el filtro: la lista completa de
     proveedores haría elegir entre decenas que nunca le vendieron este producto. Se
     excluyen los que solo le vendieron al mismo costo normal, porque filtrar por ellos no
     devolvería ninguna fila (`COSTO_EN_HISTORIAL`)."""
+    condiciones: list[Any] = [COSTO_EN_HISTORIAL]
+    if producto_id is not None:
+        condiciones.append(HistorialCosto.producto_id == producto_id)
     return list(
         bd.scalars(
             select(Proveedor)
             .join(HistorialCosto, HistorialCosto.proveedor_id == Proveedor.id)
-            .where(HistorialCosto.producto_id == producto_id, COSTO_EN_HISTORIAL)
+            .where(*condiciones)
             .distinct()
             .order_by(Proveedor.nombre_comercial)
         )
