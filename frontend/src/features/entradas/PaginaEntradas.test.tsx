@@ -95,6 +95,27 @@ describe('Entradas: listado y carga de la factura', () => {
     await waitFor(() => expect(ultimaConsulta(espia).estado).toBe('BORRADOR'))
   })
 
+  it('permite consultar las canceladas desde su pestaña y desde la URL', async () => {
+    const cancelada = entradaResumen({ id: 13, estado: 'CANCELADA', origen: 'MANUAL', numero_factura: null, nombre_archivo: null })
+    const espia = simularApi(conEntradas([cancelada]))
+    const usuario = renderizarEn('/entradas?estado=canceladas')
+
+    expect(await screen.findByRole('link', { name: 'Abrir la entrada n.º 13' })).toBeInTheDocument()
+    expect(ultimaConsulta(espia).estado).toBe('CANCELADA')
+    expect(screen.getByRole('button', { name: 'Canceladas' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Cancelar la entrada n.º 13' })).not.toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Por revisar' }))
+    await waitFor(() => expect(ultimaConsulta(espia).estado).toBe('PENDIENTE_REVISION'))
+    await usuario.click(screen.getByRole('button', { name: 'Canceladas' }))
+    await waitFor(() => expect(ultimaConsulta(espia).estado).toBe('CANCELADA'))
+  })
+
+  it('muestra un estado vacío para las canceladas', async () => {
+    simularApi(conEntradas([]))
+    renderizarEn('/entradas?estado=canceladas')
+    expect(await screen.findByText('No hay entradas canceladas')).toBeInTheDocument()
+  })
+
   it('cargar una factura la envía como multiparte y abre su revisión', async () => {
     const espia = simularApi(
       conEntradas([], {

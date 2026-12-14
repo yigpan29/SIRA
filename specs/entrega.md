@@ -5,6 +5,10 @@ Corte: 13 de diciembre de 2026 (America/Panama). Fuentes: PRD §§13–16,
 Código revisado: `9c95e8a`; su árbol coincide con `origin/main` (`dcac873`).
 Rama documental: `issue-10-documentacion-entregables`, creada desde ese código.
 
+Actualización local: la documentación inicial ya consta en el commit humano
+`c8676ed`. Los ajustes posteriores siguen sin commit. La consulta GitHub conservada
+abajo es evidencia del corte original y no una nueva consulta del estado remoto.
+
 ## Inventario de entregables
 
 | Entregable | Ubicación |
@@ -17,6 +21,7 @@ Rama documental: `issue-10-documentacion-entregables`, creada desde ese código.
 | Contratos HTTP e inventario real de rutas | [api](api.md) y [rutas](evidencias/issue-10/rutas.txt) |
 | Matriz CP-01–24, RF/RNF y resultados | [acceptance-criteria](acceptance-criteria.md) |
 | Cambios y contribuciones declaradas | [CHANGELOG](../CHANGELOG.md) y [AI_DEVELOPMENT_LOG](../AI_DEVELOPMENT_LOG.md) |
+| Interacciones, decisiones y resultados históricos de IA | [ai-log](../ai-log.md) |
 | Preparación de demostración | Sección siguiente; datos y facturas ya versionados |
 | Evidencia nueva sin documentos privados | [evidencias/issue-10](evidencias/issue-10/) |
 
@@ -37,7 +42,7 @@ y como referencias remotas. No se modificó su estado desde esta tarea.
 | [07](https://github.com/yigpan29/SIRA/issues/7) | issue-07-costos | `1b5f6c6` | [#16, integrado](https://github.com/yigpan29/SIRA/pull/16) |
 | [08](https://github.com/yigpan29/SIRA/issues/8) | issue-08-dashboard-alertas-reportes | `1cb7d0f`, `6abc206` | [#17, integrado](https://github.com/yigpan29/SIRA/pull/17) |
 | [09](https://github.com/yigpan29/SIRA/issues/9) | issue-09-auditoria-calidad | `9dad383`, `9c95e8a` | [#18, integrado](https://github.com/yigpan29/SIRA/pull/18) |
-| [10](https://github.com/yigpan29/SIRA/issues/10) | issue-10-documentacion-entregables | Sin commit, por instrucción de dirección | Sin crear, por instrucción de dirección |
+| [10](https://github.com/yigpan29/SIRA/issues/10) | issue-10-documentacion-entregables | `c8676ed` (documentación inicial); ajustes posteriores sin commit | Sin PR en la consulta conservada; estado remoto posterior no verificado |
 
 Los autores Git observados son Yini Pan / Yipan29; los PR pertenecen a `yigpan29`.
 No se encontraron trailers de coautoría de agentes. Por tanto, Git identifica a la
@@ -118,7 +123,8 @@ documenta ese procedimiento; queda su ensayo completo pendiente si se exige como
 
 ## Pendientes para aprobar y entregar
 
-- Revisión humana y commit manual de la documentación; sin commit/push/PR/merge en esta tarea.
+- Revisión humana y commit manual de los ajustes posteriores a `c8676ed`; sin nuevas operaciones de publicación en esta revisión.
+- Resolver la segunda lectura selectiva frente a RNF-13 y la propuesta promocional por descuento frente a RN-16, descritas en [business-rules](business-rules.md).
 - Acreditar PR de issue 04 y revisiones humanas de los PR anteriores.
 - Revisión visual autenticada final y ensayo completo del guion con la persona que presenta.
 - Prueba real controlada de OpenAI para la presentación, sujeta a presupuesto/configuración.
@@ -130,4 +136,9 @@ documenta ese procedimiento; queda su ensayo completo pendiente si se exige como
   referencia, sin una rúbrica académica adicional verificada.
 
 Estos pendientes impiden declarar la Definition of Done académica completamente cerrada.
-La issue #10 permanece abierta para revisión de la dirección.
+La issue #10 estaba abierta en la consulta conservada; su estado posterior no se ha vuelto a verificar.
+
+
+## Ajuste posterior — 2026-12-14
+
+Reportes presenta cuatro pestañas independientes: Inventario, Entradas de inventario, Facturas y Variaciones de costos. Entradas incluye las manuales sin factura y los documentos en revisión o cancelados; Facturas incluye documentos registrados. Las capturas manuales con número siguen en Facturas aunque no tengan adjunto. Ambas exportaciones, PDF y Excel, respetan los filtros y omiten la paginación. La evidencia actual está en [criterios de aceptación](acceptance-criteria.md#actualización--reportes-independientes-issues-06-y-08-2026-12-14); las cifras de cortes anteriores de este documento son históricas. Cambios locales pendientes de revisión, sin commits ni push.

@@ -3,7 +3,7 @@ import { ChevronDown, Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { exportarReporte, type FormatoExportacion } from '../../api/panel'
 import { Boton } from '../../components/ui/Boton'
 import { useAvisos } from '../../components/ui/contextoAvisos'
-import { consultaFacturas, consultaInventario, consultaVariaciones, type FiltrosUrlReportes } from './filtrosReportes'
+import { consultaEntradasReporte, consultaFacturas, consultaInventario, consultaVariaciones, type FiltrosUrlReportes } from './filtrosReportes'
 import estilos from './BotonExportar.module.css'
 
 export function BotonExportar({ filtros }: { filtros: FiltrosUrlReportes }) {
@@ -42,6 +42,7 @@ export function BotonExportar({ filtros }: { filtros: FiltrosUrlReportes }) {
     try {
       const tipo = filtros.tipo === 'variaciones' ? 'variaciones-costo' : filtros.tipo
       const parametros = filtros.tipo === 'inventario' ? consultaInventario(filtros)
+        : filtros.tipo === 'entradas' ? consultaEntradasReporte(filtros)
         : filtros.tipo === 'facturas' ? consultaFacturas(filtros) : consultaVariaciones(filtros)
       const { archivo, nombre } = await exportarReporte(tipo, parametros, formato, controlador.signal)
       if (controlador.signal.aborted) return

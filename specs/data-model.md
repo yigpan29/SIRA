@@ -242,9 +242,21 @@ Migración `20261208_719b4362ae1e`. Cinco columnas nuevas en `entrada`; **ningun
 | `extraccion_error` | Motivo del último fallo, en español y sin trazas (RF-26) |
 | `extraccion_intentos` | Contador; `CHECK >= 0`, def. 0. Sirve para no repetir lecturas sin querer (RNF-13) |
 
-`factura.proveedor_id` y `entrada_detalle.producto_id` **siguen nulos** después de procesar, incluso cuando la coincidencia es exacta: la IA sugiere, la persona decide (RN-01). Lo mismo con `entrada_detalle.tipo_costo`, que queda nulo hasta que alguien confirme si la línea es normal o promocional (RN-16).
+La lectura puede preseleccionar `entrada.proveedor_id` y asociar
+`entrada_detalle.producto_id` cuando el catálogo reconoce una coincidencia exacta;
+esas asociaciones son revisables y no crean movimientos ni altas definitivas.
+`factura.proveedor_id` no representa por sí solo el proveedor elegido del borrador.
+`tipo_costo` conserva la elección explícita; `tipo_costo_efectivo` propone el valor
+que se aplicaría al confirmar y no es una columna adicional.
 
 Las coincidencias con el catálogo **no se almacenan**: se recalculan en cada consulta contra el catálogo del momento.
+
+La respuesta de coincidencias se recalcula; las asociaciones elegidas o preseleccionadas
+sí se conservan. Consultar no repone una asociación retirada por la persona.
+El JSONB `extraccion` puede contener `original`, `datos`, `segunda_lectura`,
+`lecturas_previas`, `revisiones_monetarias` y `revision_monetaria_factura`.
+Estos datos guardan lecturas y motivos de revisión con actor y huella de cifras;
+no requieren tablas ni migraciones adicionales.
 
 ---
 

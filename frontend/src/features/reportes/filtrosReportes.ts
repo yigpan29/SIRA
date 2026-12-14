@@ -1,13 +1,13 @@
-import type { FiltrosReporteInventario, FiltrosReporteFacturas, FiltrosReporteVariaciones } from '../../api/panel'
+import type { FiltrosReporteEntradas, FiltrosReporteInventario, FiltrosReporteFacturas, FiltrosReporteVariaciones } from '../../api/panel'
 import type { OrdenFacturas } from '../../types/facturas'
 import { inicioDelDiaLocal, finDelDiaLocal } from '../../lib/fechas'
 import type { OrdenTabla } from '../../components/ui/Tabla'
 import { leerOrden, leerPagina, leerPorPagina, textoOrden } from '../../lib/ordenListado'
-import type { TipoCosto } from '../../types/entradas'
+import type { EstadoEntrada, OrigenEntrada, TipoCosto } from '../../types/entradas'
 import type { EstadoExistencias } from '../../types/inventario'
 
 /**
- * Filtros de los tres reportes (RF-45 a RF-47), guardados en la URL.
+ * Filtros de los cuatro reportes (RF-45 a RF-47), guardados en la URL.
  *
  * Que vivan en la URL es lo que hace que un reporte filtrado se pueda guardar en
  * marcadores, enviar o volver a abrir con Atrás, y es también cómo llegan los enlaces del
@@ -16,9 +16,9 @@ import type { EstadoExistencias } from '../../types/inventario'
  * Cada reporte lee **solo sus** parámetros, así que cambiar de pestaña no arrastra el
  * filtro de otra: la categoría del inventario no significa nada en el de facturas.
  */
-export type TipoReporte = 'inventario' | 'facturas' | 'variaciones'
+export type TipoReporte = 'inventario' | 'entradas' | 'facturas' | 'variaciones'
 
-export const TIPOS_REPORTE: readonly TipoReporte[] = ['inventario', 'facturas', 'variaciones']
+export const TIPOS_REPORTE: readonly TipoReporte[] = ['inventario', 'entradas', 'facturas', 'variaciones']
 
 /** El que se abre si la URL no dice otra cosa: el estado del inventario. */
 export const TIPO_POR_DEFECTO: TipoReporte = 'inventario'
@@ -46,7 +46,7 @@ export interface FiltrosUrlReportes {
   /** Inventario: categoría y estado de existencias. */
   categoria: string
   estadoExistencias: EstadoExistencias | ''
-  /** Común a los tres: el proveedor. */
+  /** Común a los cuatro: el proveedor. */
   proveedor: string
   /** Facturas y variaciones: el producto. */
   producto: string
@@ -54,6 +54,8 @@ export interface FiltrosUrlReportes {
   desde: string
   hasta: string
   /** Variaciones: normal o promocional. */
+  estadoEntrada: EstadoEntrada | ''
+  origenEntrada: OrigenEntrada | ''
   tipoCosto: TipoCosto | ''
   orden: OrdenTabla | null
   pagina: number
@@ -69,6 +71,8 @@ export const FILTROS_REPORTES_VACIOS: FiltrosUrlReportes = {
   desde: '',
   hasta: '',
   tipoCosto: '',
+  estadoEntrada: '',
+  origenEntrada: '',
   orden: null,
   pagina: 1,
   porPagina: 20,
@@ -85,6 +89,7 @@ function leerTipo(valor: string | null): TipoReporte {
 
 /** Los campos de orden válidos dependen del reporte: no se mezclan entre pestañas. */
 function camposOrden(tipo: TipoReporte): readonly string[] {
+  if (tipo === 'entradas') return ['fecha']
   if (tipo === 'inventario') return CAMPOS_ORDEN_INVENTARIO
   if (tipo === 'facturas') return CAMPOS_ORDEN_FACTURAS_REPORTE
   // Las variaciones llegan siempre de la más reciente a la más antigua.
@@ -97,6 +102,8 @@ export function leerFiltrosReportes(parametros: URLSearchParams): FiltrosUrlRepo
   const tipoCosto = parametros.get('tipo_costo')
   return {
     tipo,
+    estadoEntrada: tipo === 'entradas' && ['BORRADOR', 'PROCESANDO', 'PENDIENTE_REVISION', 'CONFIRMADA', 'CANCELADA', 'REVERTIDA'].includes(parametros.get('estado') ?? '') ? parametros.get('estado') as EstadoEntrada : '',
+    origenEntrada: tipo === 'entradas' && ['IA', 'MANUAL'].includes(parametros.get('origen') ?? '') ? parametros.get('origen') as OrigenEntrada : '',
     categoria: esId(parametros.get('categoria')) ? parametros.get('categoria')! : '',
     estadoExistencias: ESTADOS.includes(estado as EstadoExistencias)
       ? (estado as EstadoExistencias)
@@ -115,6 +122,10 @@ export function leerFiltrosReportes(parametros: URLSearchParams): FiltrosUrlRepo
 export function escribirFiltrosReportes(filtros: FiltrosUrlReportes): URLSearchParams {
   const parametros = new URLSearchParams()
   if (filtros.tipo !== TIPO_POR_DEFECTO) parametros.set('tipo', filtros.tipo)
+  if (filtros.tipo === 'entradas') {
+    if (filtros.estadoEntrada) parametros.set('estado', filtros.estadoEntrada)
+    if (filtros.origenEntrada) parametros.set('origen', filtros.origenEntrada)
+  }
   if (filtros.tipo === 'inventario') {
     if (filtros.categoria) parametros.set('categoria', filtros.categoria)
     if (filtros.estadoExistencias) parametros.set('existencias', filtros.estadoExistencias)
@@ -144,8 +155,9 @@ export function hayFiltrosReportes(filtros: FiltrosUrlReportes): boolean {
       filtros.categoria !== '' || filtros.estadoExistencias !== '' || filtros.proveedor !== ''
     )
   }
-  if (filtros.tipo === 'facturas') {
+  if (filtros.tipo === 'facturas' || filtros.tipo === 'entradas') {
     return (
+      filtros.estadoEntrada !== '' || filtros.origenEntrada !== '' ||
       filtros.proveedor !== '' ||
       filtros.producto !== '' ||
       filtros.desde !== '' ||
@@ -207,6 +219,19 @@ export function consultaVariaciones(filtros: FiltrosUrlReportes): FiltrosReporte
     tipo: filtros.tipoCosto || undefined,
     desde: filtros.desde ? inicioDelDiaLocal(filtros.desde) : undefined,
     hasta: filtros.hasta ? finDelDiaLocal(filtros.hasta) : undefined,
+    pagina: filtros.pagina, por_pagina: filtros.porPagina,
+  }
+}
+
+export function consultaEntradasReporte(filtros: FiltrosUrlReportes): FiltrosReporteEntradas {
+  return {
+    proveedor_id: filtros.proveedor ? Number(filtros.proveedor) : undefined,
+    producto_id: filtros.producto ? Number(filtros.producto) : undefined,
+    desde: filtros.desde ? inicioDelDiaLocal(filtros.desde) : undefined,
+    hasta: filtros.hasta ? finDelDiaLocal(filtros.hasta) : undefined,
+    estado: filtros.estadoEntrada || undefined,
+    origen: filtros.origenEntrada || undefined,
+    orden: textoOrden(filtros.orden) as FiltrosReporteEntradas['orden'],
     pagina: filtros.pagina, por_pagina: filtros.porPagina,
   }
 }

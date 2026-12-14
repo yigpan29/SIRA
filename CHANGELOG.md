@@ -4,6 +4,29 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 
 ## [Sin publicar]
 
+### Cambiado — Reportes independientes y consulta de canceladas (issues 06 y 08, 2026-12-14)
+
+- Cuatro reportes: Inventario, Entradas de inventario, Facturas y Variaciones de costos, conservando el diseño y las exportaciones PDF y Excel.
+- Entradas reúne todas las entradas manuales y por factura; filtra por proveedor, producto, origen, estado y fecha de registro, con paginación y orden por fecha.
+- Facturas incluye únicamente documentos registrados (confirmados o revertidos). Una captura manual con número se conserva aunque no tenga adjunto; una entrada sin factura queda fuera del módulo y del reporte de Facturas.
+- Pantalla y exportación comparten consulta y filtros; las exportaciones incluyen el resultado completo. No hay cambios de esquema ni dependencias nuevas.
+- Pestaña Canceladas en Entradas para consultar los registros que antes solo figuraban en el recuento.
+- Cambios locales pendientes de revisión humana, sin commits ni push.
+
+
+### Revisado — Coherencia documental y registro de IA (issue 10, 2026-12-13)
+
+- Registro de contribuciones de Claude reorganizado por modelos, roles, skills,
+  actividades, resultados y decisiones humanas; añadido `ai-log.md` para interacciones.
+- Outcome ampliado con problema, objetivo y resultados esperados. Modelo corregido
+  para reflejar asociaciones preseleccionadas y rastro monetario en JSONB.
+- API y arquitectura completadas con validación monetaria, revisión manual y segunda
+  lectura selectiva ya existentes; 51 operaciones OpenAPI contrastadas sin diferencias.
+- Discrepancias de segunda lectura y clasificación por descuento frente a RNF-13 y
+  RN-16 señaladas para decisión humana. Sin cambios funcionales ni nuevas suites.
+- Entrega actualizada con el commit documental humano `c8676ed`; ajustes posteriores
+  pendientes de revisión y commit manual.
+
 ### Documentado — Preparación de entregables (issue 10, 2026-12-13)
 
 - README actualizado con estado real, instalación local, configuración, pruebas y

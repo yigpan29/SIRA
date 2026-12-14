@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProveedorAvisos } from '../../components/ui/ProveedorAvisos'
 import { RutasApp } from '../../routes/RutasApp'
+import { entradaResumen } from '../../test/datosEntradas'
 import { facturaResumen } from '../../test/datosFacturas'
 import {
   costoHistorico,
@@ -78,19 +79,34 @@ const ultimaConsulta = (espia: ReturnType<typeof simularApi>, clave: string) =>
   Object.fromEntries(llamadasA(espia, clave).at(-1)!.consulta)
 
 describe('Reportes', () => {
-  it('son exactamente los tres del PRD y abre el de inventario', async () => {
+  it('son cuatro reportes independientes y abre el de inventario', async () => {
     const espia = simularApi(REPORTES)
     renderizar()
 
     expect(await screen.findByRole('cell', { name: /Cemento gris 42,5 kg/ })).toBeInTheDocument()
     const botones = pestanas().getAllByRole('button')
     expect(botones.map((boton) => boton.textContent)).toEqual([
-      'Inventario y reorden',
-      'Facturas registradas',
-      'Variaciones de costo',
+      'Inventario',
+      'Entradas de inventario',
+      'Facturas',
+      'Variaciones de costos',
     ])
     expect(botones[0]).toHaveAttribute('aria-pressed', 'true')
     expect(llamadasA(espia, 'GET /api/v1/reportes/inventario')).toHaveLength(1)
+  })
+
+  it('el reporte de entradas muestra las manuales sin factura y conserva sus filtros', async () => {
+    const espia = simularApi({ ...REPORTES,
+      'GET /api/v1/reportes/entradas': () => respuestaJson(pagina([
+        entradaResumen({ id: 13, origen: 'MANUAL', numero_factura: null, estado: 'CANCELADA' }),
+      ])),
+    })
+    renderizar('/reportes?tipo=entradas&origen=MANUAL&estado=CANCELADA&proveedor=7&producto=5&desde=2026-12-01&hasta=2026-12-02')
+    const enlace = await screen.findByRole('link', { name: 'Entrada n.º 13' })
+    expect(enlace).toHaveAttribute('href', '/entradas/13')
+    expect(screen.getByRole('cell', { name: 'Sin factura' })).toBeInTheDocument()
+    expect(ultimaConsulta(espia, 'GET /api/v1/reportes/entradas')).toMatchObject({ origen: 'MANUAL', estado: 'CANCELADA', proveedor_id: '7', producto_id: '5' })
+    expect(llamadasA(espia, 'GET /api/v1/reportes/facturas')).toHaveLength(0)
   })
 
   it('el reporte de inventario muestra existencias, punto de reorden, costo y estado', async () => {
@@ -130,7 +146,7 @@ describe('Reportes', () => {
     const usuario = renderizar('/reportes?existencias=AGOTADO')
     await screen.findByRole('cell', { name: /Cemento gris 42,5 kg/ })
 
-    await usuario.click(pestanas().getByRole('button', { name: 'Facturas registradas' }))
+    await usuario.click(pestanas().getByRole('button', { name: 'Facturas' }))
     expect(await screen.findByRole('cell', { name: /A-00123/ })).toBeInTheDocument()
     const consulta = ultimaConsulta(espia, 'GET /api/v1/reportes/facturas')
     expect(consulta.estado_existencias).toBeUndefined()

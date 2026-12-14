@@ -78,6 +78,7 @@ def listar(
     bd: Session,
     *,
     busqueda: str | None = None,
+    solo_registradas: bool = False,
     proveedor_id: int | None = None,
     producto_id: int | None = None,
     desde: Any = None,
@@ -88,6 +89,7 @@ def listar(
     por_pagina: int | None,
 ) -> tuple[list[ResumenFactura], int]:
     filtros = FiltrosFactura(
+        solo_registradas=solo_registradas,
         busqueda=(busqueda or "").strip() or None,
         proveedor_id=proveedor_id,
         producto_id=producto_id,

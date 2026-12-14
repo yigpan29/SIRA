@@ -1,0 +1,8 @@
+/api/v1/reportes/inventario
+/api/v1/reportes/inventario/exportar
+/api/v1/reportes/entradas
+/api/v1/reportes/entradas/exportar
+/api/v1/reportes/facturas
+/api/v1/reportes/facturas/exportar
+/api/v1/reportes/variaciones-costo
+/api/v1/reportes/variaciones-costo/exportar

@@ -4,7 +4,7 @@ import { leerOrden, leerPagina, leerPorPagina, textoOrden } from '../../lib/orde
 import type { EstadoEntrada } from '../../types/entradas'
 
 /** Búsqueda, vista por estado, orden y página del listado de entradas, en la URL. */
-export type VistaEntradas = 'pendientes' | 'sin_procesar' | 'historial'
+export type VistaEntradas = 'pendientes' | 'sin_procesar' | 'historial' | 'canceladas'
 
 export const CAMPOS_ORDEN_ENTRADAS = ['fecha'] as const
 
@@ -12,13 +12,13 @@ export const CAMPOS_ORDEN_ENTRADAS = ['fecha'] as const
 export const ORDEN_ENTRADAS_POR_DEFECTO: OrdenTabla = { campo: 'fecha', descendente: true }
 
 /**
- * Qué estado consulta cada vista. El historial son solo las confirmadas: una carga hecha
- * por error no debe quedarse en él, y las canceladas no se listan.
+ * Qué estado consulta cada vista. Las canceladas tienen su propia vista.
  */
 const ESTADO_DE_VISTA: Record<VistaEntradas, EstadoEntrada> = {
   pendientes: 'PENDIENTE_REVISION',
   sin_procesar: 'BORRADOR',
   historial: 'CONFIRMADA',
+  canceladas: 'CANCELADA',
 }
 
 export interface FiltrosUrlEntradas {
@@ -41,7 +41,7 @@ export function leerFiltrosEntradas(parametros: URLSearchParams): FiltrosUrlEntr
   const estado = parametros.get('estado')
   return {
     busqueda: (parametros.get('busqueda') ?? '').trim(),
-    vista: estado === 'sin_procesar' || estado === 'historial' ? estado : 'pendientes',
+    vista: estado === 'sin_procesar' || estado === 'historial' || estado === 'canceladas' ? estado : 'pendientes',
     orden: leerOrden(parametros.get('orden'), CAMPOS_ORDEN_ENTRADAS),
     pagina: leerPagina(parametros.get('pagina')),
     porPagina: leerPorPagina(parametros.get('por_pagina')),

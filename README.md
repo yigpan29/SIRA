@@ -6,8 +6,15 @@ Aplicación web para automatizar las entradas de inventario a partir de facturas
 - Reglas de desarrollo: [`AGENTS.md`](AGENTS.md)
 - Especificaciones: [`specs/`](specs/)
 - Cambios: [`CHANGELOG.md`](CHANGELOG.md) · Registro de desarrollo asistido por IA: [`AI_DEVELOPMENT_LOG.md`](AI_DEVELOPMENT_LOG.md)
+- Interacciones y decisiones históricas de IA: [`ai-log.md`](ai-log.md)
 
-> **Estado:** módulos de las issues 01–09 implementados; documentación de la issue 10 pendiente de revisión y commit manual. RF-35 (reversión de entradas) no está implementado. Arquitectura y diagrama final: [specs/architecture.md](specs/architecture.md). Resultados, trazabilidad y demostración: [specs/entrega.md](specs/entrega.md).
+> **Estado:** módulos de las issues 01–09 implementados; documentación inicial de la issue 10 registrada en `c8676ed`, con ajustes posteriores pendientes de revisión y commit manual. RF-35 (reversión de entradas) no está implementado. Arquitectura y diagrama final: [specs/architecture.md](specs/architecture.md). Resultados, trazabilidad, discrepancias normativas y demostración: [specs/entrega.md](specs/entrega.md).
+
+## Consultar reportes
+
+En Reportes hay cuatro pestañas independientes: **Inventario**, **Entradas de inventario**, **Facturas** y **Variaciones de costos**. Entradas incluye todos los estados y ambos orígenes, manual y por factura; permite filtrar por proveedor, producto, estado, origen y fecha de registro. Facturas muestra solo documentos confirmados o revertidos, con filtros de proveedor, producto y fecha del documento. Tener número de factura basta para conservar una captura manual en Facturas, aunque no tenga adjunto; las entradas sin factura solo se consultan como entradas.
+
+Cada pestaña conserva el diseño de tablas, filtros y paginación. **Exportar** permite descargar PDF o Excel con todas las filas que cumplen los filtros, sin limitarse a la página visible.
 
 ## Servicios
 
@@ -97,6 +104,12 @@ salidas completas de `docker compose config`. El modelo del ejemplo corresponde 
 integración histórica: verificar disponibilidad y presupuesto antes de una lectura
 real. La extracción requiere internet y acción explícita; no se consume API al arrancar.
 Sin OpenAI, los módulos locales y el registro manual siguen funcionando.
+
+Una acción «Leer con IA» puede provocar una segunda lectura selectiva si el backend
+detecta inconsistencias monetarias, además de los reintentos transitorios del MCP.
+Esto puede añadir consumo; su conformidad con RNF-13 está pendiente de decisión de
+dirección. Las discrepancias y la clasificación propuesta por descuento se describen
+en [reglas de negocio](specs/business-rules.md).
 
 Todos los puertos se publican únicamente en `127.0.0.1`. Los servicios se reparten en tres redes internas: `datos` (db y backend), `ia` (backend y mcp) y `web` (frontend y backend). Así, el MCP y el frontend no pueden alcanzar PostgreSQL.
 

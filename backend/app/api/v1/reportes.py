@@ -1,22 +1,4 @@
-"""Los tres reportes del PRD §5.9 (RF-45, RF-46, RF-47). Solo traduce HTTP ↔ servicio.
-
-**No hay un servicio de reportes y no debería haberlo.** Un reporte aquí es una consulta
-de un módulo con sus filtros y sus mismas columnas, así que estas rutas llaman a
-`services/productos`, `services/facturas` y `services/costos` y presentan sus filas con
-las traducciones compartidas de `api/presentacion`. Escribir de nuevo las consultas o los
-contratos daría dos versiones de la misma cifra, que es exactamente lo que el criterio de
-aceptación prohíbe: «los reportes muestran información consistente con los registros del
-sistema» (RF-45 a RF-47, AGENTS §5).
-
-Son **tres**, no más: el PRD limita el alcance expresamente y no se crean reportes por
-proveedor ni por categoría (PRD §5.9). Cada uno vive en su propia ruta
-—`/reportes/inventario`, `/reportes/facturas`, `/reportes/variaciones-costo`— en lugar de
-un `/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros con su tipo y
-FastAPI los valida y los documenta, en vez de aceptar cualquier combinación y comprobarla
-a mano (decisión técnica de la issue 08).
-
-Las rutas de exportación reutilizan la consulta sin paginación (RF-48).
-"""
+"""Consultas y exportaciones de los cuatro reportes, con servicios compartidos."""
 
 from datetime import date
 from typing import Annotated
@@ -28,15 +10,16 @@ from sqlalchemy.orm import Session
 from app.api import exportaciones, presentacion
 from app.api.errores import error_en_campo
 from app.db.session import obtener_sesion
-from app.models.enums import EstadoExistencias, EstadoFactura, TipoCosto
+from app.models.enums import EstadoEntrada, OrigenEntrada, EstadoExistencias, EstadoFactura, TipoCosto
 from app.schemas.comunes import Pagina
 from app.schemas.costos import HistorialCostosSalida
 from app.schemas.errores import ErrorRespuesta
 from app.schemas.exportaciones import FormatoExportacion, zona_valida
+from app.schemas.entradas import EntradaResumen
 from app.schemas.facturas import FacturaResumen
 from app.schemas.productos import ProductoResumen
 from app.schemas.proveedores import ProveedorBreve
-from app.services import costos, facturas, productos
+from app.services import costos, entradas, facturas, productos
 
 router = APIRouter(prefix="/reportes", tags=["reportes"])
 
@@ -96,6 +79,37 @@ def inventario(
     )
 
 
+@router.get("/entradas/exportar", response_model=None)
+@router.get("/entradas", response_model=Pagina[EntradaResumen])
+def entradas_de_inventario(
+    request: Request,
+    formato: FormatoExportacion = Query("pdf"),
+    zona_horaria: str = Depends(zona_exportacion),
+    proveedor_id: int | None = Query(None, ge=1),
+    producto_id: int | None = Query(None, ge=1),
+    estado: EstadoEntrada | None = Query(None),
+    origen: OrigenEntrada | None = Query(None),
+    desde: AwareDatetime | None = Query(None),
+    hasta: AwareDatetime | None = Query(None),
+    orden: entradas.OrdenEntradas | None = Query(None),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(20, ge=1, le=100),
+    bd: Session = Depends(obtener_sesion),
+) -> Pagina[EntradaResumen] | Response:
+    if desde is not None and hasta is not None and desde >= hasta:
+        raise error_en_campo(422, "hasta", "La fecha final debe ser posterior a la inicial.")
+    exportar = request.url.path.endswith("/exportar")
+    elementos, total = entradas.listar(
+        bd, proveedor_id=proveedor_id, producto_id=producto_id, estado=estado, origen=origen,
+        desde=desde, hasta=hasta, orden=orden, pagina=1 if exportar else pagina,
+        por_pagina=None if exportar else por_pagina,
+    )
+    filas = [presentacion.entrada_resumen(bd, e) for e in elementos]
+    if exportar:
+        return exportaciones.respuesta(bd, request, "entradas", exportaciones.entradas(filas), formato, zona_horaria)
+    return Pagina.de(filas, total, pagina, por_pagina)
+
+
 @router.get("/facturas/exportar", response_model=None)
 @router.get("/facturas", response_model=Pagina[FacturaResumen])
 def facturas_registradas(
@@ -118,8 +132,8 @@ def facturas_registradas(
     """Facturas registradas (RF-46), con los filtros por proveedor, producto y período.
 
     Es la consulta del módulo de Facturas: una factura aparece una sola vez aunque varias
-    de sus líneas coincidan con el producto buscado, y sin `estado` quedan fuera las
-    canceladas, que no registraron nada (RF-39). `desde` y `hasta` son fechas, no
+    de sus líneas coincidan con el producto buscado. Solo incluye documentos confirmados
+    o revertidos. `desde` y `hasta` son fechas, no
     instantes, porque filtran la fecha **impresa** en el documento."""
     if desde is not None and hasta is not None and desde > hasta:
         raise error_en_campo(
@@ -129,6 +143,7 @@ def facturas_registradas(
         )
     elementos, total = facturas.listar(
         bd,
+        solo_registradas=True,
         busqueda=busqueda,
         proveedor_id=proveedor_id,
         producto_id=producto_id,

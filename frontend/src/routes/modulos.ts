@@ -66,8 +66,8 @@ export const MODULOS: readonly Modulo[] = [
   {
     ruta: '/reportes',
     titulo: 'Reportes',
-    descripcion: 'Inventario y reorden, facturas y variaciones de costo.',
-    proposito: 'Aquí podrás consultar y filtrar los reportes de inventario, facturas y variaciones de costo.',
+    descripcion: 'Inventario, entradas de inventario, facturas y variaciones de costos.',
+    proposito: 'Aquí podrás consultar y filtrar los reportes de inventario, entradas, facturas y variaciones de costos.',
     icono: ChartColumn,
   },
   {

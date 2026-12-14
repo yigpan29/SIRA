@@ -1,0 +1,17 @@
+ total_entradas | manuales | por_factura | canceladas 
+----------------+----------+-------------+------------
+             22 |       16 |           6 |          2
+(1 row)
+
+ facturas_registradas 
+----------------------
+                   17
+(1 row)
+
+ id |   estado   
+----+------------
+ 13 | CANCELADA
+ 14 | CONFIRMADA
+ 16 | CONFIRMADA
+(3 rows)
+

@@ -61,6 +61,22 @@ describe('Exportación de reportes', () => {
     expect(Object.fromEntries(llamadasA(espia, 'GET /api/v1/reportes/facturas/exportar')[0].consulta)).toMatchObject({ producto_id: '9', proveedor_id: '7', desde: '2026-12-01', hasta: '2026-12-05' })
   })
 
+  it.each(['pdf', 'xlsx'] as const)('exporta entradas en %s con sus filtros y sin paginación', async (formato) => {
+    const espia = simularApi({ 'GET /api/v1/reportes/entradas/exportar': () => respuestaArchivo(formato) })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const usuario = montar({ tipo: 'entradas', proveedor: '7', producto: '9', estadoEntrada: 'CANCELADA', origenEntrada: 'MANUAL', desde: '2026-12-01', hasta: '2026-12-05', pagina: 2 })
+    await usuario.click(screen.getByRole('button', { name: 'Exportar' }))
+    await usuario.click(screen.getByRole('button', { name: formato === 'pdf' ? /PDF/ : /Excel/ }))
+    await waitFor(() => expect(crearUrl).toHaveBeenCalledOnce())
+    const q = llamadasA(espia, 'GET /api/v1/reportes/entradas/exportar')[0].consulta
+    expect(q.get('origen')).toBe('MANUAL')
+    expect(q.get('estado')).toBe('CANCELADA')
+    expect(q.get('producto_id')).toBe('9')
+    expect(q.get('desde')).toBe(new Date(2026, 11, 1).toISOString())
+    expect(q.get('hasta')).toBe(new Date(2026, 11, 6).toISOString())
+    expect(q.has('pagina')).toBe(false)
+  })
+
   it('exporta variaciones con el rango local semiabierto y el tipo de costo', async () => {
     const espia = simularApi({ 'GET /api/v1/reportes/variaciones-costo/exportar': () => respuestaArchivo('xlsx') })
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})

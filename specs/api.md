@@ -349,6 +349,13 @@ Devuelve el documento original con `Cache-Control: private, no-store` y `X-Conte
 2. Llama al MCP **fuera de la transacción**: la base de datos no queda bloqueada mientras se espera a OpenAI.
 3. Valida la respuesta con Pydantic (capa anticorrupción) y escribe la factura y las líneas; deja `PENDIENTE_REVISION`.
 
+Antes de guardar, el código evalúa la coherencia monetaria. Si detecta problemas,
+puede solicitar una segunda lectura solo de las filas afectadas; adopta una propuesta
+si conserva código/orden y supera la validación con importe conocido. El rastro
+conserva original y segunda lectura. No es un endpoint adicional. Este comportamiento
+requiere validación de dirección frente a la prohibición de reprocesos automáticos
+de RNF-13 / AGENTS §5; no se declara aprobado por estar implementado.
+
 - **`200`** `EntradaDetalleSalida` ya con la revisión calculada.
 - **Errores (RF-26), con el estado y el contador de intentos guardados:**
 
@@ -381,6 +388,21 @@ Mientras la entrada está en `BORRADOR` o `PENDIENTE_REVISION`. Todas devuelven 
 | `DELETE /entradas/{id}/lineas/{linea_id}` | Borra una línea **escrita a mano**. Una línea leída del documento no se borra: se excluye con `incluido: false` y sigue visible (RF-30, `409`). |
 
 **Campos parciales, no un formulario completo.** Un campo ausente no se toca; un campo con `null` se borra. Así un dato ilegible sigue siendo ilegible y no pasa a ser cero (PRD §8.1).
+
+Los `PATCH` de entrada y línea admiten también `revision_monetaria`: motivo de
+10 a 500 caracteres para dejar constancia de revisión humana de las cifras.
+La revisión se vincula a actor y huella de valores; si estos cambian, deja de resolver
+las inconsistencias. No suprime el control de coherencia aritmética de la línea.
+`EntradaDetalleSalida.inconsistencias_monetarias` y
+`lineas[].inconsistencias_monetarias` enumeran los problemas;
+`lineas[].evidencia_monetaria` muestra referencias de la transcripción. Los problemas
+pendientes forman parte de los requisitos que bloquean la confirmación.
+
+El contrato interno de extracción admite `orden_documento` y el objeto `monetario`
+con precio neto unitario, porcentaje/descuento por unidad, impuesto, importes,
+indicación de descuento incluido y evidencia impresa. La cabecera distingue
+`GENERAL_ADICIONAL`, `RESUMEN_LINEAS` e `INCLUIDO`. El modelo transcribe datos
+explícitos; los cálculos y la validación corresponden al backend con `Decimal`.
 
 `producto_id` y `producto_nuevo` son excluyentes, igual que `proveedor_id` y `proveedor_nuevo`: fijar uno pone el otro a `null`, y la base de datos lo exige con un `CHECK` (ver `data-model.md`). Un producto o un proveedor propuestos **no existen todavía**: se crean dentro de la transacción de confirmación, nunca antes (RF-29).
 
@@ -516,7 +538,7 @@ y después de actualizar existencias.
 
 ### Reportes (RF-45 a RF-47)
 
-Son **tres**, los del PRD §5.9, y cada uno tiene su propia ruta en lugar de un
+Son **cuatro**, según la decisión de la dirección del proyecto del 2026-12-14, y cada uno tiene su propia ruta en lugar de un
 `/reportes/{tipo}` con un parámetro: así cada reporte declara sus filtros con su tipo y
 FastAPI los valida y los documenta (decisión técnica de la issue 08). **No hay servicio de
 reportes**: cada ruta llama al servicio del módulo correspondiente y presenta sus filas con
@@ -529,10 +551,13 @@ categoría: el proveedor y la categoría son **filtros**.
 también `INACTIVO`, que es el estado de un producto desactivado. `orden`: `codigo`, `nombre`,
 `estado`, `existencias`, `punto_reorden`, con «-» para descendente.
 
+**`GET /reportes/entradas?proveedor_id=&producto_id=&estado=&origen=&desde=&hasta=&orden=&pagina=&por_pagina=`**
+→ `Pagina[EntradaResumen]`, la consulta compartida de Entradas: incluye todas las entradas, manuales y por factura, sin excluir estados por defecto. `origen`: `MANUAL` o `IA`; `estado`: los estados de entrada. El producto se filtra con `EXISTS`, evitando duplicados. `desde` y `hasta` son instantes con zona horaria sobre la fecha de registro, con rango semiabierto (`desde <= fecha < hasta`). El frontend convierte los días locales a ese rango. Rango invertido o fechas sin zona: `422`. `orden`: `fecha` o `-fecha`.
+
 **`GET /reportes/facturas?proveedor_id=&producto_id=&desde=&hasta=&estado=&busqueda=&orden=&pagina=&por_pagina=`**
 → `Pagina[FacturaResumen]`, la consulta de `GET /facturas` con los filtros de RF-46. `desde`
 y `hasta` son **fechas** (la impresa en el documento) e inclusivas; `desde > hasta` es un
-`422` en `hasta`. Sin `estado` se listan todos los estados visibles, canceladas incluidas, igual que en el módulo (decisión de la dirección del proyecto, 2026-12-13).
+`422` en `hasta`. El reporte incluye solo facturas confirmadas o revertidas; borradores y canceladas quedan fuera incluso si se solicita ese estado. Las capturas manuales con número siguen siendo facturas aunque no tengan adjunto; las entradas sin factura quedan fuera.
 
 **`GET /reportes/variaciones-costo?producto_id=&proveedor_id=&tipo=&desde=&hasta=&pagina=&por_pagina=`**
 → `HistorialCostosSalida`, el mismo contrato que `GET /productos/{id}/costos` pero sin acotar
@@ -543,7 +568,7 @@ aparecen en todas las variaciones, no solo en la página o bajo el filtro.
 
 ### Exportación de los reportes (RF-48)
 
-**`GET /reportes/inventario/exportar`**, **`GET /reportes/facturas/exportar`** y
+**`GET /reportes/inventario/exportar`**, **`GET /reportes/entradas/exportar`**, **`GET /reportes/facturas/exportar`** y
 **`GET /reportes/variaciones-costo/exportar`** aceptan **los mismos filtros** que su reporte,
 más `formato` (`pdf` —por defecto— o `xlsx`) y `zona_horaria` (un nombre IANA; por defecto
 `America/Panama`). Un formato distinto o una zona que no existe son `422`.

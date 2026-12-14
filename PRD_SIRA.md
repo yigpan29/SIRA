@@ -141,12 +141,12 @@ No se implementa un módulo separado de historial de compras.
 
 ### 5.9 Reportes e informes
 
-Se limitará el alcance a tres reportes, reutilizando tablas y filtros. No se crearán reportes separados por proveedor o categoría.
+Por decisión de la dirección del proyecto (2026-12-14), se ofrecen cuatro reportes independientes: Inventario, Entradas de inventario, Facturas y Variaciones de costos, reutilizando tablas y filtros. No se crearán reportes separados por proveedor o categoría.
 
 | ID | Reporte | Contenido y filtros |
 |---|---|---|
 | RF-45 | Inventario y puntos de reorden | Producto, categoría, existencias, unidad, costo habitual, punto de reorden, estado. Filtros: categoría, proveedor y estado. |
-| RF-46 | Facturas | Número, proveedor, fecha, total y estado. Filtros: proveedor, producto y rango de fechas. |
+| RF-46 | Entradas de inventario y Facturas, en reportes independientes. | Entradas incluye todas las entradas manuales y por factura, con filtros de proveedor, producto, origen, estado y rango de fechas de registro. Facturas incluye solo documentos registrados (confirmados o revertidos), con número, proveedor, fecha, total y estado; filtra por proveedor, producto y fechas del documento. Una captura manual con número es una factura aunque no tenga adjunto; una entrada sin factura queda fuera de Facturas. |
 | RF-47 | Variaciones de costos | Producto, proveedor, fecha, costo anterior, costo nuevo, diferencia y tipo de costo. Filtros: producto, proveedor, fechas y tipo. |
 | RF-48 | Exportación a Excel y PDF (complementario). | La exportación respeta los filtros aplicados y muestra encabezados, unidades y moneda. |
 
@@ -496,7 +496,7 @@ Estructura sugerida:
 
 Una issue está terminada cuando sus requisitos y criterios de aceptación se cumplen, la lógica relevante tiene pruebas, se verifican errores y permisos, los cambios están documentados y existe un PR revisado. No se consideran implementadas funcionalidades simuladas exclusivamente en la interfaz.
 
-El MVP se considera listo cuando puede ejecutarse desde el repositorio con Docker Compose, registrar y confirmar una factura real de prueba, actualizar existencias y costos correctamente, consultar el documento guardado, generar y resolver alertas de reorden, mostrar los tres reportes y conservar la auditoría. Los requisitos complementarios no deben bloquear el flujo principal.
+El MVP se considera listo cuando puede ejecutarse desde el repositorio con Docker Compose, registrar y confirmar una factura real de prueba, actualizar existencias y costos correctamente, consultar el documento guardado, generar y resolver alertas de reorden, mostrar los cuatro reportes y conservar la auditoría. Los requisitos complementarios no deben bloquear el flujo principal.
 
 ## 17. Decisiones técnicas propuestas y pendientes de validación
 

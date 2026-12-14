@@ -100,6 +100,25 @@ def test_un_borrador_no_aparece_entre_las_facturas(api: TestClient) -> None:
     assert listar(api)["total"] == 0
 
 
+def test_manuales_sin_factura_solo_aparecen_en_entradas(api: TestClient) -> None:
+    unidad = crear_unidad(api, "Saco", "sco")
+    producto = crear_producto(api, unidad, "CEM-42")
+    entrada = manual_ok(api, motivo="Reposición sin factura")
+    agregar_linea_ok(api, entrada["id"], producto_id=producto["id"], **LINEA_BASICA)
+    confirmada = confirmar_ok(api, entrada["id"])["entrada"]
+    cancelada = manual_ok(api, motivo="Carga por error")
+    respuesta = api.post(f"/api/v1/entradas/{cancelada['id']}/cancelar", json={"motivo": "Duplicada"})
+    assert respuesta.status_code == 200
+
+    assert confirmada["factura"] is None
+    assert listar(api)["total"] == 0
+    assert listar(api, estado="CANCELADA")["total"] == 0
+    for estado, identificador in (("CONFIRMADA", entrada["id"]), ("CANCELADA", cancelada["id"])):
+        respuesta = api.get("/api/v1/entradas", params={"estado": estado})
+        assert respuesta.status_code == 200
+        assert identificador in [fila["id"] for fila in respuesta.json()["elementos"]]
+
+
 def test_se_filtra_por_numero_y_por_proveedor(api: TestClient) -> None:
     """CP-17: solo los registros asociados, sin consultar dos veces."""
     istmo = crear_proveedor(api, "Materiales del Istmo")

@@ -46,6 +46,27 @@ de una operación siguen visibles en auditoría sin contarse como campos modific
 
 ## Límites explícitos
 
+La validación monetaria (`services/validacion_monetaria.py`) contrasta descuentos,
+precios e importes con `Decimal`. Los problemas de línea/factura forman parte de los
+requisitos para confirmar. Una revisión manual registra motivo, actor y huella de
+las cifras; cambiar las cifras invalida esa revisión. Referencias:
+`test_validacion_monetaria.py` y `test_validacion_monetaria_api.py`.
+
+Hay dos puntos pendientes de validación normativa: `entradas.procesar` puede ejecutar
+una segunda lectura selectiva sin un nuevo clic (RNF-13 / AGENTS §5), y
+`costos.clasificacion_efectiva` propone PROMOCIONAL ante un descuento positivo,
+según la decisión humana histórica, aunque RN-16 del PRD vigente dice que un
+descuento no se considera automáticamente una promoción temporal. La persona puede
+cambiar la clasificación antes de confirmar. Documentar estas diferencias no modifica
+el PRD ni constituye una nueva aprobación de producto.
+
 Las entradas pendientes, canceladas y líneas excluidas no alteran existencias ni
 costos. La lectura puede preseleccionar coincidencias exactas en el borrador, siempre
 revisables. Ninguna sugerencia crea altas definitivas antes de confirmar.
+
+
+## Consulta de entradas y facturas — decisión del 2026-12-14
+
+Una entrada manual sin factura se conserva en Entradas de inventario y su reporte; no crea ni representa una factura (RN-10). Una captura manual con número sí corresponde a una factura, aunque no tenga documento adjunto (RF-31, RF-38). El reporte de Entradas incluye ambos orígenes y todos los estados. El reporte de Facturas se limita a confirmadas y revertidas; el módulo conserva su consulta de documentos cancelados numerados.
+
+Los cuatro reportes comparten consultas con sus módulos. Pantalla y exportación aplican los mismos filtros; la exportación omite la paginación. El reporte no modifica inventario, costos ni documentos.

@@ -1,11 +1,11 @@
 import { useSearchParams } from 'react-router'
-import { ChartColumn, FileText, Package } from 'lucide-react'
+import { ChartColumn, FileText, Package, PackagePlus } from 'lucide-react'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { PestanasFiltro, type OpcionPestana } from '../../components/ui/PestanasFiltro'
 import { useTituloDocumento } from '../../hooks/useTituloDocumento'
 import { moduloDe } from '../../routes/modulos'
 import { BotonExportar } from './BotonExportar'
-import { ReporteFacturas } from './ReporteFacturas'
+import { ReporteEntradas, ReporteFacturas } from './ReporteFacturas'
 import { ReporteInventario } from './ReporteInventario'
 import { ReporteVariaciones } from './ReporteVariaciones'
 import {
@@ -19,14 +19,16 @@ import estilos from './PaginaReportes.module.css'
 
 const MODULO = moduloDe('/reportes')
 
-/** Los tres reportes del PRD §5.9, en el orden en que se consultan. */
+/** Reportes independientes del inventario y sus registros. */
 const PESTANAS: readonly OpcionPestana<TipoReporte>[] = [
-  { valor: 'inventario', etiqueta: 'Inventario y reorden', icono: <Package /> },
-  { valor: 'facturas', etiqueta: 'Facturas registradas', icono: <FileText /> },
-  { valor: 'variaciones', etiqueta: 'Variaciones de costo', icono: <ChartColumn /> },
+  { valor: 'inventario', etiqueta: 'Inventario', icono: <Package /> },
+  { valor: 'entradas', etiqueta: 'Entradas de inventario', icono: <PackagePlus /> },
+  { valor: 'facturas', etiqueta: 'Facturas', icono: <FileText /> },
+  { valor: 'variaciones', etiqueta: 'Variaciones de costos', icono: <ChartColumn /> },
 ]
 
 const DESCRIPCION: Record<TipoReporte, string> = {
+  entradas: 'Todas las entradas manuales y por factura, con su origen, proveedor, fecha y estado.',
   inventario:
     'Existencias actuales, punto de reorden y estado de cada producto. El estado lo calcula la misma regla que el dashboard y la campana.',
   facturas:
@@ -35,21 +37,6 @@ const DESCRIPCION: Record<TipoReporte, string> = {
     'Compras confirmadas que cambiaron el costo: aumentos, disminuciones y promociones. Los costos están en la unidad base de cada producto y sin impuesto.',
 }
 
-/**
- * Reportes (RF-45 a RF-47).
- *
- * **Son tres y están en una sola pantalla**, en pestañas de archivador, porque son tres
- * vistas de los mismos registros y no tres módulos: el menú lateral tiene una entrada
- * «Reportes» (PRD §11). Cada pestaña trae sus propios filtros, los que el PRD §5.9 le
- * asigna, y los guarda en la URL para poder volver a ella o enviarla.
- *
- * Ninguno de los tres calcula nada por su cuenta: son las consultas de Productos, Facturas
- * y Costos con sus filtros, así que sus cifras son las de sus módulos por construcción
- * (CP-19). No hay reporte por proveedor ni por categoría: el proveedor y la categoría son
- * filtros (PRD §5.9).
- *
- * La exportación (RF-48) utiliza los mismos filtros aplicados, sin paginación.
- */
 export function PaginaReportes() {
   useTituloDocumento(MODULO.titulo)
   const [parametros, setParametros] = useSearchParams()
@@ -87,6 +74,7 @@ export function PaginaReportes() {
       <p className={estilos.descripcion}>{DESCRIPCION[filtros.tipo]}</p>
 
       {filtros.tipo === 'inventario' && <ReporteInventario {...comunes} />}
+      {filtros.tipo === 'entradas' && <ReporteEntradas {...comunes} />}
       {filtros.tipo === 'facturas' && <ReporteFacturas {...comunes} />}
       {filtros.tipo === 'variaciones' && <ReporteVariaciones {...comunes} />}
     </>

@@ -696,11 +696,17 @@ def listar(
     origen: OrigenEntrada | None = None,
     proveedor_id: int | None = None,
     busqueda: str | None = None,
+    producto_id: int | None = None,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
     orden: OrdenEntradas | None = None,
     pagina: int,
-    por_pagina: int,
+    por_pagina: int | None,
 ) -> tuple[list[Entrada], int]:
     filtros = FiltrosEntrada(
+        producto_id=producto_id,
+        desde=desde,
+        hasta=hasta,
         estado=estado,
         origen=origen,
         proveedor_id=proveedor_id,

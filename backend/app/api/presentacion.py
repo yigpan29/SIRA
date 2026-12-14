@@ -12,15 +12,18 @@ producto, en su historial (RF-40, RF-43) y en el reporte de variaciones (RF-47).
 router la armara por su cuenta, un día dirían cosas distintas de la misma fila.
 """
 
+from sqlalchemy.orm import Session
+
+from app.models.entrada import Entrada
 from app.models.historial_costo import HistorialCosto
 from app.models.producto import Producto
 from app.schemas.alertas import AlertaSalida, AlertasSalida
 from app.schemas.costos import CostoHistoricoSalida
-from app.schemas.entradas import ProductoCandidato, VariacionSalida
+from app.schemas.entradas import EntradaResumen, ProductoCandidato, VariacionSalida
 from app.schemas.facturas import FacturaBreve, FacturaResumen
 from app.schemas.productos import ProductoResumen
 from app.schemas.proveedores import ProveedorBreve
-from app.services import alertas, costos, facturas, reorden
+from app.services import alertas, costos, entradas, facturas, reorden
 from app.services.costos import Variacion
 
 
@@ -128,4 +131,27 @@ def costo_historico(fila: HistorialCosto) -> CostoHistoricoSalida:
         variacion=variacion_salida(
             costos.comparar(fila.costo_anterior, fila.costo_nuevo, tipo=fila.tipo)
         ),
+    )
+
+
+def entrada_resumen(bd: Session, entrada: Entrada) -> EntradaResumen:
+    from app.repositories import entradas as repositorio
+
+    factura = entrada.factura
+    archivo = repositorio.archivo_de_entrada(bd, entrada.id)
+    proveedor = entrada.proveedor or (factura.proveedor if factura is not None else None)
+    return EntradaResumen(
+        id=entrada.id,
+        origen=entrada.origen.value,
+        estado=entrada.estado.value,
+        fecha=entrada.fecha,
+        proveedor=ProveedorBreve.model_validate(proveedor) if proveedor is not None else None,
+        numero_factura=factura.numero_original if factura is not None else None,
+        fecha_factura=factura.fecha if factura is not None else None,
+        total=factura.total if factura is not None else (
+            totales.total if (totales := entradas.totales_manual(entrada)) is not None else None
+        ),
+        nombre_archivo=archivo.nombre_original if archivo is not None else None,
+        total_lineas=len(entrada.detalles),
+        extraccion_error=entrada.extraccion_error,
     )

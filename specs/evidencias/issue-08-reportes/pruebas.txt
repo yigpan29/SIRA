@@ -1,0 +1,22 @@
+Fecha: 2026-12-14
+Extractos de las salidas reales obtenidas en esta revisión.
+
+Backend: python -m pytest tests/test_reportes_api.py tests/test_exportaciones_api.py tests/test_facturas_api.py tests/test_entradas_api.py tests/test_arquitectura.py -q
+127 passed in 105.81s (0:01:45)
+
+Ampliación del caso de entradas para incluir una carga por factura (IA):
+python -m pytest tests/test_reportes_api.py::test_entradas_incluye_manuales_y_facturas_y_filtra_sin_duplicar -q
+1 passed in 6.51s
+
+Frontend: npm test -- src/features/reportes src/features/entradas/PaginaEntradas.test.tsx
+Test Files  4 passed (4)
+Tests  42 passed (42)
+Duration  9.63s
+
+npm run lint: código de salida 0.
+npm run build: código de salida 0; TypeScript y Vite completados.
+Advertencia de Vite: paquete JavaScript mayor de 500 kB.
+
+Las pruebas backend se ejecutaron contra PostgreSQL real en sira_test.
+Las exportaciones PDF y Excel se verificaron abriendo y leyendo los documentos generados.
+No se ejecutó la suite completa del proyecto en esta revisión.
