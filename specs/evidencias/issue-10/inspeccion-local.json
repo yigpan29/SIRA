@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "producto": 46,
+    "proveedor": 6,
+    "factura": 20,
+    "entrada": 24,
+    "movimiento_inventario": 233,
+    "historial_costo": 164,
+    "auditoria": 594
+  },
+  "estados": {
+    "CONFIRMADA": 19,
+    "CANCELADA": 2,
+    "PENDIENTE_REVISION": 3
+  },
+  "revision": "3e0d7a16c4b2",
+  "activos": 45,
+  "fichas_incompletas": 1,
+  "saldos_sin_conciliar": 0,
+  "hashes_validos": true,
+  "documentos_verificados": 8,
+  "documentos_restaurados_identicos": true,
+  "restauracion_sql": {
+    "productos": 46,
+    "facturas": 20,
+    "archivos": 8,
+    "auditoria": 594,
+    "revision": "3e0d7a16c4b2",
+    "saldos_sin_conciliar": 0
+  },
+  "fichas_activas_incompletas": 0,
+  "archivo_demostracion": {
+    "fichas": 46,
+    "compras": 12
+  }
+}

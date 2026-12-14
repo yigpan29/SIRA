@@ -2,6 +2,12 @@
 
 Prefijo `/api/v1`. Documentación OpenAPI generada por FastAPI en `/api/docs` (JSON en `/api/openapi.json`). Este documento recoge los contratos **implementados**; la lista completa de rutas previstas está en PRD §10.
 
+Corte final de la issue 10: código `9c95e8a`. Salud e inicio de sesión son públicos;
+el resto de rutas de negocio exige sesión. Las escrituras requieren `X-CSRF-Token`.
+No existe endpoint de reversión (RF-35). Un estado previsto en el modelo no implica
+que su transición esté disponible. El inventario exacto de métodos/rutas se conserva
+en [evidencias/issue-10/rutas.txt](evidencias/issue-10/rutas.txt), obtenido de OpenAPI local.
+
 ## Implementado
 
 ### `GET /api/v1/salud` — issue 01
@@ -14,7 +20,7 @@ Respuesta (`EstadoSalud`, `backend/app/schemas/salud.py`):
 {
   "estado": "ok",
   "base_datos": "ok",
-  "revision_migracion": "c22c215cf9d6",
+  "revision_migracion": "3e0d7a16c4b2",
   "archivos": "ok"
 }
 ```
@@ -142,7 +148,7 @@ Todas las rutas son privadas: exigen sesión, y las de escritura exigen además 
 
   Por ejemplo: `{"detail": "Ya existe un producto con el código interno «P-001».", "errores": [{"campo": "codigo_interno", "mensaje": "…"}]}`.
 - **Nombres de campo en `errores`:** sin el origen (`body`, `query`) ni la etiqueta de una unión discriminada. Una salida con cantidad negativa da `campo: "cantidad"`, no `SALIDA.cantidad`. Las filas de una lista llevan su índice: `codigos_proveedor.1.codigo`.
-- **Auditoría:** cada alta, modificación, desactivación, reactivación, salida y ajuste escribe un evento en `auditoria` en la misma transacción. Guarda el actor, la acción, la entidad y los valores anteriores y posteriores, con los decimales como texto. La consulta de auditoría es de la issue 09.
+- **Auditoría:** cada alta, modificación, desactivación, reactivación, salida y ajuste escribe un evento en `auditoria` en la misma transacción. Guarda el actor, la acción, la entidad y los valores anteriores y posteriores, con los decimales como texto. La consulta de auditoría está implementada; su contrato figura al final de este documento.
 
 ### Catálogos (RF-10)
 

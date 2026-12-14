@@ -1,0 +1,140 @@
+{
+  "codigo": "9c95e8a446c4abc07e32746e67ca66dc5adea2c8",
+  "main_remoto": "dcac873aed90d160d0a88827d2b12fda24dbe852",
+  "issues": [
+    {
+      "number": 10,
+      "state": "OPEN",
+      "title": "Issue 10: Documentación final",
+      "url": "https://github.com/yigpan29/SIRA/issues/10"
+    },
+    {
+      "number": 9,
+      "state": "CLOSED",
+      "title": "Issue 09: Auditoría y calidad del software",
+      "url": "https://github.com/yigpan29/SIRA/issues/9"
+    },
+    {
+      "number": 8,
+      "state": "CLOSED",
+      "title": "Issue 08: Dashboard, puntos de reorden, alertas y reportes",
+      "url": "https://github.com/yigpan29/SIRA/issues/8"
+    },
+    {
+      "number": 7,
+      "state": "CLOSED",
+      "title": "Issue 07: Control e historial de costos",
+      "url": "https://github.com/yigpan29/SIRA/issues/7"
+    },
+    {
+      "number": 6,
+      "state": "CLOSED",
+      "title": "Issue 06: Entradas de inventario y gestión de facturas",
+      "url": "https://github.com/yigpan29/SIRA/issues/6"
+    },
+    {
+      "number": 5,
+      "state": "CLOSED",
+      "title": "Issue 05: Procesamiento inteligente de facturas",
+      "url": "https://github.com/yigpan29/SIRA/issues/5"
+    },
+    {
+      "number": 4,
+      "state": "CLOSED",
+      "title": "Issue 04: Gestión de productos y proveedores",
+      "url": "https://github.com/yigpan29/SIRA/issues/4"
+    },
+    {
+      "number": 3,
+      "state": "CLOSED",
+      "title": "Issue 03: Autenticación y seguridad",
+      "url": "https://github.com/yigpan29/SIRA/issues/3"
+    },
+    {
+      "number": 2,
+      "state": "CLOSED",
+      "title": "Issue 02: Interfaz y navegación del sistema",
+      "url": "https://github.com/yigpan29/SIRA/issues/2"
+    },
+    {
+      "number": 1,
+      "state": "CLOSED",
+      "title": "Issue 01: Configuración inicial y base de datos",
+      "url": "https://github.com/yigpan29/SIRA/issues/1"
+    }
+  ],
+  "pull_requests": [
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-09-auditoria-calidad",
+      "number": 18,
+      "state": "MERGED",
+      "title": "Issue 09 auditoria calidad",
+      "url": "https://github.com/yigpan29/SIRA/pull/18",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-08-dashboard-alertas-reportes",
+      "number": 17,
+      "state": "MERGED",
+      "title": "Issue 08 dashboard alertas reportes",
+      "url": "https://github.com/yigpan29/SIRA/pull/17",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-07-costos",
+      "number": 16,
+      "state": "MERGED",
+      "title": "Issue 07 costos",
+      "url": "https://github.com/yigpan29/SIRA/pull/16",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-06-entradas-facturas",
+      "number": 15,
+      "state": "MERGED",
+      "title": "Issue 06 entradas facturas",
+      "url": "https://github.com/yigpan29/SIRA/pull/15",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-05-procesamiento-facturas",
+      "number": 14,
+      "state": "MERGED",
+      "title": "Issue 04-05: productos, proveedores y facturas",
+      "url": "https://github.com/yigpan29/SIRA/pull/14",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-03-autenticacion-seguridad",
+      "number": 13,
+      "state": "MERGED",
+      "title": "Issue 03 autenticacion seguridad",
+      "url": "https://github.com/yigpan29/SIRA/pull/13",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-02-interfaz-navegacion",
+      "number": 12,
+      "state": "MERGED",
+      "title": "Issue 02 interfaz navegacion",
+      "url": "https://github.com/yigpan29/SIRA/pull/12",
+      "revisiones_publicadas": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefName": "issue-01-configuracion-inicial",
+      "number": 11,
+      "state": "MERGED",
+      "title": "Issue 01 configuracion inicial",
+      "url": "https://github.com/yigpan29/SIRA/pull/11",
+      "revisiones_publicadas": 0
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+
+> sira-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 C:/Semestre8/SIRA/frontend
+
+
+ Test Files  55 passed (55)
+      Tests  611 passed (611)
+   Start at  23:26:59
+   Duration  52.57s (environment 55%, tests 26%, setup 12%, import 5%, transform 2%)
+
+Environment  jsdom was created 55 times · 394.76s total, 55% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

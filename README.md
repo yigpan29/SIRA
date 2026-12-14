@@ -7,7 +7,7 @@ Aplicación web para automatizar las entradas de inventario a partir de facturas
 - Especificaciones: [`specs/`](specs/)
 - Cambios: [`CHANGELOG.md`](CHANGELOG.md) · Registro de desarrollo asistido por IA: [`AI_DEVELOPMENT_LOG.md`](AI_DEVELOPMENT_LOG.md)
 
-> **Estado:** issue 01 (configuración inicial y base de datos). Ya están el esqueleto de los cuatro servicios, el modelo de datos completo y las migraciones. Los módulos funcionales llegan en las issues 02 a 10.
+> **Estado:** módulos de las issues 01–09 implementados; documentación de la issue 10 pendiente de revisión y commit manual. RF-35 (reversión de entradas) no está implementado. Arquitectura y diagrama final: [specs/architecture.md](specs/architecture.md). Resultados, trazabilidad y demostración: [specs/entrega.md](specs/entrega.md).
 
 ## Servicios
 
@@ -22,10 +22,17 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
 
 ## Requisitos previos
 
-- Docker Desktop (o Docker Engine) con Docker Compose v2.
+- Git y Docker Desktop en ejecución (o Docker Engine con Docker Compose v2).
 - Solo para desarrollo y pruebas fuera de contenedores: Python 3.12 y Node.js 22.
 
 ## Instalación y ejecución
+
+Desde PowerShell, obtener el repositorio y entrar en su raíz:
+
+```powershell
+git clone https://github.com/yigpan29/SIRA.git
+Set-Location SIRA
+```
 
 1. Cree el archivo de variables a partir del ejemplo y defina una contraseña de PostgreSQL propia:
 
@@ -33,7 +40,7 @@ Volúmenes persistentes: `pgdata` (datos de PostgreSQL) y `archivos` (documentos
    Copy-Item .env.example .env
    ```
 
-   Edite `.env` y complete `POSTGRES_PASSWORD` y `SIRA_ADMIN_CONTRASENA` (contraseña de la cuenta administrativa, mínimo 8 caracteres). `.env` no se versiona.
+   Edite `.env` y complete `POSTGRES_PASSWORD` y `SIRA_ADMIN_CONTRASENA` (contraseña de la cuenta administrativa, mínimo 8 caracteres). `.env` no se versiona. Si un valor contiene `$`, use comillas simples en `.env` para evitar interpolación de Compose. Puede validar sin mostrar secretos con `docker compose config --quiet`.
 
 2. Construya y levante los servicios:
 
@@ -83,13 +90,13 @@ Otros accesos:
 | `MCP_URL`, `MCP_TIMEOUT_SEGUNDOS` | Dirección del servidor MCP y tiempo máximo de una lectura, desde el backend |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | **Solo** para el servicio `mcp`. Sin cualquiera de las dos no se intenta ninguna llamada: el backend responde `503` con un mensaje claro y no se genera costo |
 | `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_SEGUNDOS`, `OPENAI_MAXIMO_TOKENS_SALIDA`, `OPENAI_REINTENTOS` | Ajustes de la llamada a OpenAI. Cada intento se paga: el reintento automático es 1 y solo ante fallos pasajeros. El tope de tokens incluye los del razonamiento, no solo el JSON |
-| `OPENAI_ESFUERZO_RAZONAMIENTO` | Cuánto se detiene el modelo a comprobar la tabla: `minimal`, `low`, `medium` (por omisión) o `high`. Vacío o con otro valor, el parámetro no se envía, para modelos que no lo admiten |
+| `OPENAI_ESFUERZO_RAZONAMIENTO` | `minimal`, `low`, `medium` o `high`. `.env.example` propone `medium`; si se omite, Compose y el código usan `low`. Vacío o con otro valor, el parámetro no se envía |
 
-> **Cuidado con las variables del sistema.** Docker Compose da prioridad a las variables del entorno sobre las de `.env`. Si tienes un `OPENAI_API_KEY` definido en Windows, ese es el que usará el contenedor, aunque `.env` tenga otro. Para comprobar cuál llegó:
->
-> ```powershell
-> docker compose exec mcp python -c "import os; k=os.environ['OPENAI_API_KEY']; print(len(k), k[-4:])"
-> ```
+Docker Compose da prioridad al entorno del equipo sobre `.env`. No comparta claves ni
+salidas completas de `docker compose config`. El modelo del ejemplo corresponde a la
+integración histórica: verificar disponibilidad y presupuesto antes de una lectura
+real. La extracción requiere internet y acción explícita; no se consume API al arrancar.
+Sin OpenAI, los módulos locales y el registro manual siguen funcionando.
 
 Todos los puertos se publican únicamente en `127.0.0.1`. Los servicios se reparten en tres redes internas: `datos` (db y backend), `ia` (backend y mcp) y `web` (frontend y backend). Así, el MCP y el frontend no pueden alcanzar PostgreSQL.
 
@@ -109,6 +116,10 @@ docker compose down
 
 `docker compose down` conserva los volúmenes. **`docker compose down -v` elimina los datos y los archivos de forma permanente.**
 
+Para aplicar variables nuevas, recree el servicio con `docker compose up -d`;
+`restart` no actualiza su entorno. Si falla el arranque, revise variables obligatorias,
+puertos ocupados y logs de migración. Si falla IA, revise MCP y continúe manualmente.
+
 Consultar PostgreSQL:
 
 ```powershell
@@ -121,7 +132,7 @@ Toda la estructura nace de migraciones Alembic versionadas en `backend/app/migra
 
 ## Pruebas
 
-Las pruebas del backend se ejecutan contra PostgreSQL real, en una base separada `sira_test` que se crea sola y se reinicia en cada ejecución. Por seguridad, las pruebas se niegan a ejecutarse si el nombre de la base no termina en `_test`.
+Las pruebas del backend se ejecutan contra PostgreSQL real, en una base separada `sira_test` que se crea sola y se reinicia en cada ejecución. Por seguridad, las pruebas se niegan a ejecutarse si el nombre de la base no termina en `_test`. No use la base de la aplicación ni ejecute dos suites contra la misma base de pruebas.
 
 ```powershell
 cd backend; python -m venv .venv; .\.venv\Scripts\pip install -r requirements-dev.txt
@@ -142,7 +153,7 @@ cd mcp-server; python -m venv .venv; .\.venv\Scripts\pip install -r requirements
 Frontend (pruebas de componentes y navegación con Vitest, tipado estricto, lint y compilación):
 
 ```powershell
-cd frontend; npm ci; npm test; npm run typecheck; npm run lint; npm run build
+cd frontend; npm ci; npm test -- --maxWorkers=1; npm run typecheck; npm run lint; npm run build
 ```
 
 Desarrollo del frontend con recarga en caliente (usa el backend publicado en el puerto 8000):
@@ -161,22 +172,58 @@ Ninguna prueba automática llama a OpenAI: el extractor se sustituye por un dobl
 
 ## Respaldo y restauración
 
-Los datos de PostgreSQL y los archivos de factura se respaldan **juntos** para que no queden documentos huérfanos (RNF-11). El procedimiento completo se documenta en la issue 10; mientras tanto:
+Los datos de PostgreSQL y los archivos de factura se respaldan **juntos** para que no
+queden documentos huérfanos (RNF-11). Ejemplo con base y usuario `sira`; sustituirlos
+si se configuraron otros nombres. Detener escritores durante el corte y evitar otras
+escrituras administrativas. Los respaldos y el entorno contienen datos privados:
+guardarlos fuera del repositorio, con acceso restringido.
 
 ```powershell
-docker compose exec -T db pg_dump -U sira -d sira -Fc -f /tmp/respaldo_sira.dump; docker compose cp db:/tmp/respaldo_sira.dump .
+$siraRespaldo = Join-Path $env:USERPROFILE ('SIRA-respaldo-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $siraRespaldo | Out-Null
+docker compose stop frontend backend
+try {
+    docker compose exec -T db pg_dump -U sira -d sira -Fc -f /tmp/sira.dump
+    if ($LASTEXITCODE -ne 0) { throw 'Falló pg_dump' }
+    docker compose cp db:/tmp/sira.dump "$siraRespaldo/sira.dump"
+    if ($LASTEXITCODE -ne 0) { throw 'Falló la copia' }
+    docker compose run --rm --no-deps --user 0 --volume "${siraRespaldo}:/respaldo" --entrypoint tar backend -czf /respaldo/archivos.tgz -C /var/lib/sira/archivos .
+    if ($LASTEXITCODE -ne 0) { throw 'Falló el respaldo de archivos' }
+} finally {
+    docker compose start backend frontend
+}
 ```
 
+Conservar versión de código, revisión Alembic y `.env` de forma privada. Para restaurar
+sin sobrescribir la instalación actual, usar un **proyecto Docker nuevo**, con base vacía:
+
 ```powershell
-docker run --rm -v sira_archivos:/datos -v ${PWD}:/respaldo alpine tar czf /respaldo/respaldo_archivos.tgz -C /datos .
+Copy-Item .env .env.restauracion
 ```
+
+En `.env.restauracion`, cambiar puertos a 5434 / 8002 / 8082 y conservar las credenciales
+del respaldo. No versionar ese archivo. Con `$siraRespaldo` apuntando al corte elegido:
+
+```powershell
+docker compose -p sira_restaurada --env-file .env.restauracion up -d --wait db
+docker compose -p sira_restaurada --env-file .env.restauracion cp "$siraRespaldo/sira.dump" db:/tmp/sira.dump
+docker compose -p sira_restaurada --env-file .env.restauracion exec -T db pg_restore -U sira -d sira --no-owner --exit-on-error /tmp/sira.dump
+docker compose -p sira_restaurada --env-file .env.restauracion run --rm --no-deps --user 0 --volume "${siraRespaldo}:/respaldo:ro" --entrypoint tar backend -xzf /respaldo/archivos.tgz -C /var/lib/sira/archivos .
+docker compose -p sira_restaurada --env-file .env.restauracion up -d --build --wait
+```
+
+Detenerse ante cualquier error, antes de iniciar backend. Usar el código del corte y
+verificar salud, revisión Alembic, conteos, conciliación de inventario y apertura de
+documentos con sesión en el puerto 8082. La restauración de SQL y archivos en destinos
+aislados tiene evidencia en [entrega](specs/entrega.md); no se declara validado el
+arranque completo de una segunda instalación sin haberlo ejecutado.
 
 ## Estructura del repositorio
 
 ```text
 ├── backend/        FastAPI, modelos SQLAlchemy, migraciones Alembic, pruebas
 ├── frontend/       React + TypeScript (Vite), nginx
-├── mcp-server/     Servidor MCP (herramienta procesar_factura a partir de la issue 05)
+├── mcp-server/     Servidor MCP y herramienta procesar_factura
 ├── specs/          Especificaciones del sistema tal como está implementado
 ├── skills/         Procedimientos reutilizables de desarrollo
 └── docker-compose.yml
